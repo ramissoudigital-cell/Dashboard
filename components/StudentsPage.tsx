@@ -1,0 +1,896 @@
+import React, { useState, useMemo } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Search, Calendar, CheckCircle, XCircle, Clock, Save, UserCheck, ArrowLeft, ArrowRight, Users, Book, AlertCircle, Plus, Minus, Lock, PenTool, BookOpen, FileText, ClipboardCheck, X } from 'lucide-react';
+import { CustomSelect } from './CustomSelect';
+import { Student, ClassItem } from '../types';
+import { mockClasses } from '../data/mockData';
+
+interface StudentsPageProps {
+  students?: Student[];
+  onUpdateAttendance: (updates: { id: string; hours: number; type: 'absent' | 'late' }[], context: { subject: string; time: string }) => void;
+  readOnly?: boolean;
+  onNavigate?: (page: string) => void;
+  currentUser?: any;
+}
+
+type AttendanceStatus = 'present' | 'absent' | 'late';
+
+interface AttendanceRecord {
+    status: AttendanceStatus;
+    hours: number;
+}
+
+const SUBJECTS = [
+    'Mathématiques', 'Français', 'Anglais', 'Hist-Géo', 'SVT', 
+    'Physique-Chimie', 'EPS', 'Philosophie', 'Informatique', 'Espagnol', 
+    'Allemand', 'Arts Plastiques', 'Musique', 'Étude'
+];
+
+const TIME_SLOTS = [
+  '07h30 - 08h25',
+  '08h25 - 09h20',
+  '09h20 - 10h15',
+  '10h15 - 10h30',
+  '10h30 - 11h25',
+  '11h25 - 12h20',
+  '12h20 - 13h15',
+  '13h15 - 14h50',
+  '14h50 - 15h45',
+  '15h45 - 16h40',
+  '16h40 - 17h35'
+];
+
+// Helper to generate fake filler students
+const generateFillerStudents = (count: number, classCode: string): Student[] => {
+    return Array.from({ length: count }, (_, i) => ({
+        id: `filler-${classCode}-${i}`,
+        name: `Élève ${i + 1}`,
+        class: classCode,
+        studentId: `2024-${classCode.replace(/\s/g, '')}-${500 + i}`,
+        birthDate: '01/01/2009',
+        photoUrl: `https://i.pravatar.cc/150?u=${i + 500 + classCode.length}`,
+        absences: Math.floor(Math.random() * 5),
+        attendanceHistory: [
+  {
+    id: "abs1",
+    date: "12 Oct 2023",
+    type: "absent",
+    hours: 2,
+    justified: true,
+    subject: "Mathématiques",
+    timeSlot: "08:00 - 10:00"
+  },
+  {
+    id: "abs2",
+    date: "05 Nov 2023",
+    type: "late",
+    hours: 2,
+    justified: false,
+    subject: "Physique-Chimie",
+    timeSlot: "14:00"
+  }
+],
+        performance: [],
+        subjects: [],
+        activities: []
+    }));
+};
+
+export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpdateAttendance, readOnly = false, onNavigate, currentUser }) => {
+  const [selectedClass, setSelectedClass] = useState<ClassItem | null>(null);
+  const [attendance, setAttendance] = useState<Record<string, AttendanceRecord>>({});
+  const [searchTerm, setSearchTerm] = useState('');
+  const [showMobileSearch, setShowMobileSearch] = useState(false);
+  
+  // Date formatée en français avec le jour (ex: Lundi 24 Octobre 2023)
+  const [currentDate] = useState(() => {
+      const date = new Date();
+      const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+      const formatted = date.toLocaleDateString('fr-FR', options);
+      return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+  });
+  
+  // Call Context State
+  const [selectedSubject, setSelectedSubject] = useState(currentUser?.role === "teacher" && currentUser?.subject ? currentUser.subject : SUBJECTS[0]);
+  const [selectedTime, setSelectedTime] = useState(TIME_SLOTS[0]);
+  const [isContextConfirmed, setIsContextConfirmed] = useState(false);
+  const [teacherSignature, setTeacherSignature] = useState('');
+  const [isClosed, setIsClosed] = useState(false);
+
+  // Mobile Action Modal State
+  const [mobileActionModal, setMobileActionModal] = useState<{
+      studentId: string;
+      studentName: string;
+  } | null>(null);
+
+  // Modal State for Hour Input
+  const [inputModal, setInputModal] = useState<{ 
+      studentId: string; 
+      studentName: string; 
+      targetStatus: 'absent' | 'late'; 
+  } | null>(null);
+  const [hourValue, setHourValue] = useState<number>(1);
+
+  // Dispatch modal-state-change when a class is selected to hide bottom nav
+  React.useEffect(() => {
+    window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: !!selectedClass } }));
+    
+    // Cleanup on unmount
+    return () => {
+      window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: false } }));
+    }
+  }, [selectedClass]);
+
+  // Reset state when class selection changes
+  React.useEffect(() => {
+      if (!selectedClass) {
+          setTeacherSignature('');
+          setIsClosed(false);
+          setAttendance({});
+          setIsContextConfirmed(false);
+      }
+  }, [selectedClass]);
+
+  const classStudents = useMemo(() => {
+      if (!selectedClass) return [];
+      
+      const realStudents = students.filter(s => s.class === selectedClass.name);
+      const all = realStudents;
+      
+      const initial: Record<string, AttendanceRecord> = {};
+      all.forEach(s => {
+          if (!attendance[s.id]) initial[s.id] = { status: 'present', hours: 0 };
+      });
+      
+      if (Object.keys(initial).length > 0) {
+          setTimeout(() => setAttendance(prev => ({ ...prev, ...initial })), 0);
+      }
+      return all;
+  }, [selectedClass, students]);
+
+  const initiateStatusChange = (studentId: string, studentName: string, status: AttendanceStatus) => {
+    if (readOnly || isClosed) return; 
+
+    if (status === 'present') {
+        setAttendance(prev => ({
+            ...prev,
+            [studentId]: { status: 'present', hours: 0 }
+        }));
+    } else {
+        setHourValue(1); 
+        setInputModal({
+            studentId,
+            studentName,
+            targetStatus: status as 'absent' | 'late'
+        });
+    }
+  };
+
+  const confirmHours = () => {
+    if (!inputModal) return;
+    setAttendance(prev => ({
+        ...prev,
+        [inputModal.studentId]: { 
+            status: inputModal.targetStatus, 
+            hours: hourValue 
+        }
+    }));
+    setInputModal(null);
+  };
+
+  const filteredStudents = useMemo(() => {
+    return classStudents.filter(s => 
+      s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      s.studentId.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [classStudents, searchTerm]);
+
+  const stats = useMemo(() => {
+    let presentCount = 0;
+    let absentCount = 0;
+    let lateCount = 0;
+    let totalAbsentHours = 0;
+    let totalLateHours = 0;
+
+    classStudents.forEach(s => {
+        const record = attendance[s.id] || { status: 'present', hours: 0 };
+        if (record.status === 'present') presentCount++;
+        if (record.status === 'absent') { absentCount++; totalAbsentHours += record.hours; }
+        if (record.status === 'late') { lateCount++; totalLateHours += record.hours; }
+    });
+    return { presentCount, absentCount, lateCount, totalAbsentHours, totalLateHours };
+  }, [attendance, classStudents]);
+
+  const handleCloseRegister = () => {
+    if (readOnly || isClosed) return;
+    if (teacherSignature.length < 3) {
+        alert("Veuillez signer le registre avant de clôturer (entrez votre nom).");
+        return;
+    }
+    
+    // Collect updates
+    const updates: { id: string; hours: number; type: 'absent' | 'late' }[] = [];
+    Object.entries(attendance).forEach(([studentId, record]) => {
+        const attRecord = record as AttendanceRecord;
+        if ((attRecord.status === 'absent' || attRecord.status === 'late') && attRecord.hours > 0) {
+            updates.push({ id: studentId, hours: attRecord.hours, type: attRecord.status });
+        }
+    });
+
+    // Pass context (Subject, Time) along with updates
+    onUpdateAttendance(updates, { subject: selectedSubject, time: selectedTime });
+
+    setIsClosed(true);
+    alert(`Appel CLÔTURÉ avec succès.\n\nCours: ${selectedSubject} (${selectedTime})\nProfesseur: ${teacherSignature}\n\nLes absences ont été transmises au Dashboard.`);
+    setTimeout(() => setSelectedClass(null), 2000); 
+  };
+
+  // --- VIEW 1: CLASS SELECTION ---
+  if (!selectedClass) {
+      return (
+        <div className="flex flex-col h-full animate-in fade-in duration-300 relative z-10 bg-[#BFDBFE] pt-12 md:pt-8">
+            {/* Unified Header */}
+            <div className="hidden md:flex justify-between items-center mt-5 mb-8 px-8 shrink-0">
+                <div className="flex items-center gap-4">
+                    {onNavigate && (
+                        <button 
+                            onClick={() => onNavigate('dashboard')}
+                            className="w-10 h-10 flex items-center justify-center rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/30 text-white transition-colors shrink-0"
+                        >
+                            <ArrowLeft size={20} />
+                        </button>
+                    )}
+                    <div>
+                        <h1 className="text-white text-[28px] font-bold tracking-tight">Présences</h1>
+                    <p className="text-white/70 text-sm mt-1">Sélectionnez une classe pour commencer l'appel.</p>
+                    </div>
+                </div>
+                <div className="flex items-center space-x-3">
+                    <div className="flex items-center gap-3 bg-white/20 px-4 py-2 rounded-xl border border-white/30 w-full md:w-96 text-white">
+                      <Search className="text-white shrink-0" size={20} />
+                      <input 
+                        type="text" 
+                        placeholder="Rechercher une classe..." 
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="bg-transparent border-none outline-none text-white placeholder-white/70 font-medium w-full"
+                      />
+                      {searchTerm && (
+                        <button onClick={() => setSearchTerm('')} className="p-1 text-white/80 hover:text-white">
+                            <X size={16} />
+                        </button>
+                      )}
+                    </div>
+                    {currentUser && (currentUser.role === 'educator' || currentUser.role === 'cashier' || currentUser.role === 'director' || currentUser.role === 'admin' || [2, 4, 5].includes(currentUser.accessLevel)) && (
+                        <button 
+                            onClick={() => window.print()}
+                            title="Imprimer"
+                            className="hidden md:flex w-10 h-10 rounded-full bg-white/40 items-center justify-center backdrop-blur-md border border-white/50 hover:bg-white/60 transition-colors"
+                        >
+                            <FileText className="w-5 h-5 text-slate-900" strokeWidth={2} />
+                        </button>
+                    )}
+                    <div className="hidden md:flex bg-white/20 px-4 py-2 rounded-xl border border-white/30 shadow-sm items-center gap-3 ml-2">
+                        <Calendar size={18} className="text-white" />
+                        <span className="text-sm font-bold text-white capitalize">{currentDate}</span>
+                    </div>
+                </div>
+            </div>
+
+            {/* Mobile App Bar */}
+            {showMobileSearch ? (
+                <div className="md:hidden flex items-center gap-2 mb-8 px-6 shrink-0 w-full animate-in fade-in duration-200">
+                    <div className="flex-1 flex items-center gap-2 bg-white/20 backdrop-blur-md border border-white/40 px-4 py-2 rounded-2xl text-white">
+                        <Search className="text-white shrink-0" size={18} />
+                        <input
+                            type="text"
+                            autoFocus
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            placeholder="Rechercher une classe..."
+                            className="bg-transparent border-none outline-none text-white placeholder-white/70 text-sm font-medium w-full"
+                        />
+                        {searchTerm && (
+                            <button onClick={() => setSearchTerm('')} className="p-1 text-white/80 hover:text-white">
+                                <X size={16} />
+                            </button>
+                        )}
+                    </div>
+                    <button 
+                        onClick={() => { setShowMobileSearch(false); setSearchTerm(''); }}
+                        className="w-10 h-10 rounded-full bg-white/40 flex items-center justify-center backdrop-blur-md border border-white/50 text-slate-900 shrink-0"
+                    >
+                        <X size={20} />
+                    </button>
+                </div>
+            ) : (
+                <div className="md:hidden flex justify-between items-center mb-8 px-6 shrink-0">
+                    <div className="flex items-center gap-3">
+                        {onNavigate && (
+                            <button 
+                                onClick={() => onNavigate('dashboard')}
+                                className="w-10 h-10 flex items-center justify-center rounded-full bg-white/40 backdrop-blur-md border border-white/50 text-slate-900 transition-colors shrink-0"
+                            >
+                                <ArrowLeft size={20} />
+                            </button>
+                        )}
+                        <h1 className="text-white text-[28px] font-bold tracking-tight">Présences</h1>
+                    </div>
+                    <div className="flex space-x-3">
+                        <button 
+                            onClick={() => setShowMobileSearch(true)}
+                            className="w-10 h-10 rounded-full bg-white/40 flex items-center justify-center backdrop-blur-md border border-white/50 hover:bg-white/60 transition-colors"
+                        >
+                            <Search className="w-5 h-5 text-slate-900" strokeWidth={2} />
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            <div className="flex-1 bg-white rounded-t-[40px] px-6 md:px-8 pt-8 overflow-y-auto pb-32 md:pb-24 shadow-2xl relative border-t border-white/50 md:border-none custom-scrollbar">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    {mockClasses.filter(cls => {
+                        if (currentUser?.role === 'teacher' && currentUser.assignedClasses && currentUser.assignedClasses.length > 0) {
+                            if (!currentUser.assignedClasses.includes(cls.name)) return false;
+                        }
+                        if (!searchTerm.trim()) return true;
+                        const term = searchTerm.toLowerCase();
+                        return cls.name.toLowerCase().includes(term) || cls.code.toLowerCase().includes(term);
+                    }).map((cls) => (
+                        <div 
+                            key={cls.id}
+                            onClick={() => setSelectedClass(cls)}
+                            className="bg-white p-6 rounded-[2rem] shadow-sm md:shadow-sm shadow-black/5 hover:shadow-md hover:scale-[1.02] transition-all cursor-pointer group border border-transparent hover:border-sky-100 flex flex-col md:border-gray-100"
+                        >
+                            <div className="flex justify-between items-start mb-4">
+                                <div className={`p-3 rounded-2xl ${cls.color.replace('text-', 'bg-').replace('100', '50')} ${cls.color.split(' ')[1]}`}>
+                                    <Book size={24} />
+                                </div>
+                                <div className="flex flex-col items-end">
+                                    <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Effectif</span>
+                                    <span className="text-lg font-bold text-gray-800">{students.filter(s => s.class === cls.name).length}</span>
+                                </div>
+                            </div>
+                            <h3 className="text-xl font-bold text-gray-800 mb-1">{cls.name}</h3>
+                            <p className="text-sm text-gray-400 font-medium mb-6">Salle principale: {100 + cls.id}</p>
+                            <button className="mt-auto w-full py-3 rounded-xl bg-sky-50 text-sky-600 font-bold text-sm flex items-center justify-center gap-2 group-hover:bg-sky-600 group-hover:text-white transition-all">
+                                {readOnly ? 'Voir l\'appel' : 'Faire l\'appel'}
+                                <ArrowRight size={16} />
+                            </button>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        </div>
+      );
+  }
+
+  // --- VIEW 2: ATTENDANCE SHEET ---
+  return (
+    <>
+      {/* MOBILE CONTEXT CONFIGURATOR (Full screen modal) */}
+      {!isContextConfirmed && (
+        <div className="md:hidden fixed inset-0 z-[100] bg-gray-50/50 flex flex-col p-6 animate-in slide-in-from-bottom duration-300">
+            <div className="flex items-center gap-4 mb-6 pt-4">
+                <button 
+                    onClick={() => setSelectedClass(null)}
+                    className="w-10 h-10 flex items-center justify-center rounded-full bg-white shadow-sm border border-gray-100 text-gray-500"
+                >
+                    <ArrowLeft size={20} />
+                </button>
+                <h1 className="text-xl font-bold text-gray-900">Configuration</h1>
+            </div>
+            
+            <div className="flex flex-col gap-6 mb-8">
+                <div className="flex items-center gap-4">
+                    <div className={`w-16 h-16 rounded-2xl flex items-center justify-center ${selectedClass.color.replace('text-', 'bg-').replace('100', '50')} ${selectedClass.color.split(' ')[1]}`}>
+                        <Users size={32} />
+                    </div>
+                    <div>
+                        <h1 className="text-3xl font-black text-gray-800 flex items-center gap-2">
+                            {selectedClass.name}
+                        </h1>
+                        <p className="text-gray-500 font-medium flex items-center gap-2 mt-1">
+                            <Calendar size={14} className="text-sky-500"/>
+                            <span className="capitalize">{currentDate}</span>
+                        </p>
+                    </div>
+                </div>
+
+                <div className="flex gap-2">
+                    <div className="bg-white px-4 py-2 rounded-xl border-b-4 border-green-500 shadow-sm flex-1">
+                        <p className="text-[10px] font-bold text-gray-400 uppercase">Présents</p>
+                        <p className="text-xl font-bold text-gray-800">{stats.presentCount}</p>
+                    </div>
+                    <div className="bg-white px-4 py-2 rounded-xl border-b-4 border-sky-500 shadow-sm flex-1">
+                        <p className="text-[10px] font-bold text-gray-400 uppercase">Absents</p>
+                        <p className="text-xl font-bold text-gray-800">{stats.absentCount}</p>
+                    </div>
+                    <div className="bg-white px-4 py-2 rounded-xl border-b-4 border-orange-400 shadow-sm flex-1">
+                        <p className="text-[10px] font-bold text-gray-400 uppercase">Retards</p>
+                        <p className="text-xl font-bold text-gray-800">{stats.lateCount}</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div className="flex flex-col gap-6">
+                <div className="flex flex-col gap-3">
+                    <label className="text-xs uppercase font-bold text-gray-400">Matière</label>
+                    <CustomSelect 
+                        value={selectedSubject}
+                        onChange={(value) => setSelectedSubject(value)}
+                        placeholder="Choisir une matière"
+                        items={SUBJECTS.map(sub => ({ label: sub, value: sub, disabled: currentUser?.role === "teacher" && currentUser?.subject && sub !== currentUser.subject }))}
+                        icon={<BookOpen size={20} />}
+                        className="py-4 text-base font-bold"
+                    />
+                </div>
+                
+                <div className="flex flex-col gap-3">
+                    <label className="text-xs uppercase font-bold text-gray-400">Horaire</label>
+                    <CustomSelect 
+                        value={selectedTime}
+                        onChange={(value) => setSelectedTime(value)}
+                        placeholder="Choisir un horaire"
+                        items={TIME_SLOTS.map(t => ({ label: t, value: t }))}
+                        icon={<Clock size={20} />}
+                        className="py-4 text-base font-bold"
+                    />
+                </div>
+
+                <div className="flex flex-col gap-3">
+                    <label className="text-xs uppercase font-bold text-gray-400">Signature du Professeur</label>
+                    <div className="relative">
+                        <PenTool size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                        <input 
+                            type="text" 
+                            placeholder="Entrez votre nom..."
+                            value={teacherSignature}
+                            onChange={(e) => setTeacherSignature(e.target.value)}
+                            className="w-full pl-12 pr-4 py-4 bg-gray-50 rounded-2xl text-base font-bold text-gray-800 outline-none focus:ring-2 focus:ring-sky-100 border border-transparent placeholder-gray-300"
+                        />
+                    </div>
+                </div>
+            </div>
+
+            <div className="mt-auto pb-6 px-2">
+                <button 
+                    onClick={() => {
+                        if (teacherSignature.length < 3) {
+                            alert("Veuillez entrer votre nom (au moins 3 caractères) pour signer le registre.");
+                            return;
+                        }
+                        setIsContextConfirmed(true);
+                    }} 
+                    className="w-full bg-sky-500 text-white font-bold py-4 rounded-2xl shadow-lg shadow-sky-500/30 flex justify-center items-center gap-2 active:scale-95 transition-transform"
+                >
+                    <ClipboardCheck size={20} />
+                    Confirmer et faire l'appel
+                </button>
+            </div>
+        </div>
+      )}
+
+    <div className={`flex flex-col h-full w-full relative z-10 md:p-8 overflow-hidden md:bg-transparent animate-in slide-in-from-right duration-300 ${!isContextConfirmed ? 'hidden md:flex' : 'flex bg-[#BFDBFE] pt-12'}`}>
+      
+      {/* Mobile App Bar */}
+      {showMobileSearch ? (
+          <div className="md:hidden flex items-center gap-2 mb-8 px-6 shrink-0 w-full animate-in fade-in duration-200">
+              <div className="flex-1 flex items-center gap-2 bg-white/20 backdrop-blur-md border border-white/40 px-4 py-2 rounded-2xl text-white">
+                  <Search className="text-white shrink-0" size={18} />
+                  <input
+                      type="text"
+                      autoFocus
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      placeholder="Rechercher un élève..."
+                      className="bg-transparent border-none outline-none text-white placeholder-white/70 text-sm font-medium w-full"
+                  />
+                  {searchTerm && (
+                      <button onClick={() => setSearchTerm('')} className="p-1 text-white/80 hover:text-white">
+                          <X size={16} />
+                      </button>
+                  )}
+              </div>
+              <button 
+                  onClick={() => { setShowMobileSearch(false); setSearchTerm(''); }}
+                  className="w-10 h-10 rounded-full bg-white/40 flex items-center justify-center backdrop-blur-md border border-white/50 text-slate-900 shrink-0"
+              >
+                  <X size={20} />
+              </button>
+          </div>
+      ) : (
+          <div className="md:hidden flex justify-between items-center mb-8 px-6 shrink-0">
+              <div className="flex items-center gap-3">
+                  <button 
+                      onClick={() => { setSelectedClass(null); setSearchTerm(''); }}
+                      className="w-10 h-10 flex items-center justify-center rounded-full bg-white/40 backdrop-blur-md border border-white/50 text-slate-900 transition-colors"
+                  >
+                      <ArrowLeft size={20} />
+                  </button>
+                  <h1 className="text-white text-[28px] font-bold tracking-tight">
+                      {selectedClass.name}
+                  </h1>
+              </div>
+              <div className="flex items-center space-x-3">
+                  <button 
+                      onClick={() => setShowMobileSearch(true)}
+                      className="w-10 h-10 rounded-full bg-white/40 flex items-center justify-center backdrop-blur-md border border-white/50 text-slate-900"
+                  >
+                      <Search className="w-5 h-5" strokeWidth={2} />
+                  </button>
+              </div>
+          </div>
+      )}
+
+      <div className="flex-1 min-h-0 md:bg-transparent bg-white md:rounded-none rounded-t-[2rem] overflow-hidden md:px-0 px-6 pt-0 shadow-2xl md:shadow-none relative flex flex-col border-t border-white/50 md:border-none custom-scrollbar">
+
+      {/* Header & Controls */}
+      <div className="hidden md:flex flex-col gap-6 mb-6">
+        <button 
+            onClick={() => setSelectedClass(null)}
+            className="flex items-center gap-2 text-gray-500 hover:text-sky-600 transition-colors w-fit"
+        >
+            <ArrowLeft size={20} />
+            <span className="font-medium">Retour aux classes</span>
+        </button>
+
+        <div className="hidden md:flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+            <div className="flex items-center gap-4">
+                <button 
+                    onClick={() => setSelectedClass(null)}
+                    className="w-10 h-10 flex items-center justify-center rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 transition-colors shrink-0"
+                    title="Retour aux classes"
+                >
+                    <ArrowLeft size={20} />
+                </button>
+                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center ${selectedClass.color.replace('text-', 'bg-').replace('100', '50')} ${selectedClass.color.split(' ')[1]}`}>
+                    <Users size={28} />
+                </div>
+                <div>
+                    <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
+                        {selectedClass.name}
+                        {readOnly && <Lock size={20} className="text-gray-400" />}
+                    </h1>
+                    <p className="text-gray-500 font-medium flex items-center gap-2">
+                        <Calendar size={14} className="text-sky-500"/>
+                        <span className="capitalize">{currentDate}</span>
+                    </p>
+                </div>
+            </div>
+            
+            {/* Context Selectors (Subject & Time) */}
+            <div className="hidden md:flex flex-col md:flex-row gap-4 bg-white pt-[14px] pl-[70px] pr-[71px] pb-[13px] rounded-2xl shadow-sm border border-gray-100">
+                <div className="flex flex-col gap-1" style={{ marginTop: '0px', marginLeft: '0px', paddingTop: '0px', marginBottom: '0px', marginRight: '-4px' }}>
+                    <label className="text-[10px] uppercase font-bold text-gray-400 ml-1">Matière</label>
+                    <CustomSelect 
+                        value={selectedSubject}
+                        onChange={(value) => setSelectedSubject(value)}
+                        placeholder="Choisir une matière"
+                        disabled={isClosed || readOnly}
+                        items={SUBJECTS.map(sub => ({ label: sub, value: sub, disabled: currentUser?.role === "teacher" && currentUser?.subject && sub !== currentUser.subject }))}
+                        icon={<BookOpen size={16} />}
+                        className="py-2.5 min-w-[200px] text-sm"
+                    />
+                </div>
+                <div className="flex flex-col gap-1 ml-4" style={{ marginBottom: '4px', marginRight: '10px' }}>
+                    <label className="text-[10px] uppercase font-bold text-gray-400 ml-1">Horaire</label>
+                    <CustomSelect 
+                        value={selectedTime}
+                        onChange={(value) => setSelectedTime(value)}
+                        placeholder="Choisir un horaire"
+                        disabled={isClosed || readOnly}
+                        items={TIME_SLOTS.map(t => ({ label: t, value: t }))}
+                        icon={<Clock size={16} />}
+                        className="py-2.5 min-w-[200px] text-sm"
+                    />
+                </div>
+            </div>
+        </div>
+
+        {/* Stats & Search & Actions Row */}
+        <div className="flex flex-col xl:flex-row gap-4 items-stretch xl:items-center">
+             {/* Stats */}
+            <div className="hidden md:flex gap-2">
+                <div className="bg-white px-4 py-2 rounded-xl border-b-4 border-green-500 shadow-sm">
+                    <p className="text-[10px] font-bold text-gray-400 uppercase">Présents</p>
+                    <p className="text-xl font-bold text-gray-800">{stats.presentCount}</p>
+                </div>
+                <div className="bg-white px-4 py-2 rounded-xl border-b-4 border-sky-500 shadow-sm">
+                    <p className="text-[10px] font-bold text-gray-400 uppercase">Absents</p>
+                    <p className="text-xl font-bold text-gray-800">{stats.absentCount}</p>
+                </div>
+                <div className="bg-white px-4 py-2 rounded-xl border-b-4 border-orange-400 shadow-sm">
+                    <p className="text-[10px] font-bold text-gray-400 uppercase">Retards</p>
+                    <p className="text-xl font-bold text-gray-800">{stats.lateCount}</p>
+                </div>
+            </div>
+
+            {/* Search */}
+            <div className="flex-1 relative mt-0 mb-[-90px]">
+                <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input 
+                    type="text" 
+                    placeholder={`Rechercher un élève...`}
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full pl-11 pr-4 py-3 bg-white border border-gray-100 rounded-xl shadow-sm outline-none focus:border-sky-500 text-sm font-medium h-full"
+                />
+            </div>
+            
+            {/* Desktop Actions (Sign & Close) */}
+            {!readOnly && (
+                <div className="hidden md:flex items-center gap-3 bg-white p-2 rounded-xl shadow-sm border border-gray-100">
+                    <div className="flex items-center gap-2">
+                        <div className="w-10 h-10 rounded-full bg-sky-50 text-sky-500 flex items-center justify-center shrink-0">
+                            <PenTool size={18} />
+                        </div>
+                        <input 
+                            type="text" 
+                            placeholder="Signature..."
+                            value={teacherSignature}
+                            onChange={(e) => setTeacherSignature(e.target.value)}
+                            disabled={isClosed}
+                            className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm font-bold text-gray-800 outline-none focus:border-sky-500 w-32 placeholder-gray-300 h-full"
+                        />
+                    </div>
+                    {isClosed ? (
+                        <div className="flex items-center gap-2 bg-green-50 text-green-700 px-4 py-2 h-full rounded-lg font-bold border border-green-100 whitespace-nowrap">
+                            <CheckCircle size={18} />
+                            Clôturé
+                        </div>
+                    ) : (
+                        <button 
+                            onClick={handleCloseRegister}
+                            className="flex items-center justify-center gap-2 px-6 py-2 h-full bg-sky-600 text-white rounded-lg font-bold shadow-md hover:bg-sky-700 transition-all whitespace-nowrap"
+                        >
+                            <Save size={18} />
+                            <span>Clôturer</span>
+                        </button>
+                    )}
+                </div>
+            )}
+        </div>
+      </div>
+
+      {/* Attendance Table */}
+      <div className="flex-1 min-h-0 flex flex-col -mx-6 md:-mx-8">
+        <div className="overflow-y-auto flex-1 min-h-0 custom-scrollbar pb-6 md:pb-0">
+          <table className="w-full">
+            <thead className="bg-gray-50/80 border-b border-gray-100 sticky top-0 z-10 backdrop-blur-sm">
+              <tr>
+                <th className="px-6 md:px-8 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Élève</th>
+                <th className="px-6 md:px-8 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider hidden md:table-cell">Matricule</th>
+                <th className="px-6 md:px-8 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Pointage</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {filteredStudents.map((student) => {
+                const record = attendance[student.id] || { status: 'present', hours: 0 };
+                return (
+                    <tr 
+                        key={student.id} 
+                        onClick={() => {
+                            if (!readOnly && !isClosed && window.innerWidth < 768) {
+                                setMobileActionModal({ studentId: student.id, studentName: student.name });
+                            }
+                        }}
+                        className={`transition-all duration-200 ${record.status === 'absent' ? 'bg-sky-50/30' : record.status === 'late' ? 'bg-orange-50/20' : 'hover:bg-gray-50'} md:cursor-default cursor-pointer active:bg-sky-100/50 active:scale-[0.99]`}
+                    >
+                    <td className="px-6 md:px-8 py-3.5 whitespace-nowrap">
+                        <div className="flex items-center gap-4">
+                            <img className="h-10 w-10 rounded-full object-cover border border-gray-200 shrink-0" src={student.photoUrl} alt="" />
+                            <div>
+                                <div className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                                    {student.name}
+                                    {student.assignedStatus === 'non_affecte' ? (
+                                        <span className="text-[10px] px-2 py-0.5 rounded-md font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                            Non affecté
+                                        </span>
+                                    ) : (
+                                        <span className="text-[10px] px-2 py-0.5 rounded-md font-bold bg-sky-100 text-sky-800 border border-sky-200">
+                                            Affecté
+                                        </span>
+                                    )}
+                                </div>
+                                <div className="text-xs text-gray-400 font-mono md:hidden">{student.studentId}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td className="px-6 md:px-8 py-3.5 whitespace-nowrap text-sm text-gray-500 font-mono hidden md:table-cell"> 
+                        {student.studentId}
+                    </td>
+                    <td className="px-6 md:px-8 py-3.5 whitespace-nowrap">
+                        {/* Desktop buttons */}
+                        <div className={`hidden md:flex items-center justify-center gap-2 bg-gray-100 p-1 rounded-xl w-fit mx-auto ${readOnly || isClosed ? 'opacity-60 pointer-events-none' : ''}`}>
+                            <button
+                                onClick={(e) => { e.stopPropagation(); initiateStatusChange(student.id, student.name, 'present'); }}
+                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${record.status === 'present' ? 'bg-white text-green-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
+                            >
+                                <CheckCircle size={14} className={record.status === 'present' ? 'fill-green-100' : ''} />
+                                Présent
+                            </button>
+                            <button
+                                onClick={(e) => { e.stopPropagation(); initiateStatusChange(student.id, student.name, 'absent'); }}
+                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${record.status === 'absent' ? 'bg-white text-sky-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
+                            >
+                                <XCircle size={14} className={record.status === 'absent' ? 'fill-sky-100' : ''} />
+                                {record.status === 'absent' ? `${record.hours}h` : 'Abs'}
+                            </button>
+                            <button
+                                onClick={(e) => { e.stopPropagation(); initiateStatusChange(student.id, student.name, 'late'); }}
+                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${record.status === 'late' ? 'bg-white text-orange-500 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
+                            >
+                                <Clock size={14} className={record.status === 'late' ? 'fill-orange-100' : ''} />
+                                {record.status === 'late' ? `${record.hours}h` : 'Rtd'}
+                            </button>
+                        </div>
+                        
+                        {/* Mobile Badge */}
+                        <div className="md:hidden flex justify-end">
+                            {record.status === 'present' && <span className="inline-flex items-center gap-1 text-xs font-bold text-green-600 bg-green-50 px-2.5 py-1.5 rounded-lg border border-green-100"><CheckCircle size={14} className="fill-green-100" /> Présent</span>}
+                            {record.status === 'absent' && <span className="inline-flex items-center gap-1 text-xs font-bold text-sky-600 bg-sky-50 px-2.5 py-1.5 rounded-lg border border-sky-100"><XCircle size={14} className="fill-sky-100" /> Absent {record.hours > 0 ? `(${record.hours}h)` : ''}</span>}
+                            {record.status === 'late' && <span className="inline-flex items-center gap-1 text-xs font-bold text-orange-500 bg-orange-50 px-2.5 py-1.5 rounded-lg border border-orange-100"><Clock size={14} className="fill-orange-100" /> Retard {record.hours > 0 ? `(${record.hours}h)` : ''}</span>}
+                        </div>
+                    </td>
+                    </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {/* --- SIGNATURE & CLOSE FOOTER (MOBILE ONLY) --- */}
+        {!readOnly && (
+            <div className="shrink-0 bg-white border-t border-gray-100 p-4 flex md:hidden flex-col justify-between items-center gap-4 z-20 pb-4 shadow-[0_-10px_30px_rgba(0,0,0,0.04)]">
+                <div className="flex items-center gap-4 w-full">
+                    {isClosed ? (
+                        <div className="flex items-center gap-2 bg-green-50 text-green-700 px-6 py-3 rounded-xl font-bold border border-green-100 w-full justify-center">
+                            <CheckCircle size={20} />
+                            Appel Clôturé
+                        </div>
+                    ) : (
+                        <button 
+                            onClick={handleCloseRegister}
+                            className="flex items-center justify-center gap-2 px-8 py-3 bg-sky-600 text-white rounded-xl font-bold shadow-lg shadow-sky-200 hover:bg-sky-700 transition-all w-full"
+                        >
+                            <Save size={18} />
+                            <span>Clôturer l'appel</span>
+                        </button>
+                    )}
+                </div>
+            </div>
+        )}
+      </div>
+      </div>
+
+      {/* --- HOUR INPUT MODAL --- */}
+      {inputModal && !readOnly && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div 
+                className="absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity"
+                onClick={() => setInputModal(null)}
+            ></div>
+            <div className="bg-white rounded-[2rem] w-full max-w-sm shadow-2xl relative animate-in zoom-in-95 duration-200 overflow-hidden">
+                <div className="p-6 text-center">
+                    <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 ${inputModal.targetStatus === 'absent' ? 'bg-sky-100 text-sky-500' : 'bg-orange-100 text-orange-500'}`}>
+                        {inputModal.targetStatus === 'absent' ? <XCircle size={32} /> : <Clock size={32} />}
+                    </div>
+                    <h2 className="text-xl font-bold text-gray-800 mb-1">
+                        {inputModal.targetStatus === 'absent' ? 'Déclarer une absence' : 'Déclarer un retard'}
+                    </h2>
+                    <p className="text-sm text-gray-500 font-medium mb-6">Pour {inputModal.studentName}</p>
+
+                    <div className="bg-gray-50 rounded-2xl p-4 mb-6 border border-gray-100">
+                        <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Durée (Heures)</label>
+                        <div className="flex items-center justify-center gap-6">
+                            <button onClick={() => setHourValue(Math.max(1, hourValue - 1))} className="w-10 h-10 rounded-xl bg-white border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-100 shadow-sm"><Minus size={20} /></button>
+                            <div className="text-3xl font-bold text-gray-800 w-20 text-center">{hourValue}h</div>
+                            <button onClick={() => setHourValue(hourValue + 1)} className="w-10 h-10 rounded-xl bg-white border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-100 shadow-sm"><Plus size={20} /></button>
+                        </div>
+                    </div>
+
+                    <div className="flex gap-3">
+                        <button onClick={() => setInputModal(null)} className="flex-1 py-3 rounded-xl font-bold text-gray-500 hover:bg-gray-100 transition-colors">Annuler</button>
+                        <button onClick={confirmHours} className={`flex-1 py-3 rounded-xl font-bold text-white shadow-lg transition-all flex items-center justify-center gap-2 ${inputModal.targetStatus === 'absent' ? 'bg-sky-500 shadow-sky-200 hover:bg-sky-600' : 'bg-orange-500 shadow-orange-200 hover:bg-orange-600'}`}>Valider</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+      )}
+
+      {/* --- MOBILE ACTION MODAL --- */}
+      <AnimatePresence>
+      {mobileActionModal && !readOnly && !isClosed && (
+          <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="md:hidden fixed inset-0 z-[110] bg-gray-900/50 backdrop-blur-sm flex flex-col justify-end"
+          >
+              <div 
+                  className="absolute inset-0"
+                  onClick={() => setMobileActionModal(null)}
+              />
+              <motion.div 
+                  initial={{ y: '100%' }}
+                  animate={{ y: 0 }}
+                  exit={{ y: '100%' }}
+                  transition={{ type: 'spring', damping: 26, stiffness: 300 }}
+                  className="bg-white rounded-t-[2.5rem] p-6 shadow-2xl relative border-t border-gray-100 z-10"
+              >
+                  <div className="w-12 h-1.5 bg-gray-300 rounded-full mx-auto mb-5"></div>
+                  <div className="flex justify-between items-center mb-6">
+                      <div>
+                          <p className="text-[11px] uppercase font-bold text-gray-400 tracking-wider">Pointage de l'élève</p>
+                          <h3 className="text-xl font-black text-gray-900">{mobileActionModal.studentName}</h3>
+                      </div>
+                      <button onClick={() => setMobileActionModal(null)} className="p-2 bg-gray-100 hover:bg-gray-200 rounded-full text-gray-500 transition-colors">
+                          <XCircle size={22} />
+                      </button>
+                  </div>
+                  <div className="flex flex-col gap-3.5 pb-6">
+                      <motion.button 
+                          whileTap={{ scale: 0.96 }}
+                          initial={{ opacity: 0, y: 15 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: 0.05, duration: 0.2 }}
+                          onClick={() => {
+                              initiateStatusChange(mobileActionModal.studentId, mobileActionModal.studentName, 'present');
+                              setMobileActionModal(null);
+                          }}
+                          className="flex items-center justify-between w-full p-4 rounded-2xl bg-gradient-to-r from-emerald-50 to-green-50 border border-green-200/70 text-emerald-900 font-bold shadow-sm hover:shadow active:scale-[0.98] transition-all"
+                      >
+                          <div className="flex items-center gap-3.5">
+                              <div className="w-11 h-11 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-md shadow-emerald-200 shrink-0">
+                                  <CheckCircle size={22} />
+                              </div>
+                              <span className="text-base font-bold">Marquer Présent</span>
+                          </div>
+                      </motion.button>
+                      <motion.button 
+                          whileTap={{ scale: 0.96 }}
+                          initial={{ opacity: 0, y: 15 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: 0.1, duration: 0.2 }}
+                          onClick={() => {
+                              initiateStatusChange(mobileActionModal.studentId, mobileActionModal.studentName, 'absent');
+                              setMobileActionModal(null);
+                          }}
+                          className="flex items-center justify-between w-full p-4 rounded-2xl bg-gradient-to-r from-sky-50 to-blue-50 border border-sky-200/70 text-sky-900 font-bold shadow-sm hover:shadow active:scale-[0.98] transition-all"
+                      >
+                          <div className="flex items-center gap-3.5">
+                              <div className="w-11 h-11 rounded-xl bg-sky-500 text-white flex items-center justify-center shadow-md shadow-sky-200 shrink-0">
+                                  <XCircle size={22} />
+                              </div>
+                              <span className="text-base font-bold">Marquer Absent</span>
+                          </div>
+                      </motion.button>
+                      <motion.button 
+                          whileTap={{ scale: 0.96 }}
+                          initial={{ opacity: 0, y: 15 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: 0.15, duration: 0.2 }}
+                          onClick={() => {
+                              initiateStatusChange(mobileActionModal.studentId, mobileActionModal.studentName, 'late');
+                              setMobileActionModal(null);
+                          }}
+                          className="flex items-center justify-between w-full p-4 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/70 text-amber-900 font-bold shadow-sm hover:shadow active:scale-[0.98] transition-all"
+                      >
+                          <div className="flex items-center gap-3.5">
+                              <div className="w-11 h-11 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-md shadow-amber-200 shrink-0">
+                                  <Clock size={22} />
+                              </div>
+                              <span className="text-base font-bold">Marquer en Retard</span>
+                          </div>
+                      </motion.button>
+                  </div>
+              </motion.div>
+          </motion.div>
+      )}
+      </AnimatePresence>
+    </div>
+    </>
+  );
+};

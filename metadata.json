@@ -1,0 +1,8 @@
+{
+  "name": "Financial Dashboard",
+  "description": "A high-fidelity implementation of a financial dashboard featuring statistics, analytics, and transaction history.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": []
+}

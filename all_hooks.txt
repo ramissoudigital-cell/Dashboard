@@ -1,0 +1,190 @@
+components/AnalyticsChart.tsx:13:  const overallAverage = React.useMemo(() => {
+components/BottomNavigation.tsx:1:import React, { useState, useEffect } from 'react';
+components/BottomNavigation.tsx:11:  const [isHidden, setIsHidden] = useState(false);
+components/BottomNavigation.tsx:13:  useEffect(() => {
+components/ClassesPage.tsx:1:import React, { useState, useMemo, useEffect } from 'react';
+components/ClassesPage.tsx:96:  const [selectedClass, setSelectedClass] = useState<any>(null);
+components/ClassesPage.tsx:97:  const [activeTab, setActiveTab] = useState<'students' | 'teachers' | 'schedule'>('students');
+components/ClassesPage.tsx:98:  const [searchTerm, setSearchTerm] = useState('');
+components/ClassesPage.tsx:99:  const [showMobileSearch, setShowMobileSearch] = useState(false);
+components/ClassesPage.tsx:102:  const [mobileDayIndex, setMobileDayIndex] = useState(0);
+components/ClassesPage.tsx:105:  const [scheduleEvents, setScheduleEvents] = useState<any[]>(initialSchedule);
+components/ClassesPage.tsx:106:  const [isModalOpen, setIsModalOpen] = useState(false);
+components/ClassesPage.tsx:107:  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+components/ClassesPage.tsx:108:  const [formData, setFormData] = useState({
+components/ClassesPage.tsx:118:  useEffect(() => {
+components/ClassesPage.tsx:123:  const displayedStudents = useMemo(() => {
+components/CommunicationPage.tsx:1:import React, { useState, useEffect, useMemo } from 'react';
+components/CommunicationPage.tsx:22:  const [message, setMessage] = useState('');
+components/CommunicationPage.tsx:23:  const [channel, setChannel] = useState<'sms' | 'whatsapp'>('whatsapp');
+components/CommunicationPage.tsx:24:  const [targetAudience, setTargetAudience] = useState<'all' | 'class' | 'selection'>('all');
+components/CommunicationPage.tsx:25:  const [selectedClassFilter, setSelectedClassFilter] = useState('');
+components/CommunicationPage.tsx:28:  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
+components/CommunicationPage.tsx:29:  const [selectionSearchTerm, setSelectionSearchTerm] = useState('');
+components/CommunicationPage.tsx:32:  const [isSending, setIsSending] = useState(false);
+components/CommunicationPage.tsx:33:  const [progress, setProgress] = useState(0);
+components/CommunicationPage.tsx:34:  const [sentCount, setSentCount] = useState(0);
+components/CommunicationPage.tsx:35:  const [failedCount, setFailedCount] = useState(0);
+components/CommunicationPage.tsx:38:  const [showQrModal, setShowQrModal] = useState(false);
+components/CommunicationPage.tsx:39:  const [qrCodeUrl, setQrCodeUrl] = useState('');
+components/CommunicationPage.tsx:42:  const [showWhatsappModal, setShowWhatsappModal] = useState(false);
+components/CommunicationPage.tsx:43:  const [whatsappCopiedMessage, setWhatsappCopiedMessage] = useState('');
+components/CommunicationPage.tsx:46:  const targetStudents = useMemo(() => {
+components/CommunicationPage.tsx:61:  const filteredSelectionList = useMemo(() => {
+components/CommunicationPage.tsx:149:  useEffect(() => {
+components/CreditCard.tsx:1:import React, { useState } from 'react';
+components/CreditCard.tsx:13:  const [showConfirm, setShowConfirm] = useState(false);
+components/CustomSelect.tsx:1:import React, { useState, useRef, useEffect } from 'react';
+components/CustomSelect.tsx:31:    const [isOpen, setIsOpen] = useState(false);
+components/CustomSelect.tsx:32:    const dropdownRef = useRef<HTMLDivElement>(null);
+components/CustomSelect.tsx:34:    useEffect(() => {
+components/DailyScheduleMobileView.tsx:1:import React, { useState } from 'react';
+components/DailyScheduleMobileView.tsx:33:  const [selectedDayIndex, setSelectedDayIndex] = useState(0); // 0 = Lundi, 4 = Vendredi
+components/DailyScheduleMobileView.tsx:34:  const [isExpanded, setIsExpanded] = useState(false);
+components/DailyScheduleMobileView.tsx:35:  const [dayDirection, setDayDirection] = useState(0);
+components/Dashboard.tsx:3:import React, { useState, useEffect } from 'react';
+components/Dashboard.tsx:53:  const [searchTerm, setSearchTerm] = useState('');
+components/Dashboard.tsx:54:  const [currentStudent, setCurrentStudent] = useState<Student | null>(null);
+components/Dashboard.tsx:57:  const [showAbsenceModal, setShowAbsenceModal] = useState(false);
+components/Dashboard.tsx:60:  const [selectedSubject, setSelectedSubject] = useState<AnalyticsData | null>(null);
+components/Dashboard.tsx:61:  const [currentGrades, setCurrentGrades] = useState<GradeItem[]>([]);
+components/Dashboard.tsx:62:  const [showAddGrade, setShowAddGrade] = useState(false);
+components/Dashboard.tsx:63:  const [newGradeForm, setNewGradeForm] = useState({ title: '', score: '', coef: '1' });
+components/Dashboard.tsx:64:  const [editingGradeId, setEditingGradeId] = useState<number | string | null>(null);
+components/Dashboard.tsx:65:  const [editGradeForm, setEditGradeForm] = useState({ title: '', score: '' });
+components/Dashboard.tsx:66:  const [gradeToDelete, setGradeToDelete] = useState<number | string | null>(null);
+components/Dashboard.tsx:67:  const [gradeError, setGradeError] = useState<string | null>(null);
+components/Dashboard.tsx:70:  const [showEditModal, setShowEditModal] = useState(false);
+components/Dashboard.tsx:71:  const [editForm, setEditForm] = useState({ name: '', school: '', matricule: '', className: '', dob: '', phone: '' });
+components/Dashboard.tsx:73:  useEffect(() => {
+components/Dashboard.tsx:88:  useEffect(() => {
+components/Dashboard.tsx:92:  useEffect(() => {
+components/Dashboard.tsx:108:  useEffect(() => {
+components/InsightsPage.tsx:2:import React, { useState, useMemo } from 'react';
+components/InsightsPage.tsx:65:  const [financials] = useState<StudentFinancial[]>(generateFinancialData());
+components/InsightsPage.tsx:66:  const [selectedClass, setSelectedClass] = useState<string | null>(null);
+components/InsightsPage.tsx:69:  const [filter, setFilter] = useState<'all' | 'paid' | 'unpaid'>('all');
+components/InsightsPage.tsx:70:  const [searchTerm, setSearchTerm] = useState('');
+components/InsightsPage.tsx:73:  const globalStats = useMemo(() => {
+components/InsightsPage.tsx:82:  const classGroups = useMemo(() => {
+components/InsightsPage.tsx:99:  const detailedList = useMemo(() => {
+components/LoginPage.tsx:1:import React, { useState, useEffect, useRef } from 'react';
+components/LoginPage.tsx:43:  const [view, setView] = useState<'login' | 'register'>('login');
+components/LoginPage.tsx:46:  const [loginPin, setLoginPin] = useState('');
+components/LoginPage.tsx:47:  const [loginError, setLoginError] = useState('');
+components/LoginPage.tsx:48:  const [loading, setLoading] = useState(false);
+components/LoginPage.tsx:49:  const [biometricScanning, setBiometricScanning] = useState<'face' | 'finger' | null>(null);
+components/LoginPage.tsx:52:  const [regData, setRegData] = useState({ firstName: '', lastName: '', pinCode: '', pinConfirm: '', adminKeyInput: '' });
+components/LoginPage.tsx:53:  const [selectedRole, setSelectedRole] = useState<RoleOption>(ROLES[0]);
+components/LoginPage.tsx:54:  const [previewImage, setPreviewImage] = useState<string | null>(null);
+components/LoginPage.tsx:57:  const [securityLevel, setSecurityLevel] = useState<'none' | 'staff' | 'director'>('none');
+components/LoginPage.tsx:59:  const fileInputRef = useRef<HTMLInputElement>(null);
+components/LoginPage.tsx:62:  const [users, setUsers] = useState<UserType[]>(() => {
+components/LoginPage.tsx:72:  useEffect(() => {
+components/LoginPage.tsx:77:  useEffect(() => {
+components/MessagesPage.tsx:1:import React, { useState, useRef, useEffect } from 'react';
+components/MessagesPage.tsx:97:  const [selectedChatId, setSelectedChatId] = useState<string>(mockChats[0].id);
+components/MessagesPage.tsx:98:  const [inputText, setInputText] = useState('');
+components/MessagesPage.tsx:99:  const [chats, setChats] = useState(mockChats);
+components/MessagesPage.tsx:100:  const messagesEndRef = useRef<HTMLDivElement>(null);
+components/MessagesPage.tsx:108:  useEffect(() => {
+components/RegistrationPage.tsx:1:import React, { useState, useRef } from 'react';
+components/RegistrationPage.tsx:13:  const [activeTab, setActiveTab] = useState<'student' | 'teacher'>('student');
+components/RegistrationPage.tsx:14:  const [showSuccess, setShowSuccess] = useState(false);
+components/RegistrationPage.tsx:15:  const [previewImage, setPreviewImage] = useState<string | null>(null);
+components/RegistrationPage.tsx:16:  const fileInputRef = useRef<HTMLInputElement>(null);
+components/RegistrationPage.tsx:19:  const [studentForm, setStudentForm] = useState({
+components/RegistrationPage.tsx:30:  const [teacherForm, setTeacherForm] = useState({
+components/SchedulePage.tsx:2:import React, { useState, useEffect } from 'react';
+components/SchedulePage.tsx:117:  const [selectedClass, setSelectedClass] = useState<ClassItem | null>(null);
+components/SchedulePage.tsx:118:  const [events, setEvents] = useState<ScheduleEvent[]>([]);
+components/SchedulePage.tsx:119:  const [searchTerm, setSearchTerm] = useState('');
+components/SchedulePage.tsx:120:  const [showMobileSearch, setShowMobileSearch] = useState(false);
+components/SchedulePage.tsx:123:  const [mobileDayIndex, setMobileDayIndex] = useState(0);
+components/SchedulePage.tsx:126:  const [isModalOpen, setIsModalOpen] = useState(false);
+components/SchedulePage.tsx:127:  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+components/SchedulePage.tsx:129:  useEffect(() => {
+components/SchedulePage.tsx:139:  const [formData, setFormData] = useState<Partial<ScheduleEvent>>({
+components/SchedulePage.tsx:149:  useEffect(() => {
+components/SettingsPage.tsx:1:import React, { useState, useRef } from 'react';
+components/SettingsPage.tsx:9:  const [activeTab, setActiveTab] = useState('profile');
+components/SettingsPage.tsx:10:  const [showToast, setShowToast] = useState(false);
+components/SettingsPage.tsx:11:  const [toastMessage, setToastMessage] = useState('');
+components/SettingsPage.tsx:14:  const [profile, setProfile] = useState({
+components/SettingsPage.tsx:21:  const fileInputRef = useRef<HTMLInputElement>(null);
+components/SettingsPage.tsx:24:  const [notifications, setNotifications] = useState({
+components/SettingsPage.tsx:32:  const [security, setSecurity] = useState({
+components/SettingsPage.tsx:37:  const [showPassword, setShowPassword] = useState(false);
+components/SettingsPage.tsx:40:  const [theme, setTheme] = useState('light'); // light, dark, system
+components/Sidebar.tsx:1:import React, { useState, useEffect } from 'react';
+components/Sidebar.tsx:12:  const [isHidden, setIsHidden] = useState(false);
+components/Sidebar.tsx:14:  useEffect(() => {
+components/SpendsChart.tsx:1:import React, { useState } from 'react';
+components/SpendsChart.tsx:11:  const [hoveredIndex, setHoveredIndex] = useState<number | null>(14); // Default hover on Mar 14
+components/StudentsPage.tsx:1:import React, { useState, useMemo } from 'react';
+components/StudentsPage.tsx:78:  const [selectedClass, setSelectedClass] = useState<ClassItem | null>(null);
+components/StudentsPage.tsx:79:  const [attendance, setAttendance] = useState<Record<string, AttendanceRecord>>({});
+components/StudentsPage.tsx:80:  const [searchTerm, setSearchTerm] = useState('');
+components/StudentsPage.tsx:81:  const [showMobileSearch, setShowMobileSearch] = useState(false);
+components/StudentsPage.tsx:84:  const [currentDate] = useState(() => {
+components/StudentsPage.tsx:92:  const [selectedSubject, setSelectedSubject] = useState(SUBJECTS[0]);
+components/StudentsPage.tsx:93:  const [selectedTime, setSelectedTime] = useState(TIME_SLOTS[0]);
+components/StudentsPage.tsx:94:  const [isContextConfirmed, setIsContextConfirmed] = useState(false);
+components/StudentsPage.tsx:95:  const [teacherSignature, setTeacherSignature] = useState('');
+components/StudentsPage.tsx:96:  const [isClosed, setIsClosed] = useState(false);
+components/StudentsPage.tsx:99:  const [mobileActionModal, setMobileActionModal] = useState<{
+components/StudentsPage.tsx:105:  const [inputModal, setInputModal] = useState<{ 
+components/StudentsPage.tsx:110:  const [hourValue, setHourValue] = useState<number>(1);
+components/StudentsPage.tsx:113:  React.useEffect(() => {
+components/StudentsPage.tsx:123:  React.useEffect(() => {
+components/StudentsPage.tsx:132:  const classStudents = useMemo(() => {
+components/StudentsPage.tsx:179:  const filteredStudents = useMemo(() => {
+components/StudentsPage.tsx:186:  const stats = useMemo(() => {
+components/TeachersPage.tsx:1:import React, { useState, useEffect } from 'react';
+components/TeachersPage.tsx:92:  const [selectedTeacher, setSelectedTeacher] = useState<Teacher | null>(null);
+components/TeachersPage.tsx:93:  const [scheduleData, setScheduleData] = useState<any[]>([]); // Editable Schedule State
+components/TeachersPage.tsx:94:  const [searchTerm, setSearchTerm] = useState('');
+components/TeachersPage.tsx:95:  const [showMobileSearch, setShowMobileSearch] = useState(false);
+components/TeachersPage.tsx:97:  const [mobileDayIndex, setMobileDayIndex] = useState(0);
+components/TeachersPage.tsx:98:  const [isMobile, setIsMobile] = useState(false);
+components/TeachersPage.tsx:101:  const [isModalOpen, setIsModalOpen] = useState(false);
+components/TeachersPage.tsx:102:  const [editingSlot, setEditingSlot] = useState<{dayIndex: number, slotIndex: number} | null>(null);
+components/TeachersPage.tsx:104:  useEffect(() => {
+components/TeachersPage.tsx:112:  const [formData, setFormData] = useState({ subject: '', room: '' });
+components/TeachersPage.tsx:115:  useEffect(() => {
+components/VoiceAssistant.tsx:1:import React, { useState, useEffect, useRef } from 'react';
+components/VoiceAssistant.tsx:11:  const [isOpen, setIsOpen] = useState(false);
+components/VoiceAssistant.tsx:12:  const [isListening, setIsListening] = useState(false);
+components/VoiceAssistant.tsx:13:  const [transcript, setTranscript] = useState('');
+components/VoiceAssistant.tsx:14:  const [feedback, setFeedback] = useState('');
+components/VoiceAssistant.tsx:15:  const [step, setStep] = useState<'greeting' | 'listening' | 'processing' | 'done'>('greeting');
+components/VoiceAssistant.tsx:21:  useEffect(() => {
+components/VoiceAssistant.tsx:41:  useEffect(() => {
+components/WalletDashboard.tsx:1:import React, { useState, useEffect } from 'react';
+components/WalletDashboard.tsx:36:  const [showAbsenceModal, setShowAbsenceModal] = useState(false);
+components/WalletDashboard.tsx:37:  const [showEditStudentModal, setShowEditStudentModal] = useState(false);
+components/WalletDashboard.tsx:38:  const [showDeleteStudentConfirm, setShowDeleteStudentConfirm] = useState(false);
+components/WalletDashboard.tsx:39:  const [gradeToDelete, setGradeToDelete] = useState<number | string | null>(null);
+components/WalletDashboard.tsx:40:  const [gradeError, setGradeError] = useState<string | null>(null);
+components/WalletDashboard.tsx:42:  const [studentInfo, setStudentInfo] = useState({
+components/WalletDashboard.tsx:50:  const [editStudentForm, setEditStudentForm] = useState(studentInfo);
+components/WalletDashboard.tsx:52:  useEffect(() => {
+components/WalletDashboard.tsx:70:  const [menuOpen, setMenuOpen] = useState(false);
+components/WalletDashboard.tsx:80:  const [selectedSubject, setSelectedSubject] = useState<any>(null);
+components/WalletDashboard.tsx:81:  const [currentGrades, setCurrentGrades] = useState<any[]>([]);
+components/WalletDashboard.tsx:82:  const [showAddGrade, setShowAddGrade] = useState(false);
+components/WalletDashboard.tsx:83:  const [newGradeForm, setNewGradeForm] = useState({ title: '', score: '', coef: '1' });
+components/WalletDashboard.tsx:84:  const [editingGradeId, setEditingGradeId] = useState<number | string | null>(null);
+components/WalletDashboard.tsx:85:  const [editGradeForm, setEditGradeForm] = useState({ title: '', score: '' });
+components/WalletDashboard.tsx:86:  const [searchTerm, setSearchTerm] = useState('');
+components/WalletDashboard.tsx:87:  const [showMobileSearch, setShowMobileSearch] = useState(false);
+components/WalletDashboard.tsx:89:  useEffect(() => {
+App.tsx:1:import React, { useState, useEffect } from 'react';
+App.tsx:21:  const [currentUser, setCurrentUser] = useState<User | null>(null);
+App.tsx:22:  const [activePage, setActivePage] = useState('dashboard');
+App.tsx:23:  const [selectedStudentToAnalyze, setSelectedStudentToAnalyze] = useState<Student | null>(null);
+App.tsx:26:  const [students, setStudents] = useState<Student[]>(() => {
+App.tsx:39:  const [teachers, setTeachers] = useState<Teacher[]>(() => {
+App.tsx:47:  useEffect(() => {
+App.tsx:51:  useEffect(() => {
+App.tsx:55:  useEffect(() => {
