@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { LayoutDashboard, ClipboardCheck, GraduationCap, BookOpen, Calendar, Bell } from 'lucide-react';
+import { LayoutDashboard, ClipboardCheck, GraduationCap, BookOpen, Calendar, Bell, Users } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface BottomNavigationProps {
@@ -31,12 +31,12 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({ activePage, 
     { id: 'dashboard', label: 'Accueil', icon: <LayoutDashboard size={20} /> },
     { id: 'teachers', label: 'Professeurs', icon: <GraduationCap size={20} /> },
     { id: 'students', label: 'Présences', icon: <ClipboardCheck size={20} /> },
-    { id: 'schedule', label: 'Planning', icon: <Calendar size={20} /> },
     { id: 'classes', label: 'Classes', icon: <BookOpen size={20} /> },
+    { id: 'schedule', label: 'Planning', icon: <Calendar size={20} /> },
   ];
 
   return (
-    <div className="md:hidden">
+    <div className="md:hidden print:hidden">
       <AnimatePresence>
         {!isHidden && (
         <motion.div 

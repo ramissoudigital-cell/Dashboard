@@ -1,9 +1,25 @@
 import React, { useState } from 'react';
 
-interface MentionCardProps { canEdit?: boolean; }
-export const MentionCard: React.FC<MentionCardProps> = ({ canEdit = true }) => {
-    const [selectedDistinctions, setSelectedDistinctions] = useState<string[]>([]);
-    const [selectedSanctions, setSelectedSanctions] = useState<string[]>([]);
+interface MentionCardProps { 
+    canEdit?: boolean;
+    selectedDistinctions?: string[];
+    onDistinctionToggle?: (distinction: string) => void;
+    selectedSanctions?: string[];
+    onSanctionToggle?: (sanction: string) => void;
+}
+
+export const MentionCard: React.FC<MentionCardProps> = ({ 
+    canEdit = true,
+    selectedDistinctions: propSelectedDistinctions,
+    onDistinctionToggle,
+    selectedSanctions: propSelectedSanctions,
+    onSanctionToggle
+}) => {
+    const [localDistinctions, setLocalDistinctions] = useState<string[]>([]);
+    const [localSanctions, setLocalSanctions] = useState<string[]>([]);
+
+    const selectedDistinctions = propSelectedDistinctions !== undefined ? propSelectedDistinctions : localDistinctions;
+    const selectedSanctions = propSelectedSanctions !== undefined ? propSelectedSanctions : localSanctions;
 
     const distinctions = [
         "Tableau d'honneur + félicitation",
@@ -19,15 +35,23 @@ export const MentionCard: React.FC<MentionCardProps> = ({ canEdit = true }) => {
     ];
 
     const toggleDistinction = (dist: string) => {
-        setSelectedDistinctions(prev => 
-            prev.includes(dist) ? prev.filter(d => d !== dist) : [...prev, dist]
-        );
+        if (onDistinctionToggle) {
+            onDistinctionToggle(dist);
+        } else {
+            setLocalDistinctions(prev => 
+                prev.includes(dist) ? prev.filter(d => d !== dist) : [...prev, dist]
+            );
+        }
     };
 
     const toggleSanction = (sanc: string) => {
-        setSelectedSanctions(prev => 
-            prev.includes(sanc) ? prev.filter(s => s !== sanc) : [...prev, sanc]
-        );
+        if (onSanctionToggle) {
+            onSanctionToggle(sanc);
+        } else {
+            setLocalSanctions(prev => 
+                prev.includes(sanc) ? prev.filter(s => s !== sanc) : [...prev, sanc]
+            );
+        }
     };
 
     return (

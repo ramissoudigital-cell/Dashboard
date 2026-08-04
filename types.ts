@@ -58,10 +58,16 @@ export interface Student {
   photoUrl: string;
   studentId: string; 
   parentPhone?: string; 
+  fatherPhone?: string;
+  motherPhone?: string;
+  tutorPhone?: string;
   parentEmail?: string;
   studentPhone?: string; 
   birthDate: string;
   birthPlace?: string;
+  birthCertificateNumber?: string;
+  birthCertificateDate?: string;
+  birthCertificateCity?: string;
   gender?: 'M' | 'F';
   nationality?: string;
   country?: string;
@@ -72,13 +78,27 @@ export interface Student {
   subjects: AnalyticsData[];
   trimesters?: Record<string, TrimesterData>;
   activities: Transaction[];
+  mainTeacherName?: string;
+  teacherSignature?: string;
+  directorName?: string;
+  directorSignature?: string;
+  stampMode?: 'blank' | 'digital';
 }
 
 export interface Teacher {
   id: number | string;
   name: string;
   gender?: 'M' | 'F';
+  dob?: string;
+  matricule?: string;
   subject: string;
+  level?: string;
+  function?: string;
+  status?: 'Actif' | 'Inactif';
+  uid?: string | null;
+  accountCreated?: boolean;
+  authUid?: string;
+  createdAt?: string;
   photo: string;
   email: string;
   phone?: string;
@@ -95,6 +115,7 @@ export interface ClassItem {
   students: number;
   time: string;
   color: string;
+  section?: 'Primaire' | 'Général' | 'Technique';
 }
 
 export interface ScheduleEvent {
@@ -111,6 +132,13 @@ export interface ScheduleEvent {
 
 // Nouvelles interfaces pour l'authentification avec NIVEAUX
 export type UserRole = 'student' | 'parent' | 'educator' | 'teacher' | 'cashier' | 'director' | 'admin';
+
+export interface ParentChild {
+  matricule: string;
+  assignedClass: string;
+  studentId?: string;
+  name?: string;
+}
 
 export interface User {
   id: number | string;
@@ -132,4 +160,78 @@ export interface User {
   assignedStatus?: string;
   parentPhone?: string;
   studentPhone?: string;
+  section?: 'Primaire' | 'Secondaire';
+  childrenCount?: number;
+  children?: ParentChild[];
+}
+
+export interface MediaDocument {
+  id: string;
+  title: string;
+  category: 'Roman' | 'Cahier d\'habiletés' | 'Support de cours' | 'Manuel scolaire' | 'Annales' | 'Exercices' | 'Épreuves' | 'Documents administratifs' | string;
+  subject: string;
+  classLevel: string;
+  author: string;
+  description: string;
+  coverImage?: string;
+  pdfUrl?: string;
+  fileUrl?: string;
+  fileName?: string;
+  fileType?: string;
+  pageCount?: number;
+  fileSize?: string;
+  isFeatured?: boolean;
+  isFree?: boolean;
+  downloadCount?: number;
+  viewCount?: number;
+  chapters?: { title: string; content: string }[];
+  exercisesCount?: number;
+  addedBy?: string;
+  addedById?: string | number;
+  addedDate?: string;
+}
+
+export function getSubjectsForClass(className: string): string[] {
+  const name = (className || '').trim().toUpperCase();
+  if (name.startsWith('CP')) {
+    return [
+      'Français',
+      'Mathématiques',
+      'EDHC',
+      'Sciences et Technologies (notions de base)',
+      'Arts Plastiques',
+      'Éducation Musicale',
+      'EPS'
+    ];
+  }
+  if (name.startsWith('CE')) {
+    return [
+      'Français',
+      'Mathématiques',
+      'Histoire',
+      'Géographie',
+      'EDHC',
+      'Sciences et Technologies',
+      'Arts Plastiques',
+      'Éducation Musicale',
+      'EPS'
+    ];
+  }
+  if (name.startsWith('CM')) {
+    return [
+      'Français',
+      'Mathématiques',
+      'Histoire',
+      'Géographie',
+      'EDHC',
+      'Sciences et Technologies',
+      'Arts Plastiques',
+      'Éducation Musicale'
+    ];
+  }
+  return [
+    'Mathématiques', 'Français', 'Anglais', 'Hist-Géo', 'SVT', 
+    'Physique-Chimie', 'EPS', 'Philosophie', 'Informatique', 'Espagnol', 
+    'Allemand', 'Arts Plastiques', 'Musique', 'Étude'
+  ];
 }

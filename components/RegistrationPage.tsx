@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { DailyScheduleMobileView, ScheduleEvent } from './DailyScheduleMobileView';
-import { UserPlus, Book, Upload, CheckCircle, GraduationCap, Users, X, Phone, ArrowLeft, Globe, Briefcase, Calendar, Clock, Plus, Edit3, ChevronLeft, ChevronRight } from 'lucide-react';
+import { getStoredTimeSlots } from './SchedulePage';
+import { UserPlus, Book, Upload, CheckCircle, GraduationCap, Users, X, Phone, ArrowLeft, Globe, Briefcase, Calendar, Clock, Plus, Edit3, ChevronLeft, ChevronRight, FileText } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { Student, Teacher } from '../types';
+import { Student, Teacher, User, getSubjectsForClass } from '../types';
 import { CustomSelect } from './CustomSelect';
 import { CustomMultiSelect } from './CustomMultiSelect';
 import { COUNTRIES_DATA } from '../data/countries';
@@ -21,6 +22,17 @@ const getSubjectColor = (subject: string): string => {
 };
 
 export const CLASSES_OPTIONS = [
+    {
+        label: "Primaire",
+        options: [
+            { label: "CP1", value: "CP1" },
+            { label: "CP2", value: "CP2" },
+            { label: "CE1", value: "CE1" },
+            { label: "CE2", value: "CE2" },
+            { label: "CM1", value: "CM1" },
+            { label: "CM2", value: "CM2" }
+        ]
+    },
     {
         label: "Collège",
         options: [
@@ -69,25 +81,14 @@ interface RegistrationPageProps {
   onAddTeacher: (teacher: Teacher) => void;
   currentUserLevel?: number;
   onNavigate?: (page: string) => void;
+  currentUser?: User | null;
 }
 
 
 const getEmptySchedule = () => {
     const days = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven'];
     const fullDayNames = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
-    const slots = [
-        '07h30 - 08h25',
-        '08h25 - 09h20',
-        '09h20 - 10h15',
-        '10h15 - 10h30',
-        '10h30 - 11h25',
-        '11h25 - 12h20',
-        '12h20 - 13h15',
-        '13h15 - 14h50',
-        '14h50 - 15h45',
-        '15h45 - 16h40',
-        '16h40 - 17h35'
-    ];
+    const slots = getStoredTimeSlots();
 
     return days.map((day, dIndex) => ({
         day,
@@ -102,7 +103,16 @@ const getEmptySchedule = () => {
     }));
 };
 
-export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent, onAddTeacher, currentUserLevel, onNavigate }) => {
+export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent, onAddTeacher, currentUserLevel, onNavigate, currentUser }) => {
+
+  const filteredClassesOptions = useMemo(() => {
+    if (currentUser?.section === 'Primaire') {
+      return CLASSES_OPTIONS.filter(group => group.label === 'Primaire');
+    } else if (currentUser?.section === 'Secondaire') {
+      return CLASSES_OPTIONS.filter(group => group.label !== 'Primaire');
+    }
+    return CLASSES_OPTIONS;
+  }, [currentUser]);
 
   const [showScheduleEditor, setShowScheduleEditor] = useState(false);
 
@@ -113,10 +123,44 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
     };
   }, [showScheduleEditor]);
   const [scheduleData, setScheduleData] = useState(() => getEmptySchedule());
+
+  useEffect(() => {
+    const handleSlotsUpdate = () => {
+      const newSlots = getStoredTimeSlots();
+      setScheduleData(prevData => {
+        if (!prevData || prevData.length === 0) return prevData;
+        return prevData.map(day => ({
+          ...day,
+          slots: (day.slots || []).map((slot: any, index: number) => ({
+            ...slot,
+            time: newSlots[index] || slot.time
+          }))
+        }));
+      });
+    };
+    window.addEventListener('school_time_slots_updated', handleSlotsUpdate);
+    window.addEventListener('storage', handleSlotsUpdate);
+    return () => {
+      window.removeEventListener('school_time_slots_updated', handleSlotsUpdate);
+      window.removeEventListener('storage', handleSlotsUpdate);
+    };
+  }, []);
   const [mobileDayIndex, setMobileDayIndex] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSlot, setEditingSlot] = useState<{dayIndex: number, slotIndex: number} | null>(null);
-  const [scheduleFormData, setScheduleFormData] = useState({ subject: '', room: '' });
+  const [scheduleFormData, setScheduleFormData] = useState({ subject: '', room: '', duration: 1 });
+
+  const handleRoomChange = (newRoom: string) => {
+      const subjectsForRoom = getSubjectsForClass(newRoom);
+      const newSubject = subjectsForRoom.includes(scheduleFormData.subject)
+          ? scheduleFormData.subject
+          : (teacherForm.subject && subjectsForRoom.includes(teacherForm.subject) ? teacherForm.subject : (subjectsForRoom[0] || 'Mathématiques'));
+      setScheduleFormData(prev => ({
+          ...prev,
+          room: newRoom,
+          subject: newSubject
+      }));
+  };
 
   const scheduleEvents = useMemo(() => {
       const evts: ScheduleEvent[] = [];
@@ -141,11 +185,21 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
   const handleSlotClick = (dayIndex: number, slotIndex: number, slot: any) => {
       if (slotIndex === 3 || slotIndex === 7) return; // Break
       setEditingSlot({ dayIndex, slotIndex });
-      if (slot.active) {
-          setScheduleFormData({ subject: slot.subject, room: slot.room });
-      } else {
-          setScheduleFormData({ subject: teacherForm.subject || 'Mathématiques', room: '' });
-      }
+      
+      const defaultRoom = (slot && slot.active && slot.room)
+          ? slot.room 
+          : (teacherForm.classes && teacherForm.classes.length > 0 ? teacherForm.classes[0] : '6ème 1');
+          
+      const subjectsForRoom = getSubjectsForClass(defaultRoom);
+      const defaultSubject = (slot && slot.active && slot.subject) 
+          ? slot.subject 
+          : (teacherForm.subject && subjectsForRoom.includes(teacherForm.subject) ? teacherForm.subject : (subjectsForRoom[0] || 'Mathématiques'));
+
+      setScheduleFormData({
+          subject: defaultSubject,
+          room: defaultRoom,
+          duration: (slot && slot.duration) || 1
+      });
       setIsModalOpen(true);
   };
 
@@ -158,7 +212,8 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
           ...newData[dayIndex].slots[slotIndex],
           active: true,
           subject: scheduleFormData.subject,
-          room: scheduleFormData.room
+          room: scheduleFormData.room,
+          duration: scheduleFormData.duration || 1
       };
       
       setScheduleData(newData);
@@ -209,9 +264,15 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
     class: '',
     birthDate: '',
     birthPlace: '',
+    birthCertificateNumber: '',
+    birthCertificateDate: '',
+    birthCertificateCity: '',
     matricule: `2024-${Math.floor(1000 + Math.random() * 9000)}`,
     country: "Côte d'Ivoire",
     nationality: "Ivoirienne",
+    fatherPhone: '',
+    motherPhone: '',
+    tutorPhone: '',
     parentPhone: '',
     studentPhone: '',
     assignedStatus: 'affecte' as 'affecte' | 'non_affecte'
@@ -272,17 +333,25 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
         defaultSubjects.push({ name: 'Philosophie', value: 15, average: 0, fill: '#7c3aed' });
     }
 
+    const primaryParentPhone = studentForm.fatherPhone || studentForm.motherPhone || studentForm.tutorPhone || studentForm.parentPhone;
+
     const newStudent: Student = {
       id: Date.now().toString(),
       name: `${studentForm.firstName} ${studentForm.lastName}`,
       class: studentForm.class || 'Non assigné',
       studentId: studentForm.matricule,
-      parentPhone: studentForm.parentPhone,
+      parentPhone: primaryParentPhone,
+      fatherPhone: studentForm.fatherPhone,
+      motherPhone: studentForm.motherPhone,
+      tutorPhone: studentForm.tutorPhone,
       studentPhone: studentForm.studentPhone,
       country: studentForm.country || "Côte d'Ivoire",
       nationality: studentForm.nationality || "Ivoirienne",
       birthDate: studentForm.birthDate || '01/01/2010',
       birthPlace: studentForm.birthPlace || 'Abidjan',
+      birthCertificateNumber: studentForm.birthCertificateNumber,
+      birthCertificateDate: studentForm.birthCertificateDate,
+      birthCertificateCity: studentForm.birthCertificateCity,
       photoUrl: previewImage || `https://i.pravatar.cc/150?u=${Date.now()}`,
       absences: 0,
       gender: studentForm.gender,
@@ -307,7 +376,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
 
     onAddStudent(newStudent);
     setShowSuccess(true);
-    setStudentForm({ gender: 'M', firstName: '', lastName: '', class: '', birthDate: '', birthPlace: '', matricule: `2024-${Math.floor(1000 + Math.random() * 9000)}`, country: "Côte d'Ivoire", nationality: "Ivoirienne", parentPhone: '', studentPhone: '', assignedStatus: 'affecte' });
+    setStudentForm({ gender: 'M', firstName: '', lastName: '', class: '', birthDate: '', birthPlace: '', birthCertificateNumber: '', birthCertificateDate: '', birthCertificateCity: '', matricule: `2024-${Math.floor(1000 + Math.random() * 9000)}`, country: "Côte d'Ivoire", nationality: "Ivoirienne", fatherPhone: '', motherPhone: '', tutorPhone: '', parentPhone: '', studentPhone: '', assignedStatus: 'affecte' });
     setPreviewImage(null);
     setTimeout(() => setShowSuccess(false), 3000);
   };
@@ -316,9 +385,11 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
     e.preventDefault();
     if (!teacherForm.firstName || !teacherForm.lastName) return;
 
-    const newTeacher: Teacher = {
+    const newTeacher: Teacher & { firstName?: string; lastName?: string } = {
       id: Date.now().toString(),
-      name: `${teacherForm.firstName} ${teacherForm.lastName}`,
+      name: `${teacherForm.firstName} ${teacherForm.lastName}`.trim(),
+      firstName: teacherForm.firstName,
+      lastName: teacherForm.lastName,
       subject: teacherForm.subject || 'Général',
       email: teacherForm.email,
       phone: teacherForm.phone,
@@ -328,6 +399,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
       isPrincipal: teacherForm.isPrincipal,
       principalClasses: teacherForm.principalClasses,
       scheduleData: scheduleData,
+      status: 'Actif'
     };
 
     // If teacher is appointed as Professeur Principal, add notification for each class
@@ -527,6 +599,24 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
                             </div>
                         </div>
 
+                        {/* Section: Numéro et date de l'acte de naissance (Champ unique long) */}
+                        <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 md:p-5 space-y-2">
+                            <label className="flex items-center gap-2 text-sky-800 font-bold text-sm">
+                                <FileText size={18} className="text-sky-600" />
+                                <span>Numéro et date de l'acte de naissance</span>
+                            </label>
+                            <input 
+                                type="text" 
+                                placeholder="Ex: 3913 DU 27/03/2006 ETABLI A ABOBO"
+                                className="w-full bg-white border border-gray-200 focus:border-sky-500 rounded-xl px-4 py-3 outline-none text-sm transition-all font-semibold text-gray-800 tracking-wide uppercase placeholder:normal-case placeholder:font-normal"
+                                value={studentForm.birthCertificateNumber}
+                                onChange={(e) => setStudentForm({...studentForm, birthCertificateNumber: e.target.value})}
+                            />
+                            <p className="text-[11px] text-gray-500 italic pl-1">
+                                Format recommandé : N° D'ACTE + DATE DE DÉLIVRANCE + LIEU D'ÉTABLISSEMENT (ex: 3913 DU 27/03/2006 ETABLI A ABOBO)
+                            </p>
+                        </div>
+
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-2">
                                 <label className="text-sm font-bold text-gray-700">Lieu de Naissance</label>
@@ -544,7 +634,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
                                     value={studentForm.class}
                                     onChange={(value) => setStudentForm({...studentForm, class: value})}
                                     placeholder="Choisir une classe..."
-                                    items={CLASSES_OPTIONS}
+                                    items={filteredClassesOptions}
                                 />
                             </div>
                         </div>
@@ -581,20 +671,38 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
                             </div>
                         </div>
 
+                        {/* Ligne 1 : Téléphone du Père & Téléphone de la Mère */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-2">
-                                <label className="text-sm font-bold text-gray-700">Téléphone Parent / Tuteur</label>
+                                <label className="text-sm font-bold text-gray-700">Téléphone du Père</label>
                                 <div className="relative">
                                      <Phone className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                                      <input 
                                         type="tel" 
                                         className="w-full pl-10 bg-gray-50 border border-transparent focus:bg-white focus:border-sky-500 rounded-xl px-4 py-3 outline-none transition-all font-medium text-gray-700"
-                                        placeholder="+225 01 02 03 04 05"
-                                        value={studentForm.parentPhone}
-                                        onChange={(e) => setStudentForm({...studentForm, parentPhone: e.target.value})}
+                                        placeholder="+225 07 01 02 03 04"
+                                        value={studentForm.fatherPhone}
+                                        onChange={(e) => setStudentForm({...studentForm, fatherPhone: e.target.value})}
                                     />
                                 </div>
                             </div>
+                            <div className="space-y-2">
+                                <label className="text-sm font-bold text-gray-700">Téléphone de la Mère</label>
+                                <div className="relative">
+                                     <Phone className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                                     <input 
+                                        type="tel" 
+                                        className="w-full pl-10 bg-gray-50 border border-transparent focus:bg-white focus:border-sky-500 rounded-xl px-4 py-3 outline-none transition-all font-medium text-gray-700"
+                                        placeholder="+225 05 01 02 03 04"
+                                        value={studentForm.motherPhone}
+                                        onChange={(e) => setStudentForm({...studentForm, motherPhone: e.target.value})}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Ligne 2 : Téléphone Élève & Téléphone Tuteur */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-2">
                                 <label className="text-sm font-bold text-gray-700">Téléphone Élève <span className="text-gray-400 font-normal font-sans text-xs">(Optionnel)</span></label>
                                 <div className="relative">
@@ -602,9 +710,22 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
                                      <input 
                                         type="tel" 
                                         className="w-full pl-10 bg-gray-50 border border-transparent focus:bg-white focus:border-sky-500 rounded-xl px-4 py-3 outline-none transition-all font-medium text-gray-700"
-                                        placeholder="+225 05 64 23 89 10"
+                                        placeholder="+225 01 64 23 89 10"
                                         value={studentForm.studentPhone}
                                         onChange={(e) => setStudentForm({...studentForm, studentPhone: e.target.value})}
+                                    />
+                                </div>
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-sm font-bold text-gray-700">Téléphone Tuteur <span className="text-gray-400 font-normal font-sans text-xs">(Optionnel)</span></label>
+                                <div className="relative">
+                                     <Phone className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                                     <input 
+                                        type="tel" 
+                                        className="w-full pl-10 bg-gray-50 border border-transparent focus:bg-white focus:border-sky-500 rounded-xl px-4 py-3 outline-none transition-all font-medium text-gray-700"
+                                        placeholder="+225 07 88 99 00 11"
+                                        value={studentForm.tutorPhone}
+                                        onChange={(e) => setStudentForm({...studentForm, tutorPhone: e.target.value})}
                                     />
                                 </div>
                             </div>
@@ -629,7 +750,13 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
                                         { label: "Anglais", value: "Anglais" },
                                         { label: "Espagnol", value: "Espagnol" },
                                         { label: "Philosophie", value: "Philosophie" },
-                                        { label: "EPS", value: "EPS" }
+                                        { label: "EPS", value: "EPS" },
+                                        { label: "Histoire", value: "Histoire" },
+                                        { label: "Géographie", value: "Géographie" },
+                                        { label: "EDHC", value: "EDHC" },
+                                        { label: "Sciences et Technologies", value: "Sciences et Technologies" },
+                                        { label: "Éducation Musicale", value: "Éducation Musicale" },
+                                        { label: "Arts Plastiques", value: "Arts Plastiques" }
                                     ]}
                                     icon={<Book size={18} />}
                                 />
@@ -666,7 +793,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
                                     values={teacherForm.classes}
                                     onChange={(values) => setTeacherForm({...teacherForm, classes: values})}
                                     placeholder="Sélectionner les classes..."
-                                    items={CLASSES_OPTIONS}
+                                    items={filteredClassesOptions}
                                     icon={<Briefcase size={18} />}
                                 />
                             </div>
@@ -700,7 +827,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
                                         values={teacherForm.principalClasses}
                                         onChange={(values) => setTeacherForm({...teacherForm, principalClasses: values})}
                                         placeholder="Sélectionner la ou les classes..."
-                                        items={CLASSES_OPTIONS}
+                                        items={filteredClassesOptions}
                                         icon={<GraduationCap size={18} />}
                                     />
                                 </motion.div>
@@ -993,23 +1120,43 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
                         <div className="space-y-4">
                             <div>
                                 <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Matière</label>
-                                <input 
-                                    type="text"
-                                    value={scheduleFormData.subject}
+                                <select 
+                                    value={scheduleFormData.subject} 
                                     onChange={e => setScheduleFormData({...scheduleFormData, subject: e.target.value})}
-                                    className="w-full bg-gray-50 border border-transparent focus:bg-white focus:border-sky-500 rounded-xl px-4 py-3 outline-none font-medium text-gray-800 transition-all"
-                                    placeholder="Ex: Mathématiques"
-                                />
+                                    className="w-full bg-gray-50 border border-transparent focus:bg-white focus:border-sky-500 rounded-xl px-3 py-2 outline-none font-medium text-gray-800 transition-all"
+                                >
+                                    {getSubjectsForClass(scheduleFormData.room || '').map(s => (
+                                        <option key={s} value={s}>{s}</option>
+                                    ))}
+                                </select>
                             </div>
                             <div>
-                                <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Salle (Optionnelle)</label>
-                                <input 
-                                    type="text"
-                                    value={scheduleFormData.room}
-                                    onChange={e => setScheduleFormData({...scheduleFormData, room: e.target.value})}
-                                    className="w-full bg-gray-50 border border-transparent focus:bg-white focus:border-sky-500 rounded-xl px-4 py-3 outline-none font-medium text-gray-800 transition-all"
-                                    placeholder="Ex: Salle 101"
-                                />
+                                <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Classe</label>
+                                <select 
+                                    value={scheduleFormData.room} 
+                                    onChange={e => handleRoomChange(e.target.value)}
+                                    className="w-full bg-gray-50 border border-transparent focus:bg-white focus:border-sky-500 rounded-xl px-3 py-2 outline-none font-medium text-gray-800 transition-all"
+                                >
+                                    {CLASSES_OPTIONS.map(group => (
+                                        <optgroup key={group.label} label={group.label}>
+                                            {group.options.map(c => (
+                                                <option key={c.value} value={c.value}>{c.label}</option>
+                                            ))}
+                                        </optgroup>
+                                    ))}
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold text-gray-500 mb-1 ml-1">Durée (heures)</label>
+                                <select 
+                                    value={scheduleFormData.duration} 
+                                    onChange={e => setScheduleFormData({...scheduleFormData, duration: Number(e.target.value)})}
+                                    className="w-full bg-gray-50 border border-transparent focus:bg-white focus:border-sky-500 rounded-xl px-3 py-2 outline-none font-medium text-gray-800 transition-all"
+                                >
+                                    {[1, 2, 3, 4].map(h => (
+                                        <option key={h} value={h}>{h} heure{h > 1 ? 's' : ''}</option>
+                                    ))}
+                                </select>
                             </div>
                         </div>
 

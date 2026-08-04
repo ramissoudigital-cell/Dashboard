@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Bell, 
   Plus, 
@@ -25,6 +26,21 @@ import {
   Info
 } from 'lucide-react';
 import { User } from '../types';
+import { CustomSelect } from './CustomSelect';
+import { 
+  subscribeToRealtimeCollection, 
+  saveRealtimeDocument, 
+  deleteRealtimeDocument 
+} from '../src/services/firebaseService';
+
+const CATEGORY_OPTIONS = [
+  { label: '📢 Information Générale', value: 'info' },
+  { label: '🎓 Examen & Évaluation', value: 'examen' },
+  { label: '📜 Remise de Bulletins', value: 'remise_bulletin' },
+  { label: '🚌 Sortie Scolaire & Voyage', value: 'sortie' },
+  { label: '🎉 Fête & Kermesse / Sport', value: 'fete' },
+  { label: '👥 Réunion Parents-Professeurs', value: 'reunion' },
+];
 
 export interface Announcement {
   id: string;
@@ -51,19 +67,70 @@ interface AnnouncementsPageProps {
 const DEFAULT_ANNOUNCEMENTS: Announcement[] = [];
 
 export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUser, onNavigate }) => {
+
+  const isPrimary = currentUser?.section === 'Primaire';
+
+  const AUDIENCE_FILTER_OPTIONS = isPrimary ? [
+    { label: 'Toutes les cibles', value: 'all' },
+    { label: 'Toutes les classes', value: 'Toutes les classes' },
+    { label: 'CP1', value: 'CP1' },
+    { label: 'CP2', value: 'CP2' },
+    { label: 'CE1', value: 'CE1' },
+    { label: 'CE2', value: 'CE2' },
+    { label: 'CM1', value: 'CM1' },
+    { label: 'CM2', value: 'CM2' },
+    { label: 'Parents', value: 'Parents' },
+    { label: 'Professeurs', value: 'Professeurs' },
+  ] : [
+    { label: 'Toutes les cibles', value: 'all' },
+    { label: 'Toutes les classes', value: 'Toutes les classes' },
+    { label: '6ème', value: '6ème' },
+    { label: '5ème', value: '5ème' },
+    { label: '4ème', value: '4ème' },
+    { label: '3ème', value: '3ème' },
+    { label: 'Seconde', value: 'Seconde' },
+    { label: 'Première', value: 'Première' },
+    { label: 'Terminale', value: 'Terminale' },
+    { label: 'Parents', value: 'Parents' },
+    { label: 'Professeurs', value: 'Professeurs' },
+  ];
+
+  const TARGET_AUDIENCE_OPTIONS = isPrimary ? [
+    { label: 'Toutes les classes', value: 'Toutes les classes' },
+    { label: 'CP1', value: 'CP1' },
+    { label: 'CP2', value: 'CP2' },
+    { label: 'CE1', value: 'CE1' },
+    { label: 'CE2', value: 'CE2' },
+    { label: 'CM1', value: 'CM1' },
+    { label: 'CM2', value: 'CM2' },
+    { label: 'CM2 & CM1', value: 'CM2 & CM1' },
+    { label: 'Parents', value: 'Parents' },
+    { label: 'Professeurs', value: 'Professeurs' },
+  ] : [
+    { label: 'Toutes les classes', value: 'Toutes les classes' },
+    { label: '6ème', value: '6ème' },
+    { label: '5ème', value: '5ème' },
+    { label: '4ème', value: '4ème' },
+    { label: '3ème', value: '3ème' },
+    { label: 'Seconde', value: 'Seconde' },
+    { label: 'Première', value: 'Première' },
+    { label: 'Terminale', value: 'Terminale' },
+    { label: '3ème & Terminale', value: '3ème & Terminale' },
+    { label: 'Parents', value: 'Parents' },
+    { label: 'Professeurs', value: 'Professeurs' },
+  ];
+
   // Announcements State
   const [announcements, setAnnouncements] = useState<Announcement[]>(() => {
     const saved = localStorage.getItem('school_db_announcements');
     if (saved) {
       try {
         const parsed: Announcement[] = JSON.parse(saved);
-        // Filter out default simulated items if they exist
-        return parsed.filter(a => !['ann-1', 'ann-2', 'ann-3', 'ann-4', 'ann-5'].includes(a.id));
-      } catch (e) {
-        return [];
-      }
+        const filtered = parsed.filter(a => !['ann-default-1', 'ann-default-2', 'ann-1', 'ann-2', 'ann-3', 'ann-4', 'ann-5'].includes(a.id));
+        return filtered;
+      } catch (e) {}
     }
-    return [];
+    return DEFAULT_ANNOUNCEMENTS;
   });
 
   // Filters & Search
@@ -78,6 +145,7 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
   // Modal State
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null);
+  const [announcementToDelete, setAnnouncementToDelete] = useState<Announcement | null>(null);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -93,7 +161,16 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
     isPinned: false
   });
 
-  // Save to LocalStorage
+  // Realtime Sync & LocalStorage
+  useEffect(() => {
+    const unsub = subscribeToRealtimeCollection<Announcement>('announcements', (items) => {
+      if (items && items.length > 0) {
+        setAnnouncements(items);
+      }
+    });
+    return () => unsub();
+  }, []);
+
   useEffect(() => {
     localStorage.setItem('school_db_announcements', JSON.stringify(announcements));
   }, [announcements]);
@@ -102,13 +179,31 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
     localStorage.setItem('school_bookmarked_announcements', JSON.stringify(bookmarkedIds));
   }, [bookmarkedIds]);
 
-  const allowedLevels = [2, 4, 5];
+  // Handle bottom navigation hiding/showing when modal/bottom sheet is open
+  useEffect(() => {
+    if (showAddModal || !!announcementToDelete) {
+      window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: true } }));
+      window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: true } }));
+    } else {
+      window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: false } }));
+      window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: false } }));
+    }
+
+    return () => {
+      window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: false } }));
+      window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: false } }));
+    };
+  }, [showAddModal, announcementToDelete]);
+
+  const allowedLevels = [2, 3, 4, 5];
   const canManage = currentUser ? (
     allowedLevels.includes(currentUser.accessLevel) ||
     currentUser.role === 'educator' ||
     currentUser.role === 'cashier' ||
-    currentUser.role === 'director'
-  ) : false;
+    currentUser.role === 'director' ||
+    currentUser.role === 'teacher' ||
+    currentUser.role === 'admin'
+  ) : true;
 
   const toggleBookmark = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -121,7 +216,9 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
     e.stopPropagation();
     setAnnouncements(prev => prev.map(ann => {
       if (ann.id === id) {
-        return { ...ann, likesCount: (ann.likesCount || 0) + 1 };
+        const updated = { ...ann, likesCount: (ann.likesCount || 0) + 1 };
+        saveRealtimeDocument('announcements', ann.id, updated).catch(console.error);
+        return updated;
       }
       return ann;
     }));
@@ -162,11 +259,17 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
     setShowAddModal(true);
   };
 
-  const handleDelete = (id: string, e: React.MouseEvent) => {
+  const handleDelete = (ann: Announcement, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (window.confirm('Voulez-vous vraiment supprimer cette annonce ?')) {
-      setAnnouncements(prev => prev.filter(a => a.id !== id));
-    }
+    setAnnouncementToDelete(ann);
+  };
+
+  const confirmDelete = () => {
+    if (!announcementToDelete) return;
+    const idToDelete = announcementToDelete.id;
+    setAnnouncements(prev => prev.filter(a => a.id !== idToDelete));
+    deleteRealtimeDocument('announcements', idToDelete).catch(console.error);
+    setAnnouncementToDelete(null);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -177,8 +280,8 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
     }
 
     if (editingAnnouncement) {
-      setAnnouncements(prev => prev.map(a => a.id === editingAnnouncement.id ? {
-        ...a,
+      const updatedAnn: Announcement = {
+        ...editingAnnouncement,
         title: formData.title,
         category: formData.category,
         date: formData.date,
@@ -189,7 +292,9 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
         notes: formData.notes,
         isUrgent: formData.isUrgent,
         isPinned: formData.isPinned
-      } : a));
+      };
+      setAnnouncements(prev => prev.map(a => a.id === editingAnnouncement.id ? updatedAnn : a));
+      saveRealtimeDocument('announcements', editingAnnouncement.id, updatedAnn).catch(console.error);
     } else {
       const newAnn: Announcement = {
         id: `ann-${Date.now()}`,
@@ -208,6 +313,7 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
         likesCount: 0
       };
       setAnnouncements(prev => [newAnn, ...prev]);
+      saveRealtimeDocument('announcements', newAnn.id, newAnn).catch(console.error);
     }
 
     setShowAddModal(false);
@@ -376,21 +482,15 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
             </div>
 
             {/* Audience filter dropdown */}
-            <div className="flex items-center gap-2 shrink-0">
-              <Filter size={16} className="text-slate-500 ml-[3px] mt-0 mr-0 p-0" />
-              <select
+            <div className="shrink-0 min-w-[210px]">
+              <CustomSelect
                 value={selectedAudience}
-                onChange={(e) => setSelectedAudience(e.target.value)}
-                className="bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm font-bold text-slate-700 outline-none focus:border-sky-500 shadow-sm cursor-pointer ml-[56px] my-0"
-              >
-                <option value="all">Toutes les cibles</option>
-                <option value="6ème">6ème</option>
-                <option value="5ème">5ème</option>
-                <option value="4ème">4ème</option>
-                <option value="3ème">3ème</option>
-                <option value="Terminale">Terminale</option>
-                <option value="Parents">Parents</option>
-              </select>
+                onChange={(val) => setSelectedAudience(val)}
+                placeholder="Toutes les cibles"
+                icon={<Filter size={16} />}
+                className="bg-white border-slate-200 focus:border-sky-500 rounded-2xl shadow-sm text-sm"
+                items={AUDIENCE_FILTER_OPTIONS}
+              />
             </div>
           </div>
 
@@ -489,7 +589,7 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
                               <Edit3 size={17} />
                             </button>
                             <button
-                              onClick={(e) => handleDelete(ann.id, e)}
+                              onClick={(e) => handleDelete(ann, e)}
                               className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
                               title="Supprimer"
                             >
@@ -593,210 +693,282 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
       </div>
 
       {/* --- ADD / EDIT ANNOUNCEMENT MODAL --- */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div 
-            className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
-            onClick={() => setShowAddModal(false)}
-          ></div>
+      <AnimatePresence>
+        {showAddModal && (
+          <div className="fixed inset-0 z-[110] flex flex-col justify-end md:justify-center items-center p-0 md:p-4">
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
+              onClick={() => setShowAddModal(false)}
+            />
 
-          <div className="bg-white rounded-[2.5rem] w-full max-w-2xl p-6 md:p-8 shadow-2xl relative z-10 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto custom-scrollbar">
-            {/* Modal Header */}
-            <div className="flex justify-between items-center pb-4 border-b border-slate-100 mb-6">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center font-bold">
-                  <Bell size={20} />
-                </div>
-                <div>
-                  <h2 className="text-xl font-bold text-slate-800">
-                    {editingAnnouncement ? 'Modifier l\'Annonce' : 'Nouvelle Annonce Scolaire'}
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    Visibilité immédiate pour les élèves, parents et professeurs.
-                  </p>
-                </div>
-              </div>
-
-              <button
-                onClick={() => setShowAddModal(false)}
-                className="p-2 text-slate-400 hover:text-slate-700 rounded-full bg-slate-100 transition-colors"
+            <motion.div 
+              initial={{ y: "100%", opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: "100%", opacity: 0 }}
+              transition={{ type: 'spring', damping: 25, stiffness: 220 }}
+              className="bg-white rounded-t-[2.5rem] md:rounded-3xl w-full max-w-2xl max-h-[92vh] md:max-h-[90vh] shadow-2xl relative flex flex-col overflow-hidden z-10"
+            >
+              {/* Top Handle for mobile dragging */}
+              <motion.div 
+                drag="y"
+                dragConstraints={{ top: 0, bottom: 0 }}
+                dragElastic={0.1}
+                onDragEnd={(e, info) => {
+                  if (info.offset.y > 100 || info.velocity.y > 300) {
+                    setShowAddModal(false);
+                  }
+                }}
+                className="w-full flex justify-center py-3.5 md:hidden shrink-0 cursor-grab active:cursor-grabbing"
               >
-                <X size={20} />
-              </button>
-            </div>
+                <div className="w-12 h-1.5 bg-slate-200 rounded-full pointer-events-none" />
+              </motion.div>
 
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="space-y-4">
-              
-              {/* Title */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
-                  Titre de l'événement / Annonce *
-                </label>
-                <input 
-                  type="text" 
-                  required
-                  placeholder="ex: Remise des bulletins, Composition BEPC, Sortie musée..."
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 outline-none transition-all"
-                />
-              </div>
+              {/* Scrollable Form Content wrapper */}
+              <div className="p-6 md:p-8 pt-2 md:pt-8 overflow-y-auto custom-scrollbar flex-1">
+                {/* Modal Header */}
+                <div className="flex justify-between items-center pb-4 border-b border-slate-100 mb-6">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center font-bold">
+                      <Bell size={20} />
+                    </div>
+                    <div>
+                      <h2 className="text-base xs:text-lg sm:text-xl font-bold text-slate-800 whitespace-nowrap">
+                        {editingAnnouncement ? 'Modifier l\'Annonce' : 'Nouvelle Annonce Scolaire'}
+                      </h2>
+                      <p className="text-xs text-slate-400">
+                        Visibilité immédiate pour les élèves, parents et professeurs.
+                      </p>
+                    </div>
+                  </div>
 
-              {/* Category & Audience */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
-                    Catégorie
-                  </label>
-                  <select
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value as any })}
-                    className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-bold text-slate-700 focus:border-sky-500 outline-none"
+                  <button
+                    type="button"
+                    onClick={() => setShowAddModal(false)}
+                    className="p-2 text-slate-400 hover:text-slate-700 rounded-full bg-slate-100 transition-colors"
                   >
-                    <option value="examen">🎓 Examen & Évaluation</option>
-                    <option value="remise_bulletin">📜 Remise de Bulletins</option>
-                    <option value="sortie">🚌 Sortie Scolaire & Voyage</option>
-                    <option value="fete">🎉 Fête & Kermesse / Sport</option>
-                    <option value="reunion">👥 Réunion Parents-Professeurs</option>
-                    <option value="info">📢 Information Générale</option>
-                  </select>
+                    <X size={20} />
+                  </button>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
-                    Public Cible
-                  </label>
-                  <input 
-                    type="text" 
-                    placeholder="ex: Toutes les classes, Classes de 3ème, Parents..."
-                    value={formData.targetAudience}
-                    onChange={(e) => setFormData({ ...formData, targetAudience: e.target.value })}
-                    className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 focus:border-sky-500 outline-none"
-                  />
-                </div>
+                {/* Form */}
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  
+                  {/* Title */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                      Titre de l'événement / Annonce *
+                    </label>
+                    <input 
+                      type="text" 
+                      required
+                      placeholder="ex: Remise des bulletins, Composition BEPC, Sortie musée..."
+                      value={formData.title}
+                      onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                      className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 outline-none transition-all"
+                    />
+                  </div>
+
+                  {/* Category & Audience */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                        Catégorie
+                      </label>
+                      <CustomSelect
+                        value={formData.category}
+                        onChange={(val) => setFormData({ ...formData, category: val as Announcement['category'] })}
+                        placeholder="Sélectionner la catégorie"
+                        className="bg-slate-50 border border-slate-200 rounded-2xl focus:border-sky-500 focus:bg-white text-sm"
+                        items={CATEGORY_OPTIONS}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                        Public Cible
+                      </label>
+                      <CustomSelect
+                        value={formData.targetAudience}
+                        onChange={(val) => setFormData({ ...formData, targetAudience: val })}
+                        placeholder="Sélectionner le public cible"
+                        className="bg-slate-50 border border-slate-200 rounded-2xl focus:border-sky-500 focus:bg-white text-sm"
+                        items={TARGET_AUDIENCE_OPTIONS}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Date & Time */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                        Date de l'Événement *
+                      </label>
+                      <input 
+                        type="date" 
+                        required
+                        value={formData.date}
+                        onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                        className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 focus:border-sky-500 outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                        Horaire (Optionnel)
+                      </label>
+                      <input 
+                        type="text" 
+                        placeholder="ex: 08h00 - 12h00"
+                        value={formData.time}
+                        onChange={(e) => setFormData({ ...formData, time: e.target.value })}
+                        className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 focus:border-sky-500 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Location */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                      Lieu (Optionnel)
+                    </label>
+                    <input 
+                      type="text" 
+                      placeholder="ex: Grande Salle, Amphithéâtre, Terrain de sport..."
+                      value={formData.location}
+                      onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                      className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 focus:border-sky-500 outline-none"
+                    />
+                  </div>
+
+                  {/* Description */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                      Description détaillée *
+                    </label>
+                    <textarea 
+                      required
+                      rows={4}
+                      placeholder="Expliquez en détail l'événement, les modalités, les objectifs..."
+                      value={formData.description}
+                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                      className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 focus:border-sky-500 outline-none resize-none"
+                    />
+                  </div>
+
+                  {/* Special Instructions Note */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                      Instruction / Remarque importante (Optionnel)
+                    </label>
+                    <input 
+                      type="text" 
+                      placeholder="ex: Tenue correcte exigée, Autorisation parentale requise..."
+                      value={formData.notes}
+                      onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                      className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 focus:border-sky-500 outline-none"
+                    />
+                  </div>
+
+                  {/* Switches: Urgent & Pinned */}
+                  <div className="flex flex-wrap gap-6 pt-2">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input 
+                        type="checkbox"
+                        checked={formData.isUrgent}
+                        onChange={(e) => setFormData({ ...formData, isUrgent: e.target.checked })}
+                        className="w-5 h-5 rounded text-rose-600 focus:ring-rose-500 cursor-pointer"
+                      />
+                      <span className="text-sm font-bold text-rose-700 flex items-center gap-1">
+                        <AlertTriangle size={15} /> Marquer comme URGENT
+                      </span>
+                    </label>
+
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input 
+                        type="checkbox"
+                        checked={formData.isPinned}
+                        onChange={(e) => setFormData({ ...formData, isPinned: e.target.checked })}
+                        className="w-5 h-5 rounded text-amber-600 focus:ring-amber-500 cursor-pointer"
+                      />
+                      <span className="text-sm font-bold text-amber-700 flex items-center gap-1">
+                        <Pin size={15} /> Épingler à la une
+                      </span>
+                    </label>
+                  </div>
+
+                  {/* Buttons */}
+                  <div className="pt-4 flex gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setShowAddModal(false)}
+                      className="flex-1 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-2xl transition-colors"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="submit"
+                      className="flex-1 py-3.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl shadow-lg shadow-sky-500/20 transition-all"
+                    >
+                      {editingAnnouncement ? 'Enregistrer les modifications' : 'Publier l\'annonce'}
+                    </button>
+                  </div>
+
+                </form>
               </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
-              {/* Date & Time */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
-                    Date de l'Événement *
-                  </label>
-                  <input 
-                    type="date" 
-                    required
-                    value={formData.date}
-                    onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                    className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 focus:border-sky-500 outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
-                    Horaire (Optionnel)
-                  </label>
-                  <input 
-                    type="text" 
-                    placeholder="ex: 08h00 - 12h00"
-                    value={formData.time}
-                    onChange={(e) => setFormData({ ...formData, time: e.target.value })}
-                    className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 focus:border-sky-500 outline-none"
-                  />
-                </div>
+      {/* Delete Confirmation Modal */}
+      <AnimatePresence>
+        {announcementToDelete && (
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
+              onClick={() => setAnnouncementToDelete(null)}
+            />
+            <motion.div 
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl relative z-10 border border-slate-100 text-center"
+            >
+              <div className="w-14 h-14 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                <Trash2 size={28} />
               </div>
-
-              {/* Location */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
-                  Lieu (Optionnel)
-                </label>
-                <input 
-                  type="text" 
-                  placeholder="ex: Grande Salle, Amphithéâtre, Terrain de sport..."
-                  value={formData.location}
-                  onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                  className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 focus:border-sky-500 outline-none"
-                />
-              </div>
-
-              {/* Description */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
-                  Description détaillée *
-                </label>
-                <textarea 
-                  required
-                  rows={4}
-                  placeholder="Expliquez en détail l'événement, les modalités, les objectifs..."
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 focus:border-sky-500 outline-none resize-none"
-                />
-              </div>
-
-              {/* Special Instructions Note */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
-                  Instruction / Remarque importante (Optionnel)
-                </label>
-                <input 
-                  type="text" 
-                  placeholder="ex: Tenue correcte exigée, Autorisation parentale requise..."
-                  value={formData.notes}
-                  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                  className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 focus:border-sky-500 outline-none"
-                />
-              </div>
-
-              {/* Switches: Urgent & Pinned */}
-              <div className="flex flex-wrap gap-6 pt-2">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input 
-                    type="checkbox"
-                    checked={formData.isUrgent}
-                    onChange={(e) => setFormData({ ...formData, isUrgent: e.target.checked })}
-                    className="w-5 h-5 rounded text-rose-600 focus:ring-rose-500 cursor-pointer"
-                  />
-                  <span className="text-sm font-bold text-rose-700 flex items-center gap-1">
-                    <AlertTriangle size={15} /> Marquer comme URGENT
-                  </span>
-                </label>
-
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input 
-                    type="checkbox"
-                    checked={formData.isPinned}
-                    onChange={(e) => setFormData({ ...formData, isPinned: e.target.checked })}
-                    className="w-5 h-5 rounded text-amber-600 focus:ring-amber-500 cursor-pointer"
-                  />
-                  <span className="text-sm font-bold text-amber-700 flex items-center gap-1">
-                    <Pin size={15} /> Épingler à la une
-                  </span>
-                </label>
-              </div>
-
-              {/* Buttons */}
-              <div className="pt-4 flex gap-3">
+              <h3 className="text-xl font-extrabold text-slate-900 mb-2">
+                Supprimer cette annonce ?
+              </h3>
+              <p className="text-slate-600 text-sm mb-6">
+                Voulez-vous vraiment supprimer l'annonce <strong className="text-slate-800">"{announcementToDelete.title}"</strong> ? Cette action est irréversible.
+              </p>
+              <div className="flex gap-3">
                 <button
                   type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="flex-1 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-2xl transition-colors"
+                  onClick={() => setAnnouncementToDelete(null)}
+                  className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-2xl transition-colors text-sm"
                 >
                   Annuler
                 </button>
                 <button
-                  type="submit"
-                  className="flex-1 py-3.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl shadow-lg shadow-sky-500/20 transition-all"
+                  type="button"
+                  onClick={confirmDelete}
+                  className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-2xl shadow-lg shadow-rose-500/20 transition-all text-sm"
                 >
-                  {editingAnnouncement ? 'Enregistrer les modifications' : 'Publier l\'annonce'}
+                  Oui, supprimer
                 </button>
               </div>
-
-            </form>
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
     </div>
   );

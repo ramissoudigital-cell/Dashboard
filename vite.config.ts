@@ -15,17 +15,21 @@ export default defineConfig(({ mode }) => {
         react(),
         VitePWA({
           registerType: 'autoUpdate',
-          includeAssets: ['favicon.ico', 'logo.png', 'apple-touch-icon.svg', 'pwa-192x192.svg', 'pwa-512x512.svg'],
+      workbox: {
+        maximumFileSizeToCacheInBytes: 5000000
+      },
+          includeAssets: ['favicon.ico', 'icone.png', 'logo.png', 'apple-touch-icon.svg', 'pwa-192x192.svg', 'pwa-512x512.svg'],
           manifest: {
-            name: 'Collège Fatoumaba',
-            short_name: 'Fatoumaba',
+            name: 'Dashboard',
+            short_name: 'Dashboard',
             description: 'Application de gestion scolaire et tableau de bord',
             theme_color: '#ffffff',
             background_color: '#ffffff',
-            display: 'standalone',
+            display: 'fullscreen',
+            display_override: ['fullscreen', 'standalone'],
             icons: [
               {
-                src: '/logo.png',
+                src: '/icone.png',
                 sizes: '192x192 512x512',
                 type: 'image/png'
               },

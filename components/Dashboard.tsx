@@ -1,17 +1,45 @@
 
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { SpendsChart } from './SpendsChart';
 import { AnalyticsChart } from './AnalyticsChart';
 import { CreditCard } from './CreditCard';
-import { TransactionList, getSubjectCoef } from './TransactionList';
+import { TransactionList, getSubjectCoef, isSubjectMatch } from './TransactionList';
 import { AppreciationCard } from './AppreciationCard';
 import { MentionCard } from './MentionCard';
 import { ClassResultsCard } from './ClassResultsCard';
 import WalletDashboard from './WalletDashboard';
 import { StudentSuppliesModal } from './StudentSuppliesModal';
+import { StudentCursusModal } from './StudentCursusModal';
+import { PrintableBulletin } from './PrintableBulletin';
 import { Search, HelpCircle, Clock, CheckCircle, X, AlertOctagon, FileText, Calendar, GraduationCap, TrendingUp, User, Phone, Send, Save, PenLine, Plus, Minus, Smartphone, School, Printer, Share2, Download, XCircle, BookOpen, Trash2, ShoppingBag, ChevronDown, Check } from 'lucide-react';
-import { Student, AnalyticsData } from '../types';
+import { Student, AnalyticsData, getSubjectsForClass } from '../types';
+import { getParentChildren } from '../src/utils/parentUtils';
+import { checkIsPrincipalForClass, getClassPrincipalTeacherSignature, saveClassPrincipalTeacherSignature, deleteClassPrincipalTeacherSignature } from '../src/utils/teacherUtils';
+
+const SUBJECT_HEX_COLORS: Record<string, string> = {
+  'Mathématiques': '#3b82f6',
+  'Français': '#a855f7',
+  'Anglais': '#f43f5e',
+  'Histoire-Geo': '#22d3ee',
+  'Hist-Géo': '#22d3ee',
+  'Histoire': '#22d3ee',
+  'Géographie': '#06b6d4',
+  'SVT': '#4ade80',
+  'Physique-Chimie': '#fbbf24',
+  'EPS': '#f472b6',
+  'Philosophie': '#7c3aed',
+  'Informatique': '#475569',
+  'Espagnol': '#e11d48',
+  'Allemand': '#4b5563',
+  'Arts Plastiques': '#ec4899',
+  'Musique': '#6366f1',
+  'Éducation Musicale': '#6366f1',
+  'Étude': '#14b8a6',
+  'EDHC': '#f97316',
+  'Sciences et Technologies': '#10b981',
+  'Sciences et Technologies (notions de base)': '#10b981'
+};
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface DashboardProps {
@@ -60,6 +88,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
   
   // Modals State
   const [showAbsenceModal, setShowAbsenceModal] = useState(false);
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   
   // Subject & Grades State
   const [selectedSubject, setSelectedSubject] = useState<AnalyticsData | null>(null);
@@ -79,10 +108,36 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
   }>({ isOpen: false, type: 'plus', step: 'target', target: 'moyenne', value: '1' });
   const [gradeError, setGradeError] = useState<string | null>(null);
   const [showSuppliesModal, setShowSuppliesModal] = useState(false);
+  const [showCursusModal, setShowCursusModal] = useState(false);
+
+  // Bulletin Configuration State
+  const [selectedAppreciation, setSelectedAppreciation] = useState<string | null>(null);
+  const [teacherName, setTeacherName] = useState<string>('BRINDOU OLGA');
+  const [isTeacherSigned, setIsTeacherSigned] = useState<boolean>(false);
+  const [selectedDistinctions, setSelectedDistinctions] = useState<string[]>([]);
+  const [selectedSanctions, setSelectedSanctions] = useState<string[]>([]);
+  const [faitA, setFaitA] = useState<string>('ABIDJAN');
+  const [faitLe, setFaitLe] = useState<string>('');
+  const [directorName, setDirectorName] = useState<string>('M, SEIDOU OUATTARA');
+  const [signatureText, setSignatureText] = useState<string>('');
+  const [stampImage, setStampImage] = useState<string | null>(null);
+
+  const handleDistinctionToggle = (dist: string) => {
+    setSelectedDistinctions(prev => 
+      prev.includes(dist) ? prev.filter(d => d !== dist) : [...prev, dist]
+    );
+  };
+
+  const handleSanctionToggle = (sanc: string) => {
+    setSelectedSanctions(prev => 
+      prev.includes(sanc) ? prev.filter(s => s !== sanc) : [...prev, sanc]
+    );
+  };
 
   // Student Edit State
   const [showEditModal, setShowEditModal] = useState(false);
   const [editForm, setEditForm] = useState({ name: '', school: '', matricule: '', className: '', dob: '', birthPlace: '', phone: '' });
+  const [showMobileSubjects, setShowMobileSubjects] = useState(false);
 
   useEffect(() => {
     if (currentStudent && onUpdateStudent && !readOnly) {
@@ -100,33 +155,143 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
   }, [currentStudent, onUpdateStudent, readOnly]);
 
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: showAbsenceModal || !!selectedSubject || showEditModal || showSuppliesModal } }));
-  }, [showAbsenceModal, selectedSubject, showEditModal, showSuppliesModal]);
+    if (currentStudent) {
+      const classPPInfo = getClassPrincipalTeacherSignature(currentStudent.class);
+      const effectiveSig = currentStudent.teacherSignature || classPPInfo.signature;
+      const effectiveName = currentStudent.mainTeacherName || classPPInfo.teacherName;
+
+      if (effectiveSig) {
+        setIsTeacherSigned(true);
+      } else {
+        setIsTeacherSigned(false);
+      }
+
+      if (effectiveName) {
+        setTeacherName(effectiveName);
+      } else {
+        const teachersList = JSON.parse(localStorage.getItem('school_db_teachers') || '[]');
+        const classPP = teachersList.find((t: any) => 
+          t.isPrincipal && t.principalClasses && (
+            Array.isArray(t.principalClasses) 
+              ? t.principalClasses.some((c: string) => c.trim().toLowerCase() === currentStudent.class.trim().toLowerCase())
+              : t.principalClasses.split(',').map((s: string) => s.trim().toLowerCase()).includes(currentStudent.class.trim().toLowerCase())
+          )
+        );
+        if (classPP && classPP.name) {
+          setTeacherName(classPP.name);
+        }
+      }
+    }
+  }, [currentStudent?.id, currentStudent?.class, currentStudent?.teacherSignature, currentStudent?.mainTeacherName]);
+
+  const handleSaveTeacherSignature = (sigUrl: string, name: string) => {
+    if (!currentStudent) return;
+    setTeacherName(name);
+    setIsTeacherSigned(true);
+
+    saveClassPrincipalTeacherSignature(currentStudent.class, sigUrl, name);
+
+    const updatedStudent: Student = {
+      ...currentStudent,
+      teacherSignature: sigUrl,
+      mainTeacherName: name
+    };
+    if (onUpdateStudent) {
+      onUpdateStudent(updatedStudent);
+    }
+  };
+
+  const handleDeleteTeacherSignature = () => {
+    if (!currentStudent) return;
+    setIsTeacherSigned(false);
+
+    deleteClassPrincipalTeacherSignature(currentStudent.class);
+
+    const updatedStudent: Student = {
+      ...currentStudent,
+      teacherSignature: undefined,
+    };
+    if (onUpdateStudent) {
+      onUpdateStudent(updatedStudent);
+    }
+  };
+
+  const isPrimaryUser = currentUser?.section === 'Primaire';
+
+  const displayableStudents = useMemo(() => {
+    if (!allStudents || allStudents.length === 0) return [];
+
+    if (currentUser?.role === 'parent') {
+      return getParentChildren(currentUser, allStudents);
+    }
+
+    const isTeacher = currentUser?.role === 'teacher' || currentUser?.accessLevel === 3;
+    if (isTeacher) {
+      const assigned: string[] = [];
+      const addCls = (c: any) => {
+        if (typeof c === 'string') {
+          const trimmed = c.trim().toLowerCase();
+          if (trimmed && !assigned.includes(trimmed)) assigned.push(trimmed);
+        }
+      };
+      if (Array.isArray(currentUser.assignedClasses)) {
+        currentUser.assignedClasses.forEach((c: any) => {
+          if (typeof c === 'string' && c.includes(',')) c.split(',').forEach(sub => addCls(sub));
+          else addCls(c);
+        });
+      } else if (typeof currentUser.assignedClasses === 'string') {
+        currentUser.assignedClasses.split(',').forEach((c: string) => addCls(c));
+      }
+      if (currentUser.assignedClass) {
+        if (typeof currentUser.assignedClass === 'string' && currentUser.assignedClass.includes(',')) {
+          currentUser.assignedClass.split(',').forEach((c: string) => addCls(c));
+        } else {
+          addCls(currentUser.assignedClass);
+        }
+      }
+      if (currentUser.principalClasses) {
+        if (Array.isArray(currentUser.principalClasses)) {
+          currentUser.principalClasses.forEach((c: any) => addCls(c));
+        } else if (typeof currentUser.principalClasses === 'string') {
+          currentUser.principalClasses.split(',').forEach((c: string) => addCls(c));
+        }
+      }
+
+      if (assigned.length > 0) {
+        return allStudents.filter(s => s.class && assigned.includes(s.class.trim().toLowerCase()));
+      }
+    }
+
+    if (isPrimaryUser) {
+      return allStudents.filter(s => /^(CP1|CP2|CE1|CE2|CM1|CM2)/i.test(s.class));
+    }
+    return allStudents;
+  }, [allStudents, currentUser, isPrimaryUser]);
 
   useEffect(() => {
     if (preSelectedStudent) {
-        const freshData = allStudents?.find(s => s.id === preSelectedStudent.id) || preSelectedStudent;
+        const freshData = displayableStudents?.find(s => s.id === preSelectedStudent.id) || displayableStudents[0] || preSelectedStudent;
         setCurrentStudent(freshData);
-    } else if (allStudents && allStudents.length > 0) {
+    } else if (displayableStudents && displayableStudents.length > 0) {
         setCurrentStudent(prev => {
             if (prev) {
-                 return allStudents.find(s => s.id === prev.id) || allStudents[0];
+                 return displayableStudents.find(s => s.id === prev.id) || displayableStudents[0];
             }
-            return allStudents[0];
+            return displayableStudents[0];
         });
     } else {
         setCurrentStudent(null);
     }
-  }, [preSelectedStudent, allStudents]);
+  }, [preSelectedStudent, displayableStudents]);
 
   useEffect(() => {
     if (searchTerm.trim() === '') return;
-    if (!allStudents) return;
-    const found = allStudents.find(s => s.name.toLowerCase().includes(searchTerm.toLowerCase()));
+    if (!displayableStudents) return;
+    const found = displayableStudents.find(s => s.name.toLowerCase().includes(searchTerm.toLowerCase()));
     if (found) {
         setCurrentStudent(found);
     }
-  }, [searchTerm, allStudents]);
+  }, [searchTerm, displayableStudents]);
 
   const handleEditClick = () => {
     if (readOnly) return; 
@@ -404,43 +569,102 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
       setGradeToDelete(null);
   };
 
-  const totalAbsenceHours = currentStudent?.attendanceHistory?.reduce((acc, curr) => acc + curr.hours, 0) || 0;
-  const unjustifiedAbsenceHours = currentStudent?.attendanceHistory?.filter(a => !a.justified)?.reduce((acc, curr) => acc + curr.hours, 0) || 0;
+  const attendanceHistory = currentStudent?.attendanceHistory || [];
+  const absenceRecords = attendanceHistory.filter(a => a.type === 'absent');
+  const lateRecords = attendanceHistory.filter(a => a.type === 'late');
+
+  const totalAbsenceHours = attendanceHistory.reduce((acc, curr) => acc + (curr.hours || 0), 0);
+  const unjustifiedAbsenceHours = attendanceHistory.filter(a => !a.justified).reduce((acc, curr) => acc + (curr.hours || 0), 0);
+  const totalAbsenceCount = absenceRecords.length;
+  const totalLateCount = lateRecords.length;
+
+  const estimatedSchoolHours = 800;
+  const attendanceRate = Math.max(0, Math.min(100, Number(((1 - (totalAbsenceHours / estimatedSchoolHours)) * 100).toFixed(1))));
+  const absenceRate = Number((100 - attendanceRate).toFixed(1));
+
+  const handleDeleteAttendanceRecord = (recordId: string) => {
+    if (!currentStudent || !onUpdateStudent || readOnly) return;
+    const newHistory = (currentStudent.attendanceHistory || []).filter(r => r.id !== recordId);
+    const newTotal = newHistory.reduce((acc, curr) => acc + (curr.hours || 0), 0);
+    const updated = {
+      ...currentStudent,
+      absences: newTotal,
+      attendanceHistory: newHistory
+    };
+    onUpdateStudent(updated);
+  };
+
+  const handleToggleJustifiedRecord = (recordId: string) => {
+    if (!currentStudent || !onUpdateStudent || readOnly) return;
+    const newHistory = (currentStudent.attendanceHistory || []).map(r => 
+      r.id === recordId ? { ...r, justified: !r.justified } : r
+    );
+    const updated = {
+      ...currentStudent,
+      attendanceHistory: newHistory
+    };
+    onUpdateStudent(updated);
+  };
 
   
     const getAugmentedSubjects = () => {
     const trimSubjectsFromStudent = currentStudent?.trimesters?.[selectedTrim]?.subjects;
     let subjects = trimSubjectsFromStudent && trimSubjectsFromStudent.length > 0 
-        ? trimSubjectsFromStudent.map(s => ({ ...s }))
-        : (currentStudent?.subjects ? currentStudent.subjects.map(s => ({ ...s, average: 0, grades: [] })) : []);
+        ? trimSubjectsFromStudent.map(s => ({ ...s, average: s.average !== undefined ? s.average : (s.value || 0) }))
+        : (currentStudent?.subjects ? currentStudent.subjects.map(s => ({ ...s, average: s.average !== undefined ? s.average : (s.value || 0), grades: s.grades || [] })) : []);;
     
-  if (currentStudent?.class?.match(/(2nde|Seconde|2°|1ère|1ere|1er|1°|Première|Premiere|Terminale|Tle|T°)/i)) {
-      subjects = subjects.filter(s => !s.name.includes('EDHC') && !s.name.includes('E.D.H.C'));
-  }
+    const className = currentStudent?.class || '';
+    const nameUpper = className.trim().toUpperCase();
+    const isPrimary = nameUpper.startsWith('CP') || nameUpper.startsWith('CE') || nameUpper.startsWith('CM');
 
-  if (currentStudent?.class?.match(/(Tle A|T°A|TA|Terminale A)/i)) {
-      subjects = subjects.filter(s => !s.name.includes('Physique'));
-  }
+    if (isPrimary) {
+      const allowedPrimarySubjects = getSubjectsForClass(className);
+      subjects = subjects.filter(s => s?.name && allowedPrimarySubjects.includes(s.name));
+      allowedPrimarySubjects.forEach(subName => {
+        if (!subjects.find(s => s?.name === subName)) {
+          subjects.push({
+            name: subName,
+            value: 10,
+            average: 0,
+            fill: SUBJECT_HEX_COLORS[subName] || '#3b82f6',
+            grades: []
+          });
+        }
+      });
+      return subjects;
+    }
+
+    if (currentStudent?.class?.match(/(2nde|Seconde|2°|1ère|1ere|1er|1°|Première|Premiere|Terminale|Tle|T°)/i)) {
+        subjects = subjects.filter(s => s?.name && !s.name.includes('EDHC') && !s.name.includes('E.D.H.C'));
+    }
+
+    if (currentStudent?.class?.match(/(Tle A|T°A|TA|Terminale A)/i)) {
+        subjects = subjects.filter(s => s?.name && !s.name.includes('Physique'));
+    } else {
+        if (!subjects.find(s => s?.name?.toLowerCase().includes('physique') || s?.name?.toLowerCase().includes('chimie'))) {
+            subjects.push({ name: 'Physique-Chimie', value: 15, average: 0, fill: '#fbbf24', grades: [] });
+        }
+    }
 
     if (currentStudent?.class && (currentStudent.class.includes('4ème') || currentStudent.class.includes('3ème') || currentStudent.class?.match(/(2nde|Seconde|2°|1ère|1ere|1er|1°|Première|Premiere|Terminale|Tle|T°)/i))) {
-      subjects = subjects.filter(s => s.name !== 'Allemand' && s.name !== 'Espagnol' && s.name !== 'L.V.2 (Allemand)' && s.name !== 'L.V.2 (Espagnol)');
+      subjects = subjects.filter(s => s?.name && s.name !== 'Allemand' && s.name !== 'Espagnol' && s.name !== 'L.V.2 (Allemand)' && s.name !== 'L.V.2 (Espagnol)');
       if (currentStudent.class.match(/(1ère D|1ere D|1°D|1D|Première D|Premiere D|Tle D|T°D|TD|Terminale D|TerminaleD)/i)) {
-          subjects = subjects.filter(s => !s.name.includes('L.V.2'));
-      } else if (!subjects.find(s => s.name.includes('L.V.2'))) {
+          subjects = subjects.filter(s => s?.name && !s.name.includes('L.V.2'));
+      } else if (!subjects.find(s => s?.name?.includes('L.V.2'))) {
           subjects.push({ name: 'L.V.2 (Allemand / Espagnol)', value: 10, average: 0, fill: '#10b981', grades: [] });
       }
     }
 
     if (currentStudent?.class?.match(/(1ère|1ere|1er|1°|Première|Premiere|Terminale|Tle)/i)) {
-      if (!subjects.find(s => s.name.toLowerCase().includes('philosophie'))) {
+      if (!subjects.find(s => s?.name?.toLowerCase().includes('philosophie'))) {
           subjects.push({ name: 'Philosophie', value: 10, average: 0, fill: '#7c3aed', grades: [] });
       }
     }
     
-    if (!subjects.find(s => s.name.toLowerCase().includes('informatique'))) {
+    if (!subjects.find(s => s?.name?.toLowerCase().includes('informatique'))) {
         subjects.push({ name: 'Informatique', value: 10, average: 0, fill: '#475569', grades: [] });
     }
-    if (!subjects.find(s => s.name.toLowerCase().includes('conduite'))) {
+    if (!subjects.find(s => s?.name?.toLowerCase().includes('conduite'))) {
         subjects.push({ name: 'Conduite', value: 10, average: 0, fill: '#059669', grades: [] });
     }
     return subjects;
@@ -461,7 +685,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
   const totalCoef = augmentedSubjects.reduce((acc, sub) => acc + getSubjectCoef(currentStudent?.class, sub.name), 0);
   const calculatedAverage = totalCoef > 0 ? (totalPoints / totalCoef).toFixed(2) : '0.00';
 
-  const classStudents = allStudents.filter(s => s.class === currentStudent?.class);
+  const classStudents = displayableStudents.filter(s => s.class === currentStudent?.class);
   const totalClassSize = classStudents.length;
 
   const computeStudentAverage = (student: Student) => {
@@ -495,19 +719,94 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
   const classAverage = rankedStudents.length > 0 ? rankedStudents.reduce((acc, s) => acc + s.average, 0) / rankedStudents.length : 0;
 
   const teachers = JSON.parse(localStorage.getItem('school_db_teachers') || '[]');
-  let isPrincipalForClass = false;
-  if (currentUser?.role === 'teacher') {
-      const teacherProfile = teachers.find((t: any) => 
-         t.id == currentUser.id || (t.name && currentUser.name && t.name.toLowerCase() === currentUser.name.toLowerCase())
-      );
-      if (teacherProfile?.isPrincipal && teacherProfile.principalClasses?.includes(currentStudent?.class)) {
-          isPrincipalForClass = true;
-      }
-  }
-  const canEditAppreciation = currentUser?.accessLevel === 5 || currentUser?.accessLevel === 2 || isPrincipalForClass;
+  const isPrincipalForClass = checkIsPrincipalForClass(currentUser, currentStudent?.class, teachers);
+  const isAdminOrDirector = currentUser?.role === 'admin' || currentUser?.role === 'director' || currentUser?.accessLevel === 5 || currentUser?.accessLevel === 2;
+  const isStaffWhoCanManageStudents = !readOnly && (
+    currentUser?.role === 'admin' || 
+    currentUser?.role === 'director' || 
+    currentUser?.role === 'educator' || 
+    currentUser?.role === 'éducateur' || 
+    currentUser?.role === 'cashier' || 
+    currentUser?.accessLevel === 2 || 
+    currentUser?.accessLevel === 5 || 
+    currentUser?.accessLevel === 4
+  ) && currentUser?.role !== 'teacher' && currentUser?.role !== 'parent' && currentUser?.role !== 'student';
+
+  const canSignTeacherSignature = isAdminOrDirector || isPrincipalForClass;
+  const canEditAppreciation = isAdminOrDirector || isPrincipalForClass;
   const canEditDirectorSection = currentUser?.accessLevel === 5 || currentUser?.role === 'director';
 
-  if (!currentStudent) return <div>Chargement...</div>;
+  if (!currentStudent) {
+    if (currentUser?.role === 'teacher') {
+      return (
+        <div className="flex flex-col h-full w-full bg-[#f8fafc] p-6 lg:p-10">
+          <div className="max-w-4xl mx-auto w-full">
+            <h1 className="text-3xl font-black text-slate-800 mb-8">Mon Tableau de Bord</h1>
+            
+            <div className="bg-white rounded-2xl shadow-xl shadow-slate-200/50 p-8 border border-slate-100 flex flex-col md:flex-row gap-8 items-start">
+              <div className="w-32 h-32 rounded-full overflow-hidden bg-slate-100 shrink-0 border-4 border-white shadow-lg">
+                <img src={currentUser.photo || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.name || 'Enseignant')}&background=0D8ABC&color=fff`} alt={currentUser.name} className="w-full h-full object-cover" />
+              </div>
+              
+              <div className="flex-1 space-y-4">
+                <div>
+                  <h2 className="text-2xl font-bold text-slate-800">{currentUser.name}</h2>
+                  <p className="text-indigo-600 font-bold uppercase tracking-wider text-sm mt-1">Professeur de {currentUser.subject}</p>
+                </div>
+                
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4 border-t border-slate-100">
+                  <div>
+                    <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Matricule</p>
+                    <p className="font-bold text-slate-700">{currentUser.matricule || 'Non assigné'}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Statut</p>
+                    <span className="inline-block px-3 py-1 rounded-full bg-emerald-50 text-emerald-600 font-bold text-xs border border-emerald-200">Compte Actif</span>
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Email</p>
+                    <p className="font-semibold text-slate-600">{currentUser.email || 'Non assigné'}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Téléphone</p>
+                    <p className="font-semibold text-slate-600">{currentUser.phone || currentUser.parentPhone || currentUser.studentPhone || 'Non assigné'}</p>
+                  </div>
+                </div>
+                
+                <div className="pt-4">
+                  <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Classes Assignées</p>
+                  <div className="flex flex-wrap gap-2">
+                    {currentUser.assignedClasses && currentUser.assignedClasses.length > 0 ? (
+                      currentUser.assignedClasses.map((c: string) => (
+                        <span key={c} className="px-4 py-2 bg-slate-50 border border-slate-200 text-slate-700 font-bold rounded-xl text-sm">{c}</span>
+                      ))
+                    ) : (
+                      <span className="text-slate-500 italic text-sm">Aucune classe assignée pour le moment.</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div className="mt-8">
+              <button 
+                onClick={() => onNavigate && onNavigate('students')}
+                className="px-8 py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg shadow-indigo-200 transition-all flex items-center gap-2"
+              >
+                Voir mes élèves
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex items-center justify-center h-full w-full bg-[#f8fafc] p-6 text-slate-500 font-medium">
+        Sélectionnez un élève pour voir son tableau de bord.
+      </div>
+    );
+  }
 
   return (
     <>
@@ -517,7 +816,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
             readOnly={readOnly} 
             onNavigate={onNavigate} 
             student={currentStudent} 
-            onDelete={readOnly || currentUser?.role === 'teacher' || !onDeleteStudent ? undefined : () => onDeleteStudent(currentStudent.id)}
+            onDelete={isStaffWhoCanManageStudents && onDeleteStudent ? () => onDeleteStudent(currentStudent.id) : undefined}
             onUpdateStudent={onUpdateStudent}
             currentUser={currentUser}
             studentRank={studentRank}
@@ -527,6 +826,30 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
             classAverage={classAverage}
             selectedTrimester={selectedTrim}
             onTrimesterChange={handleTrimSelect}
+            selectedAppreciation={selectedAppreciation}
+            onSelectAppreciation={setSelectedAppreciation}
+            teacherName={teacherName}
+            onTeacherNameChange={setTeacherName}
+            isTeacherSigned={isTeacherSigned}
+            onToggleSigned={setIsTeacherSigned}
+            teacherSignature={currentStudent?.teacherSignature || getClassPrincipalTeacherSignature(currentStudent?.class).signature}
+            onSaveSignature={handleSaveTeacherSignature}
+            onDeleteSignature={handleDeleteTeacherSignature}
+            canSign={canSignTeacherSignature}
+            selectedDistinctions={selectedDistinctions}
+            onDistinctionToggle={handleDistinctionToggle}
+            selectedSanctions={selectedSanctions}
+            onSanctionToggle={handleSanctionToggle}
+            faitA={faitA}
+            onFaitAChange={setFaitA}
+            faitLe={faitLe}
+            onFaitLeChange={setFaitLe}
+            directorName={directorName}
+            onDirectorNameChange={setDirectorName}
+            signatureText={signatureText}
+            onSignatureTextChange={setSignatureText}
+            stampImage={stampImage}
+            onStampImageChange={setStampImage}
        />
     </div>
 
@@ -550,19 +873,98 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
                     />
                   </div>
               )}
-              {currentUser && (currentUser.role === 'educator' || currentUser.role === 'cashier' || currentUser.role === 'director' || currentUser.role === 'admin' || [2, 4, 5].includes(currentUser.accessLevel)) && (
-                  <button 
-                      onClick={() => window.print()}
-                      title="Imprimer"
-                      className="hidden md:flex w-10 h-10 rounded-full bg-white/40 items-center justify-center backdrop-blur-md border border-white/50 hover:bg-white/60 transition-colors"
-                  >
-                      <FileText className="w-5 h-5 text-slate-900" strokeWidth={2} />
-                  </button>
+              {!(currentUser?.role === 'student' || currentUser?.role === 'teacher' || currentUser?.accessLevel === 1) && (
+                <button 
+                    onClick={() => setIsPrintModalOpen(true)}
+                    title="Imprimer le bulletin de notes"
+                    className="btn-print hidden md:flex items-center gap-2 px-3 md:px-4 py-2 rounded-xl bg-white text-slate-900 font-extrabold shadow-sm border border-white/50 hover:bg-slate-100 transition-all cursor-pointer active:scale-95 shrink-0"
+                >
+                    <Printer className="w-5 h-5 text-sky-600" strokeWidth={2.5} />
+                    <span className="text-xs">Imprimer Bulletin</span>
+                </button>
               )}
           </div>
       </div>
 
       <main className="flex-1 bg-white rounded-t-[40px] px-8 pt-8 pb-24 overflow-y-auto custom-scrollbar shadow-2xl relative">
+        {/* Parent Multi-Child Selector Banner */}
+        {currentUser?.role === 'parent' && displayableStudents.length > 0 && (
+          <div className="mb-8 p-5 bg-gradient-to-r from-sky-900 via-indigo-900 to-slate-900 rounded-[28px] text-white shadow-xl relative overflow-hidden border border-sky-700/50">
+            <div className="absolute top-0 right-0 w-64 h-64 bg-sky-500/10 rounded-full blur-3xl pointer-events-none"></div>
+            <div className="flex items-center justify-between mb-4 relative z-10">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-sky-500/20 rounded-xl border border-sky-400/30 text-sky-300">
+                  <GraduationCap className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-extrabold tracking-tight">Mes Enfants ({displayableStudents.length})</h3>
+                  <p className="text-xs text-sky-200/80">Cliquez sur un enfant pour consulter ses notes, bulletins et suivis.</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 relative z-10">
+              {displayableStudents.map((childStudent) => {
+                const isSelected = currentStudent?.id === childStudent.id || currentStudent?.studentId === childStudent.studentId;
+                const isPrim = childStudent.class && /^(CP|CE|CM)/i.test(childStudent.class);
+                return (
+                  <button
+                    key={childStudent.id}
+                    type="button"
+                    onClick={() => setCurrentStudent(childStudent)}
+                    className={`p-4 rounded-[22px] transition-all text-left flex items-center gap-3.5 relative border ${
+                      isSelected 
+                        ? 'bg-white text-slate-900 ring-4 ring-sky-400/80 shadow-lg scale-[1.02]' 
+                        : 'bg-white/10 text-white hover:bg-white/20 border-white/20'
+                    }`}
+                  >
+                    <div className="relative shrink-0">
+                      <div className={`w-14 h-14 rounded-2xl overflow-hidden shadow-md border-2 ${isSelected ? 'border-sky-600' : 'border-white/40'}`}>
+                        <img 
+                          src={childStudent.photoUrl} 
+                          alt={childStudent.name} 
+                          className="w-full h-full object-cover"
+                          onError={(e) => { e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(childStudent.name)}&background=0284c7&color=fff`; }}
+                        />
+                      </div>
+                      {isSelected && (
+                        <div className="absolute -top-1 -right-1 bg-sky-500 text-white p-1 rounded-full shadow-md">
+                          <Check className="w-3 h-3 stroke-[3]" />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <h4 className={`font-extrabold text-sm truncate ${isSelected ? 'text-slate-900' : 'text-white'}`}>
+                        {childStudent.name}
+                      </h4>
+                      <div className="flex items-center gap-1.5 mt-1 font-mono text-xs">
+                        <span className={`px-2 py-0.5 rounded-lg text-[11px] font-bold ${
+                          isSelected ? 'bg-sky-100 text-sky-800' : 'bg-white/20 text-sky-200'
+                        }`}>
+                          {childStudent.class}
+                        </span>
+                        <span className={`text-[11px] ${isSelected ? 'text-slate-500' : 'text-slate-300'}`}>
+                          • {childStudent.studentId}
+                        </span>
+                      </div>
+                      <div className="mt-1">
+                        <span className={`inline-block text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                          isPrim 
+                            ? (isSelected ? 'bg-amber-100 text-amber-800' : 'bg-amber-400/20 text-amber-300')
+                            : (isSelected ? 'bg-indigo-100 text-indigo-800' : 'bg-indigo-400/20 text-indigo-300')
+                        }`}>
+                          {isPrim ? 'Primaire' : 'Secondaire'}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-12 gap-6 md:gap-8 pb-8">
           
           <div className="col-span-12 lg:col-span-7 flex flex-col gap-6 md:gap-8">
@@ -571,18 +973,39 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
             </div>
 
             <div className="w-full">
-              <AnalyticsChart data={augmentedSubjects} gpa={3.8} totalPoints={totalPoints} totalCoef={totalCoef} selectedTrim={selectedTrim} onTrimChange={handleTrimSelect} />
+              <AnalyticsChart data={augmentedSubjects} gpa={3.8} totalPoints={totalPoints} totalCoef={totalCoef} studentClass={currentStudent?.class} selectedTrim={selectedTrim} onTrimChange={handleTrimSelect} />
             </div>
 
-            <AppreciationCard rank={studentRank} totalSize={totalClassSize} canEdit={canEditAppreciation} />
-            <MentionCard canEdit={canEditAppreciation} />
+            <AppreciationCard 
+              rank={studentRank} 
+              totalSize={totalClassSize} 
+              canEdit={canEditAppreciation} 
+              canSign={canSignTeacherSignature}
+              selectedAppreciation={selectedAppreciation}
+              onSelectAppreciation={setSelectedAppreciation}
+              teacherName={teacherName}
+              onTeacherNameChange={setTeacherName}
+              isSigned={isTeacherSigned}
+              onToggleSigned={setIsTeacherSigned}
+              teacherSignature={currentStudent?.teacherSignature}
+              onSaveSignature={handleSaveTeacherSignature}
+              onDeleteSignature={handleDeleteTeacherSignature}
+            />
+            <MentionCard 
+              canEdit={canEditAppreciation}
+              selectedDistinctions={selectedDistinctions}
+              onDistinctionToggle={handleDistinctionToggle}
+              selectedSanctions={selectedSanctions}
+              onSanctionToggle={handleSanctionToggle}
+            />
           </div>
 
           <div className="col-span-12 lg:col-span-5 flex flex-col gap-6">
             <CreditCard 
                 student={currentStudent} 
-                onEdit={!readOnly && currentUser?.role !== 'teacher' ? handleEditClick : undefined} 
-                onDelete={!readOnly && currentUser?.role !== 'teacher' && onDeleteStudent ? () => onDeleteStudent(currentStudent.id) : undefined}
+                onEdit={isStaffWhoCanManageStudents ? handleEditClick : undefined} 
+                onDelete={isStaffWhoCanManageStudents && onDeleteStudent ? () => onDeleteStudent(currentStudent.id) : undefined}
+                onNavigate={onNavigate}
             />
             
             {/* Absences Widget - Now Clickable with Real Data */}
@@ -602,37 +1025,90 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
                 <div className={`text-2xl font-bold ${unjustifiedAbsenceHours > 0 ? 'text-red-500' : 'text-emerald-500'}`}>{totalAbsenceHours}h</div>
             </div>
 
-            {/* Fournitures Scolaires Widget */}
-            <div 
-                onClick={() => setShowSuppliesModal(true)}
-                className="p-3.5 flex items-center justify-between cursor-pointer transition-all group border border-sky-100 rounded-2xl bg-sky-50 hover:border-sky-200 hover:bg-sky-100/50 shadow-sm gap-2"
-            >
-                <div className="flex items-center gap-3 sm:gap-4 shrink-1 min-w-0">
-                    <div className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-2xl bg-sky-500 text-white flex items-center justify-center shadow-md shadow-sky-500/20">
-                        <ShoppingBag size={24} />
+            {/* Widgets Section: Fournitures Scolaires & Cursus de l'élève (Vertical Stack) */}
+            <div className="flex flex-col gap-3">
+                {/* Fournitures Scolaires Widget */}
+                <div 
+                    onClick={() => setShowSuppliesModal(true)}
+                    className="p-3.5 flex items-center justify-between cursor-pointer transition-all group border border-sky-100 rounded-2xl bg-sky-50 hover:border-sky-200 hover:bg-sky-100/50 shadow-sm gap-2"
+                >
+                    <div className="flex items-center gap-3 sm:gap-4 shrink-1 min-w-0">
+                        <div className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-2xl bg-sky-500 text-white flex items-center justify-center shadow-md shadow-sky-500/20">
+                            <ShoppingBag size={24} />
+                        </div>
+                        <div className="min-w-0">
+                            <h3 className="font-bold text-[14px] sm:text-lg text-slate-900 leading-tight truncate">Fournitures Scolaires</h3>
+                            <p className="text-[11px] sm:text-xs font-medium text-sky-700 truncate">Fournitures ({currentStudent?.class})</p>
+                        </div>
                     </div>
-                    <div className="min-w-0">
-                        <h3 className="font-bold text-[14px] sm:text-lg text-slate-900 leading-tight truncate">Fournitures Scolaires</h3>
-                        <p className="text-[11px] sm:text-xs font-medium text-sky-700 truncate">Fournitures ({currentStudent?.class})</p>
-                    </div>
+                    <span className="font-bold text-[10px] sm:text-xs bg-sky-600 text-white px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full shadow-sm group-hover:bg-sky-700 transition-colors whitespace-nowrap shrink-0">
+                        Voir la liste
+                    </span>
                 </div>
-                <span className="font-bold text-[10px] sm:text-xs bg-sky-600 text-white px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full shadow-sm group-hover:bg-sky-700 transition-colors whitespace-nowrap shrink-0">
-                    Voir la liste
-                </span>
+
+                {/* Matières & Résultats Widget (Mobile Only) */}
+                <div 
+                    onClick={() => setShowMobileSubjects(true)}
+                    className="md:hidden p-3.5 flex items-center justify-between cursor-pointer transition-all group border border-blue-200 rounded-2xl bg-blue-100 hover:border-blue-300 shadow-sm gap-2"
+                >
+                    <div className="flex items-center gap-3 sm:gap-4 shrink-1 min-w-0">
+                        <div className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-2xl bg-blue-500 text-white flex items-center justify-center shadow-md shadow-blue-500/20">
+                            <BookOpen size={24} />
+                        </div>
+                        <div className="min-w-0">
+                            <h3 className="font-bold text-[14px] sm:text-lg text-slate-900 leading-tight truncate">Matières & Résultats</h3>
+                            <p className="text-[11px] sm:text-xs font-medium text-blue-700 truncate">Notes et moyennes</p>
+                        </div>
+                    </div>
+                    <span className="font-bold text-[10px] sm:text-xs bg-blue-600 text-white px-3 py-1.5 rounded-full shadow-sm shrink-0">
+                        Voir tout
+                    </span>
+                </div>
+
+                {/* Cursus de l'élève Widget */}
+                <div 
+                    onClick={() => setShowCursusModal(true)}
+                    className="p-3.5 flex items-center justify-between cursor-pointer transition-all group border border-indigo-100 rounded-2xl bg-indigo-50/70 hover:border-indigo-200 hover:bg-indigo-100/60 shadow-sm gap-2"
+                >
+                    <div className="flex items-center gap-3 sm:gap-4 shrink-1 min-w-0">
+                        <div className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/20">
+                            <GraduationCap size={24} />
+                        </div>
+                        <div className="min-w-0">
+                            <h3 className="font-bold text-[14px] sm:text-lg text-slate-900 leading-tight truncate">Cursus de l'Élève</h3>
+                            <p className="text-[11px] sm:text-xs font-medium text-indigo-700 truncate">Parcours & Livret ({currentStudent?.class})</p>
+                        </div>
+                    </div>
+                    <span className="font-bold text-[10px] sm:text-xs bg-indigo-600 text-white px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full shadow-sm group-hover:bg-indigo-700 transition-colors whitespace-nowrap shrink-0">
+                        Voir le Cursus
+                    </span>
+                </div>
             </div>
 
             <div className="flex-1 flex flex-col gap-4">
-               <TransactionList
-                    subjects={augmentedSubjects}
-                    onSelectSubject={handleSelectSubject}
-                   currentUser={currentUser}
-                   studentClass={currentStudent.class}
-               />
+               <div className="hidden md:block">
+                 <TransactionList
+                      subjects={augmentedSubjects}
+                      onSelectSubject={handleSelectSubject}
+                     currentUser={currentUser}
+                     studentClass={currentStudent.class}
+                 />
+               </div>
                <ClassResultsCard 
                    minAverage={minAverage} 
                    maxAverage={maxAverage} 
                    classAverage={classAverage} 
                    canEditDirectorSection={canEditDirectorSection}
+                   faitA={faitA}
+                   onFaitAChange={setFaitA}
+                   faitLe={faitLe}
+                   onFaitLeChange={setFaitLe}
+                   directorName={directorName}
+                   onDirectorNameChange={setDirectorName}
+                   signatureText={signatureText}
+                   onSignatureTextChange={setSignatureText}
+                   stampImage={stampImage}
+                   onStampImageChange={setStampImage}
                />
             </div>
           </div>
@@ -1075,38 +1551,66 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
                       <button onClick={() => setShowAbsenceModal(false)} className="p-2 hover:bg-gray-100 rounded-full"><X size={20}/></button>
                   </div>
 
-                  <div className={`${unjustifiedAbsenceHours > 0 ? 'bg-red-50' : 'bg-emerald-50'} p-4 rounded-2xl flex items-center gap-4 mb-6 shrink-0`}>
-                      <div className={`text-3xl font-black ${unjustifiedAbsenceHours > 0 ? 'text-red-500' : 'text-emerald-500'}`}>{totalAbsenceHours}h</div>
-                      <div>
-                          <p className={`font-bold ${unjustifiedAbsenceHours > 0 ? 'text-red-900' : 'text-emerald-900'}`}>Total d'absence</p>
-                          <p className={`text-xs ${unjustifiedAbsenceHours > 0 ? 'text-red-700' : 'text-emerald-700'} opacity-80`}>Cumul sur l'année scolaire</p>
+                  {/* Stats Grid */}
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4 shrink-0">
+                      <div className="p-3 bg-slate-50 border border-slate-100 rounded-xl text-center">
+                          <p className="text-[10px] font-bold text-slate-400 uppercase">Heures d'absence</p>
+                          <p className={`text-lg font-black ${totalAbsenceHours > 0 ? 'text-red-500' : 'text-emerald-500'}`}>{totalAbsenceHours}h</p>
+                      </div>
+                      <div className="p-3 bg-slate-50 border border-slate-100 rounded-xl text-center">
+                          <p className="text-[10px] font-bold text-slate-400 uppercase">Absences</p>
+                          <p className="text-lg font-black text-slate-800">{totalAbsenceCount}</p>
+                      </div>
+                      <div className="p-3 bg-slate-50 border border-slate-100 rounded-xl text-center">
+                          <p className="text-[10px] font-bold text-slate-400 uppercase">Retards</p>
+                          <p className="text-lg font-black text-slate-800">{totalLateCount}</p>
+                      </div>
+                      <div className="p-3 bg-slate-50 border border-slate-100 rounded-xl text-center">
+                          <p className="text-[10px] font-bold text-slate-400 uppercase">Taux Présence</p>
+                          <p className="text-lg font-black text-emerald-600">{attendanceRate}%</p>
                       </div>
                   </div>
 
-                  <div className="space-y-3 mt-4 flex-1 overflow-y-auto custom-scrollbar pr-2">
+                  <div className="space-y-3 mt-2 flex-1 overflow-y-auto custom-scrollbar pr-2">
                        {currentStudent.attendanceHistory && currentStudent.attendanceHistory.length > 0 ? (
                            currentStudent.attendanceHistory.map((record) => (
-                               <div key={record.id} className="p-4 bg-gray-50 rounded-2xl flex justify-between items-center border border-gray-100 shrink-0">
+                               <div key={record.id} className="p-3.5 bg-gray-50 rounded-2xl flex justify-between items-center border border-gray-100 shrink-0 hover:bg-gray-100/80 transition-colors">
                                    <div className="flex items-center gap-3">
-                                       <div className={`p-3 rounded-xl flex items-center justify-center ${record.type === 'absent' ? 'bg-sky-100 text-[#0ea5e9]' : 'bg-orange-100 text-orange-500'}`}>
-                                           {record.type === 'absent' ? <XCircle size={20}/> : <Clock size={20}/>}
+                                       <div className={`p-2.5 rounded-xl flex items-center justify-center ${record.type === 'absent' ? 'bg-sky-100 text-[#0ea5e9]' : 'bg-orange-100 text-orange-500'}`}>
+                                           {record.type === 'absent' ? <XCircle size={18}/> : <Clock size={18}/>}
                                        </div>
                                        <div>
-                                           <p className="font-bold text-gray-800 text-sm">{record.type === 'absent' ? 'Absence' : 'Retard'}</p>
+                                           <div className="flex items-center gap-2">
+                                               <p className="font-bold text-gray-800 text-sm">{record.type === 'absent' ? 'Absence' : 'Retard'}</p>
+                                               <span className="text-xs font-semibold text-gray-500">• {record.hours}h</span>
+                                           </div>
                                            <p className="text-xs text-gray-400 font-medium">{record.date}</p>
                                            
-                                           {/* Display Subject and Time if available */}
+                                           {/* Display Subject and Time */}
                                            <div className="flex items-center gap-1 mt-1 text-[10px] text-gray-500 bg-white px-2 py-0.5 rounded border border-gray-200 w-fit">
                                                <BookOpen size={10} />
                                                <span>{record.subject || 'Matière non spécifiée'} • {record.timeSlot || 'Heure non spécifiée'}</span>
                                            </div>
                                        </div>
                                    </div>
-                                   <div className="text-right">
-                                       <span className="font-black text-gray-800 block text-lg">{record.hours}h</span>
-                                       <span className={`text-[10px] px-2 py-0.5 rounded border font-medium ${record.justified ? 'bg-emerald-50 border-emerald-200 text-emerald-600' : 'bg-red-50 border-red-200 text-red-600'}`}>
+                                   <div className="flex items-center gap-2">
+                                       <button 
+                                           onClick={() => handleToggleJustifiedRecord(record.id)}
+                                           disabled={readOnly}
+                                           title="Cliquer pour modifier le statut de justification"
+                                           className={`text-[10px] px-2.5 py-1 rounded-lg border font-bold transition-all ${record.justified ? 'bg-emerald-50 border-emerald-200 text-emerald-600 hover:bg-emerald-100' : 'bg-red-50 border-red-200 text-red-600 hover:bg-red-100'}`}
+                                       >
                                            {record.justified ? 'Justifié' : 'Non justifié'}
-                                       </span>
+                                       </button>
+                                       {!readOnly && (
+                                           <button 
+                                               onClick={() => handleDeleteAttendanceRecord(record.id)}
+                                               title="Supprimer cette absence"
+                                               className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                           >
+                                               <Trash2 size={16} />
+                                           </button>
+                                       )}
                                    </div>
                                </div>
                            ))
@@ -1352,6 +1856,74 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
         )}
       </AnimatePresence>
 
+      <AnimatePresence>
+        {showMobileSubjects && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowMobileSubjects(false)}
+              className="fixed inset-0 bg-black/60 z-[100] backdrop-blur-sm md:hidden"
+            />
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+              className="fixed bottom-0 left-0 right-0 z-[101] bg-[#BFDBFE] rounded-t-[40px] p-6 pt-4 flex flex-col md:hidden max-h-[85vh] shadow-[0_-10px_40px_rgba(0,0,0,0.1)]"
+            >
+              {/* Handle bar */}
+              <div className="w-12 h-1 bg-blue-300 rounded-full mx-auto mb-8 shrink-0 opacity-80" />
+              
+              <div className="flex items-center justify-between mb-8 shrink-0 px-2">
+                <h2 className="text-[22px] font-bold text-[#2A346E]">Matières</h2>
+                <button 
+                  className="flex items-center gap-1 text-[15px] text-[#2A346E] opacity-90 transition-colors"
+                >
+                  Tout <ChevronDown size={18} />
+                </button>
+              </div>
+              
+              <div className="overflow-y-auto custom-scrollbar flex-1 pb-10 flex flex-col gap-6 px-2">
+                {augmentedSubjects.map((subject, index) => {
+                  const isRestricted = currentUser?.role === 'teacher' && currentUser?.subject && !isSubjectMatch(currentUser.subject, subject.name);
+                  const subjCoef = getSubjectCoef(currentStudent?.class, subject.name);
+                  return (
+                    <div 
+                      key={index} 
+                      onClick={() => {
+                        if (!isRestricted) {
+                          handleSelectSubject(subject);
+                          setShowMobileSubjects(false);
+                        }
+                      }}
+                      className={`flex items-center justify-between ${isRestricted ? 'opacity-50' : 'cursor-pointer'}`}
+                    >
+                      <div className="flex items-center gap-4">
+                        <div className="w-[52px] h-[52px] bg-white rounded-full flex items-center justify-center shrink-0 shadow-sm">
+                          {/* We try to use the color mapped to the subject for the logo text */}
+                          <span className="font-black text-xl" style={{ color: subject.fill || '#3b82f6' }}>
+                            {subject.name.substring(0, 1).toLowerCase()}{subject.name.includes(' ') ? subject.name.split(' ')[1].substring(0, 1).toLowerCase() : subject.name.substring(1, 2).toLowerCase()}
+                          </span>
+                        </div>
+                        <div className="flex flex-col gap-0.5">
+                          <span className="font-bold text-[#2A346E] text-[16px] tracking-tight">{subject.name}</span>
+                          <span className="text-[13px] text-[#2A346E] opacity-60 font-medium">Coef. {subjCoef}</span>
+                        </div>
+                      </div>
+                      <div className="font-black text-[22px] text-[#2A346E] tracking-tight">
+                        {Number(subject.average || 0).toFixed(2)}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
       <StudentSuppliesModal
         isOpen={showSuppliesModal}
         onClose={() => setShowSuppliesModal(false)}
@@ -1359,7 +1931,44 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
         studentId={currentStudent?.id || 'default'}
         studentName={currentStudent?.name}
       />
+
+      <StudentCursusModal
+        isOpen={showCursusModal}
+        onClose={() => setShowCursusModal(false)}
+        student={currentStudent}
+        readOnly={readOnly}
+      />
     </div>
+
+    {/* OFFICIAL BULLETIN DE NOTES FOR PRINT */}
+    <PrintableBulletin 
+      currentUser={currentUser}
+      isOpen={isPrintModalOpen}
+      onClose={() => setIsPrintModalOpen(false)}
+      student={currentStudent}
+      selectedTrimester={selectedTrim}
+      augmentedSubjects={augmentedSubjects}
+      totalPoints={totalPoints}
+      totalCoef={totalCoef}
+      calculatedAverage={calculatedAverage}
+      studentRank={studentRank}
+      totalClassSize={totalClassSize}
+      minAverage={minAverage}
+      maxAverage={maxAverage}
+      unjustifiedAbsenceHours={unjustifiedAbsenceHours}
+      teachers={teachers}
+      selectedAppreciation={selectedAppreciation}
+      principalTeacherName={teacherName || currentStudent?.mainTeacherName || getClassPrincipalTeacherSignature(currentStudent?.class).teacherName}
+      teacherSignature={currentStudent?.teacherSignature || getClassPrincipalTeacherSignature(currentStudent?.class).signature}
+      isSignedByTeacher={isTeacherSigned || Boolean(currentStudent?.teacherSignature || getClassPrincipalTeacherSignature(currentStudent?.class).signature)}
+      selectedDistinctions={selectedDistinctions}
+      selectedSanctions={selectedSanctions}
+      faitA={faitA}
+      faitLe={faitLe}
+      directorName={directorName}
+      signatureText={signatureText}
+      stampImage={stampImage}
+    />
     </>
   );
 };

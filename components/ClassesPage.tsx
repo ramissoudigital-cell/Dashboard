@@ -1,45 +1,60 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DailyScheduleMobileView } from './DailyScheduleMobileView';
-import { BookOpen, Users, ArrowRight, ArrowLeft, GraduationCap, Calendar, MoreVertical, Mail, Phone, BarChart2, Plus, Trash2, X, Save, Edit3, MapPin, ChevronLeft, ChevronRight, ChevronDown, Search, ShoppingBag, Package, CheckSquare, Sparkles, AlertCircle, Check } from 'lucide-react';
-import { Student } from '../types';
+import { SchedulePage } from './SchedulePage';
+import { BookOpen, Users, ArrowRight, ArrowLeft, GraduationCap, Calendar, MoreVertical, Mail, Phone, BarChart2, Plus, Trash2, X, Save, Edit3, MapPin, ChevronLeft, ChevronRight, ChevronDown, Search, ShoppingBag, Package, CheckSquare, Sparkles, AlertCircle, Check, FileText } from 'lucide-react';
+import { Student, getSubjectsForClass } from '../types';
+import { getParentChildren, isParentChild, isSameClass } from '../src/utils/parentUtils';
 import { mockClasses, mockTeachers } from '../data/mockData';
 import { getSuppliesForClass, saveSuppliesForClass, SchoolSupply } from '../data/suppliesData';
+import { PrintableLivret } from './PrintableLivret';
 
 // Constants for Schedule Editing
 const SUBJECTS = [
     'Mathématiques', 'Français', 'Anglais', 'Hist-Géo', 'SVT', 
     'Physique-Chimie', 'EPS', 'Philosophie', 'Informatique', 'Espagnol', 
-    'Allemand', 'Arts Plastiques', 'Musique', 'Étude'
+    'Allemand', 'Arts Plastiques', 'Musique', 'Étude',
+    'Histoire', 'Géographie', 'EDHC', 'Sciences et Technologies', 'Éducation Musicale', 'Sciences et Technologies (notions de base)'
 ];
 
 const ROOMS = [
-    'Salle 101', 'Salle 102', 'Salle 103', 'Salle 104', 
-    'Labo 1', 'Labo 2', 'Salle Info', 'Gymnase', 'Terrain Sport', 'CDI'
+    'CP1', 'CP2', 'CE1', 'CE2', 'CM1', 'CM2',
+    '6ème A', '6ème B', '5ème A', '5ème B', 
+    '4ème A', '4ème B', '3ème A', '3ème B', 
+    'Seconde A', 'Seconde C', '1ère A', '1ère D', 'Tle A', 'Tle D'
 ];
 
 const getSubjectColor = (subject: string): string => {
     switch (subject) {
         case 'Mathématiques': return 'bg-sky-100 border-sky-200 text-sky-700';
-        case 'SVT': return 'bg-cyan-100 border-cyan-200 text-cyan-700'; 
+        case 'SVT': 
+        case 'Sciences et Technologies':
+            return 'bg-cyan-100 border-cyan-200 text-cyan-700'; 
         case 'Physique-Chimie': return 'bg-purple-100 border-purple-200 text-purple-700';
         case 'Français': return 'bg-pink-100 border-pink-200 text-pink-700'; 
         case 'Anglais': return 'bg-sky-100 border-sky-200 text-sky-700';
-        case 'Hist-Géo': return 'bg-amber-100 border-amber-200 text-amber-700';
+        case 'Hist-Géo': 
+        case 'Histoire':
+        case 'Géographie':
+            return 'bg-amber-100 border-amber-200 text-amber-700';
         case 'EPS': return 'bg-green-100 border-green-200 text-green-700';
         case 'Philosophie': return 'bg-slate-100 border-slate-200 text-slate-700';
         case 'Informatique': return 'bg-indigo-100 border-indigo-200 text-indigo-700';
         case 'Espagnol': return 'bg-orange-100 border-orange-200 text-orange-700';
         case 'Allemand': return 'bg-lime-100 border-lime-200 text-lime-700';
         case 'Arts Plastiques': return 'bg-fuchsia-100 border-fuchsia-200 text-fuchsia-700';
-        case 'Musique': return 'bg-violet-100 border-violet-200 text-violet-700';
+        case 'Musique': 
+        case 'Éducation Musicale':
+            return 'bg-violet-100 border-violet-200 text-violet-700';
+        case 'EDHC': return 'bg-teal-100 border-teal-200 text-teal-700';
         case 'Étude': return 'bg-gray-100 border-gray-200 text-gray-600';
         default: return 'bg-gray-50 border-gray-200 text-gray-700';
     }
 };
 
-const CustomSubjectSelect: React.FC<{ value: string; onChange: (val: string) => void }> = ({ value, onChange }) => {
+const CustomSubjectSelect: React.FC<{ value: string; onChange: (val: string) => void; className?: string }> = ({ value, onChange, className }) => {
     const [isOpen, setIsOpen] = useState(false);
+    const subjectsList = className ? getSubjectsForClass(className) : SUBJECTS;
 
     return (
         <div className="relative">
@@ -82,7 +97,7 @@ const CustomSubjectSelect: React.FC<{ value: string; onChange: (val: string) => 
                         </div>
 
                         <div className="px-1.5 space-y-0.5">
-                            {SUBJECTS.map((s) => {
+                            {subjectsList.map((s) => {
                                 const isSelected = value === s;
                                 return (
                                     <button
@@ -142,7 +157,7 @@ const initialSchedule = [
 
 // Helper to generate fake filler students
 const generateFillerStudents = (count: number, classCode: string): Student[] => {
-    let subjectsList = ['Mathématiques', 'Français', 'Anglais', 'Hist-Géo', 'SVT', 'EPS', 'Conduite']; 
+    let subjectsList = ['Mathématiques', 'Français', 'Physique-Chimie', 'SVT', 'Anglais', 'Hist-Géo', 'E.D.H.C', 'EPS', 'Informatique', 'Conduite']; 
 
     if (classCode.toLowerCase().includes('seconde') || classCode.includes('2nde')) {
          subjectsList = ['Mathématiques', 'Français', 'Physique-Chimie', 'SVT', 'Anglais', 'Hist-Géo', 'EPS', 'Informatique', 'Conduite'];
@@ -188,25 +203,132 @@ const generateFillerStudents = (count: number, classCode: string): Student[] => 
 interface ClassesPageProps {
     onAnalyzeStudent?: (student: Student) => void;
     allStudents?: Student[];
+    teachers?: Teacher[];
     readOnly?: boolean;
     restrictedClass?: string;
     currentUser?: any;
+    onNavigate?: (page: string) => void;
 }
 
-export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allStudents = [], readOnly = false, restrictedClass, currentUser }) => {
+export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allStudents = [], teachers = [], readOnly = false, restrictedClass, currentUser, onNavigate }) => {
   const displayedClasses = useMemo(() => {
       let classes = mockClasses;
-      if (currentUser?.role === 'teacher' && currentUser.assignedClasses && currentUser.assignedClasses.length > 0) {
-          classes = classes.filter(c => currentUser.assignedClasses.includes(c.name));
+
+      if (currentUser?.role === 'parent') {
+        const children = getParentChildren(currentUser, allStudents);
+        const parentClassNames = Array.from(new Set(children.map(c => c.class).filter(Boolean)));
+        
+        if (parentClassNames.length > 0) {
+          const matched = classes.filter(c => 
+            parentClassNames.some(cn => isSameClass(cn, c.name) || isSameClass(cn, c.code))
+          );
+
+          parentClassNames.forEach((cn, idx) => {
+            const exists = matched.some(c => isSameClass(cn, c.name) || isSameClass(cn, c.code));
+            if (!exists) {
+              let sec: 'Primaire' | 'Général' | 'Technique' = 'Général';
+              const lower = cn.toLowerCase();
+              if (lower.startsWith('cp') || lower.startsWith('ce') || lower.startsWith('cm')) sec = 'Primaire';
+              else if (lower.includes('g') || lower.includes('ab')) sec = 'Technique';
+
+              matched.push({
+                id: 8000 + idx,
+                name: cn,
+                code: cn,
+                students: children.filter(ch => ch.class === cn).length,
+                time: '07:30 - 13:30',
+                color: 'bg-sky-100 text-sky-600',
+                section: sec
+              });
+            }
+          });
+          return matched;
+        }
+        return [];
+      }
+
+      const isTeacher = currentUser?.role === 'teacher' || currentUser?.accessLevel === 3;
+      if (isTeacher) {
+          const teacherClasses: string[] = [];
+          const addClass = (clsName: any) => {
+            if (typeof clsName === 'string') {
+              const trimmed = clsName.trim();
+              if (trimmed && !teacherClasses.some(c => c.toLowerCase() === trimmed.toLowerCase())) {
+                teacherClasses.push(trimmed);
+              }
+            }
+          };
+
+          // Try to match teacher from the up-to-date teachers list
+          let activeTeacher = currentUser;
+          if (teachers && teachers.length > 0 && currentUser) {
+            const match = teachers.find((t: any) =>
+              String(t.id) === String(currentUser.id) ||
+              (currentUser.matricule && t.matricule && t.matricule.toLowerCase() === currentUser.matricule.toLowerCase()) ||
+              (currentUser.email && t.email && t.email.toLowerCase() === currentUser.email.toLowerCase()) ||
+              (currentUser.name && t.name && t.name.toLowerCase() === currentUser.name.toLowerCase())
+            );
+            if (match) {
+              activeTeacher = { ...currentUser, ...match };
+            }
+          }
+
+          if (Array.isArray(activeTeacher.assignedClasses)) {
+            activeTeacher.assignedClasses.forEach((c: any) => {
+              if (typeof c === 'string' && c.includes(',')) c.split(',').forEach(subC => addClass(subC));
+              else addClass(c);
+            });
+          } else if (typeof activeTeacher.assignedClasses === 'string') {
+            activeTeacher.assignedClasses.split(',').forEach((c: string) => addClass(c));
+          }
+
+          if (activeTeacher.principalClasses) {
+            if (Array.isArray(activeTeacher.principalClasses)) {
+              activeTeacher.principalClasses.forEach((c: any) => addClass(c));
+            } else if (typeof activeTeacher.principalClasses === 'string') {
+              activeTeacher.principalClasses.split(',').forEach((c: string) => addClass(c));
+            }
+          }
+
+          if (teacherClasses.length > 0) {
+              const matched = classes.filter(c => 
+                teacherClasses.some(tc => tc.toLowerCase() === c.name.toLowerCase() || tc.toLowerCase() === c.code.toLowerCase())
+              );
+
+              teacherClasses.forEach((tc, idx) => {
+                const exists = matched.some(c => c.name.toLowerCase() === tc.toLowerCase() || c.code.toLowerCase() === tc.toLowerCase());
+                if (!exists) {
+                  let sec: 'Primaire' | 'Général' | 'Technique' = 'Général';
+                  const lower = tc.toLowerCase();
+                  if (lower.startsWith('cp') || lower.startsWith('ce') || lower.startsWith('cm')) sec = 'Primaire';
+                  else if (lower.includes('g') || lower.includes('ab')) sec = 'Technique';
+
+                  matched.push({
+                    id: 9000 + idx,
+                    name: tc,
+                    code: tc,
+                    students: 0,
+                    time: '07:30 - 13:30',
+                    color: 'bg-sky-100 text-sky-600',
+                    section: sec
+                  });
+                }
+              });
+              return matched;
+          } else {
+              // If teacher has NO assigned classes, return empty list!
+              return [];
+          }
+      } else if (currentUser?.section === 'Primaire') {
+          classes = classes.filter(c => c.section === 'Primaire');
       }
       return classes;
-  }, [currentUser]);
+  }, [currentUser, teachers]);
 
   const [selectedClass, setSelectedClass] = useState<any>(() => {
       if (restrictedClass) {
           return displayedClasses.find(c => c.name === restrictedClass) || displayedClasses[0];
       }
-      // If there are displayedClasses (filtered), but no restrictedClass, don't auto-select unless we want to, wait we can just return null
       return null;
   });
   const [activeTab, setActiveTab] = useState<'students' | 'principal' | 'teachers' | 'schedule' | 'supplies'>('students');
@@ -214,12 +336,14 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
   const [showMobileSearch, setShowMobileSearch] = useState(false);
   const [teacherToCall, setTeacherToCall] = useState<any | null>(null);
   const [teacherToEmail, setTeacherToEmail] = useState<any | null>(null);
+  const [selectedSection, setSelectedSection] = useState<'Primaire' | 'Général' | 'Technique'>(currentUser?.section === 'Primaire' ? 'Primaire' : 'Général');
   
   // Mobile Schedule State
   const [mobileDayIndex, setMobileDayIndex] = useState(0);
 
   // Teachers and Professeur Principal Logic
   const allTeachersList = useMemo(() => {
+      if (teachers && teachers.length > 0) return teachers;
       try {
           const saved = localStorage.getItem('school_db_teachers');
           if (saved) {
@@ -228,7 +352,7 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
           }
       } catch (e) {}
       return mockTeachers;
-  }, []);
+  }, [teachers]);
 
   const mainTeacherOfClass = useMemo(() => {
       if (!selectedClass) return null;
@@ -238,6 +362,17 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
           Array.isArray(t.principalClasses) &&
           (t.principalClasses.includes(selectedClass.name) || t.principalClasses.includes(selectedClass.code))
       );
+  }, [selectedClass, allTeachersList]);
+
+  const classTeachersList = useMemo(() => {
+      if (!selectedClass) return [];
+      return allTeachersList.filter((teacher: any) => {
+          const matchesAssigned = teacher.assignedClasses && Array.isArray(teacher.assignedClasses) && 
+            (teacher.assignedClasses.includes(selectedClass.name) || teacher.assignedClasses.includes(selectedClass.code));
+          const matchesPP = teacher.isPrincipal && teacher.principalClasses && Array.isArray(teacher.principalClasses) && 
+            (teacher.principalClasses.includes(selectedClass.name) || teacher.principalClasses.includes(selectedClass.code));
+          return matchesAssigned || matchesPP;
+      });
   }, [selectedClass, allTeachersList]);
 
   const isCurrentUserPPOfClass = useMemo(() => {
@@ -264,13 +399,16 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
   const [scheduleEvents, setScheduleEvents] = useState<any[]>(initialSchedule);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
-  const [formData, setFormData] = useState({
-      day: 0,
-      start: 0,
-      duration: 1,
-      title: SUBJECTS[0],
-      room: ROOMS[0],
-      color: getSubjectColor(SUBJECTS[0])
+  const [formData, setFormData] = useState(() => {
+      const defaultSub = getSubjectsForClass(ROOMS[0])[0];
+      return {
+          day: 0,
+          start: 0,
+          duration: 1,
+          title: defaultSub,
+          room: ROOMS[0],
+          color: getSubjectColor(defaultSub)
+      };
   });
 
   // School Supplies State
@@ -278,11 +416,18 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
   const [showSupplyModal, setShowSupplyModal] = useState(false);
   const [editingSupply, setEditingSupply] = useState<SchoolSupply | null>(null);
   const [selectedMobileStudent, setSelectedMobileStudent] = useState<Student | null>(null);
+  const [livretStudent, setLivretStudent] = useState<Student | null>(null);
 
+  // Unified effect to hide bottom navigation when inside a class detail view or modal
   useEffect(() => {
-      const isHidden = !!selectedMobileStudent;
+      const isHidden = !!selectedClass || !!selectedMobileStudent || showSupplyModal || !!livretStudent;
       window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden } }));
-  }, [selectedMobileStudent]);
+      window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: isHidden } }));
+      return () => {
+          window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: false } }));
+          window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: false } }));
+      };
+  }, [selectedClass, selectedMobileStudent, showSupplyModal, livretStudent]);
   const [supplyItemsList, setSupplyItemsList] = useState<Array<{
       id: string;
       subject: string;
@@ -370,7 +515,7 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
               notes: validRows[0].notes
           };
           const additionalNew = validRows.slice(1).map(row => ({
-              id: `sup-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+              id: `supply_${Date.now()}_${Math.random().toString(36).substring(2, 5)}`,
               className: selectedClass.name,
               subject: row.subject,
               item: row.item,
@@ -381,7 +526,7 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
           updatedList = classSupplies.map(item => item.id === editingSupply.id ? updatedFirst : item).concat(additionalNew);
       } else {
           const newSupplies: SchoolSupply[] = validRows.map(row => ({
-              id: `sup-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+              id: `supply_${Date.now()}_${Math.random().toString(36).substring(2, 5)}`,
               className: selectedClass.name,
               subject: row.subject,
               item: row.item,
@@ -416,23 +561,25 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
       }
   }, [restrictedClass, displayedClasses]);
 
-  // Hide sidebar when inside a class
-  useEffect(() => {
-      const isHidden = !!selectedClass;
-      window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden } }));
-      window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: isHidden } }));
-      return () => {
-          window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: false } }));
-          window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: false } }));
-      };
-  }, [selectedClass]);
-
   // Logic to combine Real students with Filler students
   const displayedStudents = useMemo(() => {
     if (!selectedClass) return [];
 
     const studentsSource = allStudents || []; 
-    const realStudents = studentsSource.filter(s => s.class === selectedClass.name);
+    let realStudents = studentsSource.filter(s => s.class === selectedClass.name || s.class === selectedClass.code);
+
+    if (currentUser?.role === 'parent') {
+      const myChildrenInClass = getParentChildren(currentUser, allStudents).filter(
+        c => c.class === selectedClass.name || c.class === selectedClass.code
+      );
+      const combined = [...realStudents];
+      myChildrenInClass.forEach(mc => {
+        if (!combined.some(s => s.id === mc.id || (s.studentId && mc.studentId && s.studentId.toLowerCase() === mc.studentId.toLowerCase()) || s.name.toLowerCase() === mc.name.toLowerCase())) {
+          combined.push(mc);
+        }
+      });
+      realStudents = combined;
+    }
 
     if (!searchTerm.trim()) return realStudents;
 
@@ -441,11 +588,10 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
       s.name.toLowerCase().includes(term) || 
       (s.studentId && s.studentId.toLowerCase().includes(term))
     );
-  }, [selectedClass, allStudents, searchTerm]);
+  }, [selectedClass, allStudents, searchTerm, currentUser]);
 
   // Handlers for Schedule
   const handleCellClick = (dayIndex: number, timeIndex: number) => {
-      if (readOnly) return;
       const isBreak = timeIndex === 3 || timeIndex === 7;
       if (isBreak) return;
       
@@ -453,21 +599,21 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
       if (isOccupied) return;
 
       setEditingEventId(null);
-      const defaultSub = SUBJECTS[0];
+      const defaultSub = getSubjectsForClass(selectedClass ? selectedClass.name : ROOMS[0])[0];
       setFormData({
           day: dayIndex,
           start: timeIndex,
           duration: 1,
           title: defaultSub,
           room: ROOMS[0],
-          color: getSubjectColor(defaultSub)
+          color: getSubjectColor(defaultSub),
+          customTime: ''
       });
       setIsModalOpen(true);
   };
 
   const handleEventClick = (e: React.MouseEvent, event: any) => {
       e.stopPropagation();
-      if (readOnly) return;
 
       setEditingEventId(event.id);
       setFormData({
@@ -476,7 +622,8 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
           duration: event.duration,
           title: event.title,
           room: event.room,
-          color: event.color
+          color: event.color,
+          customTime: event.customTime || ''
       });
       setIsModalOpen(true);
   };
@@ -509,11 +656,19 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
   const renderContent = () => {
   if (selectedClass) {
     return (
-        <div className="flex flex-col h-full animate-in fade-in duration-300 relative z-10 bg-[#BFDBFE] md:bg-white pt-12 md:pt-8">
+        <div className="flex flex-col min-h-full animate-in fade-in duration-300 relative z-10 bg-[#BFDBFE] md:bg-white pt-12 md:pt-8">
             {/* Header Detail View */}
             <div className="flex flex-col gap-6 mb-8 shrink-0 px-6 md:px-8">
                 {/* Desktop Back Button */}
-                {!restrictedClass && (
+                {restrictedClass ? (
+                    <button 
+                        onClick={() => { if (onNavigate) onNavigate('dashboard'); }}
+                        className="hidden md:flex items-center gap-2 px-4 py-2 bg-white rounded-full shadow-sm border border-gray-200 text-gray-700 hover:text-sky-600 hover:bg-sky-50 hover:border-sky-200 transition-all w-fit font-bold text-sm ml-[2px] mt-3"
+                    >
+                        <ArrowLeft size={18} />
+                        <span>Retour au tableau de bord</span>
+                    </button>
+                ) : (
                     <button 
                         onClick={() => { setSelectedClass(null); setActiveTab('students'); setSearchTerm(''); }}
                         className="hidden md:flex items-center gap-2 px-4 py-2 bg-white rounded-full shadow-sm border border-gray-200 text-gray-700 hover:text-sky-600 hover:bg-sky-50 hover:border-sky-200 transition-all w-fit font-bold text-sm ml-[2px] mt-3"
@@ -525,9 +680,16 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
 
                 {/* Mobile App Bar */}
                 <div className="md:hidden flex flex-col gap-4 w-full">
-                    <div className="flex justify-between items-center w-full">
-                        <div className="flex items-center gap-3">
-                            {!restrictedClass && (
+                    <div className="flex justify-between items-center w-full gap-2 min-w-0">
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            {restrictedClass ? (
+                                <button 
+                                    onClick={() => { if (onNavigate) onNavigate('dashboard'); }}
+                                    className="w-10 h-10 flex items-center justify-center rounded-full bg-white/40 backdrop-blur-md border border-white/50 text-slate-900 transition-colors shrink-0"
+                                >
+                                    <ArrowLeft size={20} />
+                                </button>
+                            ) : (
                                 <button 
                                     onClick={() => { setSelectedClass(null); setActiveTab('students'); setSearchTerm(''); }}
                                     className="w-10 h-10 flex items-center justify-center rounded-full bg-white/40 backdrop-blur-md border border-white/50 text-slate-900 transition-colors shrink-0"
@@ -535,23 +697,23 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                                     <ArrowLeft size={20} />
                                 </button>
                             )}
-                            <div className="flex flex-col">
-                                <h1 className="text-white text-[24px] md:text-[26px] font-bold tracking-tight leading-tight">
+                            <div className="flex flex-col min-w-0 flex-1">
+                                <h1 className="text-white text-[22px] sm:text-[24px] font-bold tracking-tight leading-tight truncate">
                                     {selectedClass.name}
                                 </h1>
                                 {mainTeacherOfClass && (
-                                    <p className="text-sky-100 text-xs font-semibold mt-1 flex items-center gap-1">
-                                        <span>{mainTeacherOfClass.name}</span>
-                                        <span className="font-bold text-white bg-white/20 px-2 py-0.5 rounded-full text-[10px] border border-white/30 backdrop-blur-md">
+                                    <div className="text-sky-100 text-[11px] sm:text-xs font-semibold mt-0.5 flex items-center gap-1.5 whitespace-nowrap truncate min-w-0">
+                                        <span className="truncate">{mainTeacherOfClass.name}</span>
+                                        <span className="font-bold text-white bg-white/20 px-2 py-0.5 rounded-full text-[10px] border border-white/30 backdrop-blur-md shrink-0">
                                             (Professeur Principal)
                                         </span>
-                                    </p>
+                                    </div>
                                 )}
                             </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                            <div className="flex items-center gap-2 bg-white/90 backdrop-blur-md px-3.5 py-1.5 rounded-full shadow-sm border border-sky-100">
-                                <span className="block text-lg font-black text-sky-600 leading-none">{displayedStudents.length}</span>
+                            <div className="flex items-center gap-1.5 bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-full shadow-sm border border-sky-100">
+                                <span className="block text-base font-black text-sky-600 leading-none">{displayedStudents.length}</span>
                                 <span className="text-[10px] text-slate-600 font-bold uppercase tracking-wider">Élèves</span>
                             </div>
                         </div>
@@ -620,7 +782,7 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                             <button 
                                 onClick={() => {
                                     setEditingEventId(null);
-                                    const defaultSub = SUBJECTS[0];
+                                    const defaultSub = getSubjectsForClass(selectedClass ? selectedClass.name : ROOMS[0])[0];
                                     setFormData({ day: 0, start: 0, duration: 1, title: defaultSub, room: ROOMS[0], color: getSubjectColor(defaultSub) });
                                     setIsModalOpen(true);
                                 }}
@@ -668,7 +830,7 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                             className={`px-5 py-2 font-semibold text-sm transition-all rounded-full border ${activeTab === 'principal' ? 'border-sky-600 text-sky-600 bg-sky-50/80 shadow-sm' : 'border-gray-200 text-gray-500 hover:border-gray-300 hover:text-gray-800'}`}
                         >
                             <div className="flex items-center gap-2">
-                                <Sparkles size={18} />
+                                <GraduationCap size={18} />
                                 Professeur Principal
                             </div>
                         </button>
@@ -703,7 +865,7 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                 </div>
             </div>
 
-            <div className="flex-1 md:bg-white bg-white md:rounded-none rounded-t-[40px] md:px-8 px-6 md:pt-0 pt-8 shadow-2xl md:shadow-none relative overflow-y-auto pb-24 border-t border-white/50 md:border-none custom-scrollbar">
+            <div className={`flex-1 md:bg-white bg-white md:rounded-none rounded-t-[40px] md:px-8 md:pt-0 shadow-2xl md:shadow-none border-t border-white/50 relative md:border-none custom-scrollbar px-4 md:px-0 pt-4 pb-24 overflow-y-auto block`}>
             {/* Tab Content */}
             <div className="flex-1 pb-12">
                 
@@ -712,7 +874,7 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                     <div className="mb-6 bg-gradient-to-r from-sky-500 via-sky-600 to-indigo-600 text-white p-4 md:p-5 rounded-2xl shadow-md border border-sky-400/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2">
                         <div className="flex items-center gap-3.5">
                             <div className="p-3 bg-white/20 backdrop-blur-md rounded-xl text-white shrink-0">
-                                <Sparkles size={24} />
+                                <GraduationCap size={24} />
                             </div>
                             <div>
                                 <h3 className="font-extrabold text-base md:text-lg tracking-wide">
@@ -731,27 +893,50 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
 
                 {/* STUDENTS TAB */}
                 {activeTab === 'students' && (
-                    <div className="overflow-x-auto">
-                        <table className="w-full min-w-[600px]">
+                    <div className="overflow-hidden md:overflow-x-auto">
+                        <table className="w-full md:min-w-[600px]">
                                 <thead className="bg-gray-50 border-b border-gray-100">
                                     <tr>
-                                        <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Nom & Prénom</th>
-                                        <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Matricule</th>
-                                        <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Date de Naissance</th>
-                                        <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Statut</th>
-                                        <th className="px-6 py-4 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Action</th>
+                                        <th className="px-4 sm:px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Nom & Prénom</th>
+                                        <th className="px-4 sm:px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Matricule</th>
+                                        <th className="hidden md:table-cell px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Date de Naissance</th>
+                                        <th className="hidden md:table-cell px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Statut</th>
+                                        <th className="hidden md:table-cell px-6 py-4 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
-                                    {displayedStudents.map((student: Student) => (
+                                    {displayedStudents.map((student: Student) => {
+                                        const isLevel1 = currentUser?.accessLevel === 1 || currentUser?.role === 'student' || currentUser?.role === 'parent';
+                                        const isSelfOrChild = isLevel1 && (() => {
+                                            if (currentUser?.role === 'parent') {
+                                                return isParentChild(currentUser, student, allStudents);
+                                            }
+                                            if (currentUser?.matricule && student.studentId && (
+                                                student.studentId === currentUser.matricule ||
+                                                student.studentId.includes(currentUser.matricule) ||
+                                                currentUser.matricule.includes(student.studentId)
+                                            )) return true;
+                                            if (!currentUser?.name || !student.name) return false;
+                                            const currentNameClean = currentUser.name.trim().toLowerCase();
+                                            const studentNameClean = student.name.trim().toLowerCase();
+                                            if (currentNameClean === studentNameClean ||
+                                                studentNameClean.includes(currentNameClean) ||
+                                                currentNameClean.includes(studentNameClean)) return true;
+                                            const currentWords = currentNameClean.split(/\s+/).filter(w => w.length >= 2);
+                                            const studentWords = studentNameClean.split(/\s+/).filter(w => w.length >= 2);
+                                            return currentWords.some(cw => studentWords.some(sw => sw === cw || sw.includes(cw) || cw.includes(sw)));
+                                        })();
+                                        const isGrayedOut = isLevel1 && !isSelfOrChild;
+                                        
+                                        return (
                                         <tr key={student.id} 
                                             onClick={() => {
                                                 if (window.innerWidth < 768) {
                                                     setSelectedMobileStudent(student);
                                                 }
                                             }}
-                                            className="hover:bg-gray-50 transition-colors group md:cursor-default cursor-pointer">
-                                            <td className="px-6 py-4 whitespace-nowrap">
+                                            className={`transition-colors group md:cursor-default cursor-pointer ${isGrayedOut ? 'opacity-50 grayscale hover:bg-transparent pointer-events-none' : 'hover:bg-gray-50'}`}>
+                                            <td className="px-4 sm:px-6 py-4 whitespace-nowrap">
                                                 <div className="flex items-center gap-3">
                                                     <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center text-gray-500 font-bold overflow-hidden">
                                                         <img src={student.photoUrl} alt="" className="w-full h-full object-cover" />
@@ -759,13 +944,13 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                                                     <div className="text-sm font-semibold text-gray-900">{student.name}</div>
                                                 </div>
                                             </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-mono">
+                                            <td className="px-4 sm:px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-mono">
                                                 {student.studentId}
                                             </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                            <td className="hidden md:table-cell px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                                 {student.birthDate}
                                             </td>
-                                            <td className="px-6 py-4 whitespace-nowrap">
+                                            <td className="hidden md:table-cell px-6 py-4 whitespace-nowrap">
                                                 <div className="flex items-center gap-2">
                                                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
                                                         <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span>
@@ -784,15 +969,8 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                                                     )}
                                                 </div>
                                             </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                            <td className="hidden md:table-cell px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                                 {(() => {
-                                                    const isLevel1 = currentUser?.accessLevel === 1 || currentUser?.role === 'student' || currentUser?.role === 'parent';
-                                                    const isSelfOrChild = isLevel1 && (
-                                                        (currentUser?.matricule && student.studentId === currentUser.matricule) ||
-                                                        (currentUser?.name && student.name.toLowerCase().includes(currentUser.name.toLowerCase())) ||
-                                                        (currentUser?.name && currentUser.name.toLowerCase().includes(student.name.toLowerCase()))
-                                                    );
-
                                                     if (!isLevel1 || isSelfOrChild) {
                                                         return (
                                                             <button 
@@ -807,7 +985,6 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                                                             </button>
                                                         );
                                                     }
-
                                                     return (
                                                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-gray-100 text-gray-400 select-none">
                                                             Lecture seule
@@ -816,7 +993,8 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                                                 })()}
                                             </td>
                                         </tr>
-                                    ))}
+                                    );
+                                    })}
                                 </tbody>
                             </table>
                         </div>
@@ -835,7 +1013,7 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                                             <img src={mainTeacherOfClass.photo} alt={mainTeacherOfClass.name} className="w-full h-full object-cover" />
                                         </div>
                                         <div className="absolute -bottom-2 -right-2 bg-sky-500 text-white p-2 rounded-2xl shadow-md border-2 border-white">
-                                            <Sparkles size={18} />
+                                            <GraduationCap size={18} />
                                         </div>
                                     </div>
 
@@ -901,186 +1079,105 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
 
                 {/* TEACHERS TAB */}
                 {activeTab === 'teachers' && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {allTeachersList.map((teacher: any) => {
-                            const isPP = teacher.isPrincipal && teacher.principalClasses && Array.isArray(teacher.principalClasses) && teacher.principalClasses.includes(selectedClass.name);
-                            return (
-                                <div key={teacher.id} className={`bg-white p-6 rounded-[2rem] shadow-sm border transition-all ${isPP ? 'border-sky-300 ring-2 ring-sky-100 bg-sky-50/20' : 'border-transparent hover:border-sky-100'}`}>
-                                    <div className="flex justify-between items-start mb-4">
-                                        <div className="w-16 h-16 rounded-2xl overflow-hidden relative">
-                                            <img src={teacher.photo} alt={teacher.name} className="w-full h-full object-cover" />
+                    classTeachersList.length > 0 ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            {classTeachersList.map((teacher: any) => {
+                                const isPP = teacher.isPrincipal && teacher.principalClasses && Array.isArray(teacher.principalClasses) && (teacher.principalClasses.includes(selectedClass.name) || teacher.principalClasses.includes(selectedClass.code));
+                                return (
+                                    <div key={teacher.id} className={`bg-white p-6 rounded-[2rem] shadow-sm border transition-all ${isPP ? 'border-sky-300 ring-2 ring-sky-100 bg-sky-50/20' : 'border-slate-200 hover:border-sky-200'}`}>
+                                        <div className="flex justify-between items-start mb-4">
+                                            <div className="w-16 h-16 rounded-2xl overflow-hidden relative">
+                                                <img src={teacher.photo} alt={teacher.name} className="w-full h-full object-cover" />
+                                                {isPP && (
+                                                    <div className="absolute top-0 right-0 bg-sky-500 text-white p-1 rounded-bl-lg shadow-xs" title="Professeur Principal">
+                                                        <GraduationCap size={12} />
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <button className="text-gray-400 hover:text-gray-600">
+                                                <MoreVertical size={20} />
+                                            </button>
+                                        </div>
+                                        
+                                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                                            <h3 className="text-lg font-bold text-gray-800">{teacher.name}</h3>
                                             {isPP && (
-                                                <div className="absolute top-0 right-0 bg-sky-500 text-white p-1 rounded-bl-lg shadow-xs" title="Professeur Principal">
-                                                    <Sparkles size={12} />
-                                                </div>
+                                                <span className="text-[11px] font-black text-sky-600 bg-sky-100 px-2.5 py-0.5 rounded-full border border-sky-200">
+                                                    (Professeur Principal)
+                                                </span>
                                             )}
                                         </div>
-                                        <button className="text-gray-400 hover:text-gray-600">
-                                            <MoreVertical size={20} />
-                                        </button>
+                                        <p className="text-sm text-sky-500 font-medium mb-4">{teacher.subject}</p>
+                                        
+                                        <div className="flex gap-2 mt-4">
+                                            <button 
+                                                onClick={() => setTeacherToEmail(teacher)}
+                                                className="flex-1 flex items-center justify-center gap-2 py-2 rounded-xl bg-gray-50 text-gray-600 hover:bg-sky-50 hover:text-sky-600 transition-colors text-sm font-medium"
+                                            >
+                                                <Mail size={16} />
+                                                Email
+                                            </button>
+                                            <button 
+                                                onClick={() => setTeacherToCall(teacher)}
+                                                className="flex items-center justify-center w-10 rounded-xl bg-gray-50 text-gray-600 hover:bg-sky-50 hover:text-sky-600 transition-colors"
+                                                title="Appeler"
+                                            >
+                                                <Phone size={16} />
+                                            </button>
+                                        </div>
                                     </div>
-                                    
-                                    <div className="flex items-center gap-2 flex-wrap mb-1">
-                                        <h3 className="text-lg font-bold text-gray-800">{teacher.name}</h3>
-                                        {isPP && (
-                                            <span className="text-[11px] font-black text-sky-600 bg-sky-100 px-2.5 py-0.5 rounded-full border border-sky-200">
-                                                (Professeur Principal)
-                                            </span>
-                                        )}
-                                    </div>
-                                    <p className="text-sm text-sky-500 font-medium mb-4">{teacher.subject}</p>
-                                    
-                                    <div className="flex gap-2 mt-4">
-                                        <button 
-                                            onClick={() => setTeacherToEmail(teacher)}
-                                            className="flex-1 flex items-center justify-center gap-2 py-2 rounded-xl bg-gray-50 text-gray-600 hover:bg-sky-50 hover:text-sky-600 transition-colors text-sm font-medium"
-                                        >
-                                            <Mail size={16} />
-                                            Email
-                                        </button>
-                                        <button 
-                                            onClick={() => setTeacherToCall(teacher)}
-                                            className="flex items-center justify-center w-10 rounded-xl bg-gray-50 text-gray-600 hover:bg-sky-50 hover:text-sky-600 transition-colors"
-                                            title="Appeler"
-                                        >
-                                            <Phone size={16} />
-                                        </button>
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
+                                );
+                            })}
+                        </div>
+                    ) : (
+                        <div className="max-w-md mx-auto text-center py-12 px-6 bg-slate-50/80 border border-slate-200/80 rounded-[2.5rem] space-y-4">
+                            <div className="w-16 h-16 bg-sky-100 text-sky-600 rounded-2xl flex items-center justify-center mx-auto shadow-xs">
+                                <GraduationCap size={32} />
+                            </div>
+                            <div>
+                                <h3 className="text-lg font-bold text-slate-800">Aucun professeur pour le moment pour cette classe.</h3>
+                                <p className="text-sm text-slate-500 mt-1">
+                                    Aucun enseignant n'a encore été attribué à la classe <span className="font-semibold text-slate-700">{selectedClass.name}</span>.
+                                </p>
+                            </div>
+                        </div>
+                    )
                 )}
 
                 {/* SCHEDULE TAB */}
-                {activeTab === 'schedule' && (
-                    <>
-                        {/* Mobile View - Full Screen Overlay */}
-                        <div className="md:hidden fixed inset-0 z-[150] bg-[#BFDBFE]">
-                            <DailyScheduleMobileView 
-                                onBack={() => setActiveTab('students')}
-                                events={scheduleEvents}
-                                onEventClick={(evt) => {
-                                     if (readOnly) return;
-                                     setEditingEventId(evt.id);
-                                     setFormData({
-                                         day: evt.day,
-                                         start: evt.start,
-                                         duration: evt.duration,
-                                         title: evt.title,
-                                         room: evt.room || '',
-                                         color: evt.color
-                                     });
-                                     setIsModalOpen(true);
-                                }}
-                                onEmptySlotClick={(day, start) => {
-                                    if (readOnly) return;
-                                    setEditingEventId(null);
-                                    const defaultSub = SUBJECTS[0];
-                                    setFormData({ day, start, duration: 1, title: defaultSub, room: ROOMS[0], color: getSubjectColor(defaultSub) });
-                                    setIsModalOpen(true);
-                                }}
-                                readOnly={readOnly}
-                                classNameTitle={selectedClass.name}
-                                currentUser={currentUser}
-                            />
-                        </div>
-
-                        {/* Desktop View */}
-                        <div className="hidden md:flex flex-col h-[600px] relative overflow-hidden px-4 md:px-0 pb-4">
-                            {/* Desktop Header Row */}
-                            <div className="grid grid-cols-6 mb-4 border-b border-gray-100 pb-2">
-                                <div className="text-center font-bold text-gray-400 text-xs uppercase tracking-wider py-2">Heure</div>
-                                {days.map(d => (
-                                    <div key={d} className="text-center font-bold text-gray-700 py-2">{d}</div>
-                                ))}
-                            </div>
-
-                            {/* Calendar Grid */}
-                            <div className="flex-1 overflow-y-auto relative custom-scrollbar">
-                                <div className="grid grid-cols-6 gap-0 relative min-h-[600px]">
-                                    {/* Time Column */}
-                                    <div className="flex flex-col py-4 border-r border-gray-50">
-                                        {timeSlots.map(t => (
-                                            <div key={t} className="flex-1 min-h-[60px] relative">
-                                                <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs text-gray-400 font-medium">{t}</span>
-                                            </div>
-                                        ))}
-                                    </div>
-
-                                    {/* Day Columns */}
-                                    {days.map((_, dayIndex) => (
-                                        <div key={dayIndex} className="relative border-l border-gray-50 h-full">
-                                            {/* Empty Clickable Slots (Background Layer) */}
-                                            <div className="absolute inset-0 flex flex-col h-full w-full z-0">
-                                                {timeSlots.map((_, i) => {
-                                                    const isBreak = i === 3 || i === 7;
-                                                    return (
-                                                    <div 
-                                                        key={i} 
-                                                        onClick={() => handleCellClick(dayIndex, i)}
-                                                        className={`flex-1 border-t border-gray-50 transition-colors flex items-center justify-center ${isBreak ? 'bg-slate-50 cursor-not-allowed' : 'hover:bg-gray-50 cursor-pointer'}`}
-                                                    >
-                                                        {isBreak && <span className="text-slate-400 font-bold text-xs uppercase tracking-widest rotate-0 truncate">{i === 3 ? 'Récréation' : 'Pause Midi'}</span>}
-                                                    </div>
-                                                )})}
-                                            </div>
-
-                                            {/* Events */}
-                                            {scheduleEvents.filter(e => e.day === dayIndex).map((ev, idx) => (
-                                                <div 
-                                                    key={ev.id || idx}
-                                                    onClick={(e) => handleEventClick(e, ev)}
-                                                    className={`
-                                                        absolute left-1 right-1 rounded-xl p-2 text-xs border-l-4 shadow-sm z-10
-                                                        flex flex-col justify-center overflow-hidden transition-all
-                                                        ${readOnly ? '' : 'cursor-pointer hover:scale-[1.02] hover:shadow-md group'}
-                                                        ${ev.color}
-                                                    `}
-                                                    style={{
-                                                        top: `${(ev.start / (timeSlots.length)) * 100}%`,
-                                                        height: `${(ev.duration / (timeSlots.length)) * 100}%`
-                                                    }}
-                                                >
-                                                    <div className="flex justify-between items-start">
-                                                        <span className="font-bold truncate">{ev.title}</span>
-                                                        {!readOnly && <Edit3 size={10} className="opacity-0 group-hover:opacity-100 transition-opacity" />}
-                                                    </div>
-                                                    <div className="flex items-center gap-1 opacity-75 font-medium mt-0.5">
-                                                        <MapPin size={10} />
-                                                        <span className="truncate">{ev.room}</span>
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
-                    </>
-                )}
+            {activeTab === 'schedule' && (
+                <div className="md:bg-white md:rounded-3xl md:p-6 md:shadow-sm md:border md:border-slate-100 md:min-h-[600px] w-full relative">
+                    <SchedulePage 
+                        restrictedClass={selectedClass.name} 
+                        readOnly={readOnly} 
+                        currentUser={currentUser} 
+                        teachers={allTeachersList} 
+                        onClose={() => setActiveTab('students')}
+                    />
+                </div>
+            )}
 
                 {/* SUPPLIES TAB */}
                 {activeTab === 'supplies' && (
                     <div className="space-y-6">
                         {/* Banner */}
-                        <div className="p-6 bg-gradient-to-r from-sky-500 via-sky-600 to-indigo-600 rounded-[2rem] text-white shadow-lg flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                            <div>
+                        <div className="p-5 sm:p-6 bg-gradient-to-r from-sky-500 via-sky-600 to-indigo-600 rounded-[2rem] text-white shadow-lg flex flex-col md:flex-row justify-between items-start md:items-center gap-4 overflow-hidden">
+                            <div className="min-w-0 flex-1 w-full">
                                 <span className="inline-block bg-white/20 text-white text-xs font-bold px-3 py-1 rounded-full mb-2 backdrop-blur-md">
                                     Classe : {selectedClass.name}
                                 </span>
-                                <h2 className="text-2xl font-black text-white flex items-center gap-2">
-                                    <ShoppingBag className="w-6 h-6 text-sky-200" />
-                                    Liste des Fournitures Scolaires
+                                <h2 className="text-lg sm:text-2xl font-black text-white flex items-center gap-2 leading-tight break-words">
+                                    <ShoppingBag className="w-5 h-5 sm:w-6 sm:h-6 text-sky-200 shrink-0" />
+                                    <span className="break-words">Liste des Fournitures Scolaires</span>
                                 </h2>
-                                <p className="text-xs text-sky-100 mt-1 max-w-xl">
+                                <p className="text-xs text-sky-100 mt-1.5 max-w-xl leading-relaxed break-words">
                                     Gérez la liste des manuels et fournitures exigés par matière. Les élèves de cette classe verront cette liste directement sur leur tableau de bord.
                                 </p>
                             </div>
                             
                             <button
                                 onClick={handleOpenAddSupply}
-                                className="bg-white text-sky-700 hover:bg-sky-50 font-extrabold px-5 py-3 rounded-2xl shadow-md transition-all flex items-center gap-2 shrink-0 text-sm"
+                                className="w-full sm:w-auto bg-white text-sky-700 hover:bg-sky-50 font-extrabold px-5 py-3 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 shrink-0 text-sm active:scale-95"
                             >
                                 <Plus size={18} />
                                 <span>Ajouter un matériel</span>
@@ -1194,7 +1291,11 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                                     onChange={e => handleSubjectChange(e.target.value)}
                                     className="w-full bg-gray-50 border border-transparent focus:bg-white focus:border-sky-500 rounded-xl px-3 py-2 outline-none font-medium text-gray-800 transition-all"
                                 >
-                                    {SUBJECTS.map(s => <option key={s} value={s} disabled={currentUser?.role === "teacher" && currentUser?.subject && s !== currentUser.subject}>{s}</option>)}
+                                    {(() => {
+                                        const c = formData.room || selectedClass?.name || '';
+                                        const available = getSubjectsForClass(c);
+                                        return available.map(s => <option key={s} value={s} disabled={currentUser?.role === "teacher" && currentUser?.subject && s !== currentUser.subject}>{s}</option>);
+                                    })()}
                                 </select>
                             </div>
 
@@ -1206,7 +1307,12 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                                     onChange={e => setFormData({...formData, room: e.target.value})}
                                     className="w-full bg-gray-50 border border-transparent focus:bg-white focus:border-sky-500 rounded-xl px-3 py-2 outline-none font-medium text-gray-800 transition-all"
                                 >
-                                    {ROOMS.map(r => <option key={r} value={r}>{r}</option>)}
+                                    {ROOMS.filter(r => {
+                                        if (currentUser?.section === 'Primaire') {
+                                            return r.startsWith('CP') || r.startsWith('CE') || r.startsWith('CM');
+                                        }
+                                        return true;
+                                    }).map(r => <option key={r} value={r}>{r}</option>)}
                                 </select>
                             </div>
 
@@ -1279,179 +1385,208 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
             )}
 
             {/* --- SUPPLY ADD/EDIT MODAL --- */}
-            {showSupplyModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                    <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowSupplyModal(false)}></div>
-                    
-                    <div className="bg-white rounded-[2rem] w-full max-w-2xl p-6 relative z-10 shadow-2xl animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
-                        <div className="flex justify-between items-center mb-5 border-b border-gray-100 pb-4">
-                            <div className="flex items-center gap-3">
-                                <div className="p-2.5 bg-sky-50 text-sky-600 rounded-2xl">
-                                    <ShoppingBag size={22} />
+            <AnimatePresence>
+                {showSupplyModal && (
+                    <div className="fixed inset-0 z-[120] flex flex-col justify-end md:justify-center items-center">
+                        {/* Backdrop */}
+                        <motion.div 
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            onClick={() => setShowSupplyModal(false)}
+                            className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
+                        />
+
+                        {/* Modal Container */}
+                        <motion.div 
+                            initial={{ y: "100%", opacity: 0 }}
+                            animate={{ y: 0, opacity: 1 }}
+                            exit={{ y: "100%", opacity: 0 }}
+                            transition={{ type: "spring", damping: 25, stiffness: 220 }}
+                            className="bg-white rounded-t-[2.5rem] md:rounded-[2.5rem] w-full max-w-2xl max-h-[90vh] shadow-2xl relative z-10 flex flex-col overflow-hidden border-t md:border border-slate-100"
+                        >
+                            {/* Top Handle for mobile */}
+                            <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mt-3 mb-1 md:hidden shrink-0" />
+
+                            {/* Header */}
+                            <div className="p-4 sm:p-6 pb-4 border-b border-slate-100 flex justify-between items-center shrink-0 bg-white">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <div className="p-2.5 bg-sky-50 text-sky-600 rounded-2xl shrink-0">
+                                        <ShoppingBag size={22} />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <h2 className="text-base sm:text-xl font-extrabold text-slate-900 truncate">
+                                            {editingSupply ? 'Modifier le matériel' : 'Ajouter des fournitures'}
+                                        </h2>
+                                        <p className="text-xs text-slate-500 truncate">Pour la classe <span className="font-semibold text-slate-700">{selectedClass?.name}</span></p>
+                                    </div>
                                 </div>
-                                <div>
-                                    <h2 className="text-xl font-bold text-gray-800">
-                                        {editingSupply ? 'Modifier le matériel' : 'Ajouter des fournitures'}
-                                    </h2>
-                                    <p className="text-xs text-gray-500">Pour la classe {selectedClass?.name}</p>
-                                </div>
+                                <button 
+                                    type="button"
+                                    onClick={() => setShowSupplyModal(false)} 
+                                    className="p-2 bg-slate-100 hover:bg-slate-200 rounded-full text-slate-500 transition-colors shrink-0 ml-2"
+                                >
+                                    <X size={18} />
+                                </button>
                             </div>
-                            <button onClick={() => setShowSupplyModal(false)} className="p-2 hover:bg-gray-100 rounded-full text-gray-500">
-                                <X size={20} />
-                            </button>
-                        </div>
 
-                        <form onSubmit={handleSaveSupply} className="space-y-6">
-                            <div className="space-y-5">
-                                {supplyItemsList.map((row, index) => (
-                                    <div 
-                                        key={row.id} 
-                                        className="bg-gray-50/90 rounded-2xl p-4 border border-gray-200/80 relative space-y-3"
-                                    >
-                                        <div className="flex items-center justify-between pb-2 border-b border-gray-200/60">
-                                            <span className="text-xs font-black text-sky-800 bg-sky-100 px-3 py-1 rounded-full flex items-center gap-1.5">
-                                                <Package size={14} />
-                                                Section / Matériel #{index + 1}
-                                            </span>
+                            {/* Form & Scrollable Content */}
+                            <form onSubmit={handleSaveSupply} className="flex flex-col min-h-0 flex-1">
+                                <div className="p-4 sm:p-6 overflow-y-auto custom-scrollbar flex-1 space-y-5">
+                                    {supplyItemsList.map((row, index) => (
+                                        <div 
+                                            key={row.id} 
+                                            className="bg-slate-50/90 rounded-2xl p-4 border border-slate-200/80 space-y-3"
+                                        >
+                                            <div className="flex items-center justify-between pb-2 border-b border-slate-200/60">
+                                                <span className="text-xs font-black text-sky-800 bg-sky-100 px-3 py-1 rounded-full flex items-center gap-1.5">
+                                                    <Package size={14} />
+                                                    Section / Matériel #{index + 1}
+                                                </span>
 
-                                            {supplyItemsList.length > 1 && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleRemoveSupplyRow(index)}
-                                                    className="text-gray-400 hover:text-red-500 p-1 rounded-lg hover:bg-red-50 transition-colors text-xs font-semibold flex items-center gap-1"
-                                                    title="Supprimer cet article"
-                                                >
-                                                    <Trash2 size={15} />
-                                                    <span>Retirer</span>
-                                                </button>
-                                            )}
-                                        </div>
-
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                            {/* Matière */}
-                                            <div>
-                                                <label className="block text-xs font-bold text-gray-700 mb-1 ml-1 flex items-center gap-1">
-                                                    <BookOpen size={13} className="text-sky-600" />
-                                                    <span>Matière / Discipline</span>
-                                                </label>
-                                                <CustomSubjectSelect 
-                                                    value={row.subject} 
-                                                    onChange={val => handleUpdateSupplyRow(index, 'subject', val)} 
-                                                />
-                                            </div>
-
-                                            {/* Nom de l'article */}
-                                            <div>
-                                                <label className="block text-xs font-bold text-gray-700 mb-1 ml-1 flex items-center gap-1">
-                                                    <Package size={13} className="text-sky-600" />
-                                                    <span>Désignation du matériel *</span>
-                                                </label>
-                                                <input
-                                                    type="text"
-                                                    required
-                                                    placeholder="Ex: Cahier 200 pages grand format"
-                                                    value={row.item}
-                                                    onChange={e => handleUpdateSupplyRow(index, 'item', e.target.value)}
-                                                    className="w-full bg-white border border-gray-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 rounded-xl px-3.5 py-2 outline-none font-semibold text-slate-800 text-sm transition-all shadow-sm"
-                                                />
-                                            </div>
-                                        </div>
-
-                                        {/* Quantité & Exigence */}
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                            <div>
-                                                <label className="block text-xs font-bold text-gray-700 mb-1 ml-1">Quantité requise</label>
-                                                <input
-                                                    type="number"
-                                                    min="1"
-                                                    max="20"
-                                                    required
-                                                    value={row.quantity}
-                                                    onChange={e => handleUpdateSupplyRow(index, 'quantity', parseInt(e.target.value) || 1)}
-                                                    className="w-full bg-white border border-gray-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 rounded-xl px-3.5 py-2 outline-none font-bold text-slate-800 text-sm transition-all shadow-sm"
-                                                />
-                                            </div>
-
-                                            <div>
-                                                <label className="block text-xs font-bold text-gray-700 mb-1 ml-1">Exigence</label>
-                                                <div className="grid grid-cols-2 gap-2">
+                                                {supplyItemsList.length > 1 && (
                                                     <button
                                                         type="button"
-                                                        onClick={() => handleUpdateSupplyRow(index, 'isMandatory', true)}
-                                                        className={`py-2 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                                                            row.isMandatory
-                                                                ? 'bg-rose-500 text-white shadow-md shadow-rose-200 ring-2 ring-rose-400'
-                                                                : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-                                                        }`}
+                                                        onClick={() => handleRemoveSupplyRow(index)}
+                                                        className="text-slate-400 hover:text-rose-500 p-1 rounded-lg hover:bg-rose-50 transition-colors text-xs font-semibold flex items-center gap-1"
+                                                        title="Supprimer cet article"
                                                     >
-                                                        <AlertCircle size={14} />
-                                                        <span>Obligatoire</span>
+                                                        <Trash2 size={15} />
+                                                        <span>Retirer</span>
                                                     </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleUpdateSupplyRow(index, 'isMandatory', false)}
-                                                        className={`py-2 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                                                            !row.isMandatory
-                                                                ? 'bg-sky-600 text-white shadow-md shadow-sky-200 ring-2 ring-sky-400'
-                                                                : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-                                                        }`}
-                                                    >
-                                                        <Sparkles size={14} />
-                                                        <span>Optionnel</span>
-                                                    </button>
+                                                )}
+                                            </div>
+
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                                {/* Matière */}
+                                                <div>
+                                                    <label className="block text-xs font-bold text-slate-700 mb-1 ml-1 flex items-center gap-1">
+                                                        <BookOpen size={13} className="text-sky-600" />
+                                                        <span>Matière / Discipline</span>
+                                                    </label>
+                                                    <CustomSubjectSelect 
+                                                        value={row.subject} 
+                                                        onChange={val => handleUpdateSupplyRow(index, 'subject', val)} 
+                                                        className={selectedClass?.name}
+                                                    />
+                                                </div>
+
+                                                {/* Nom de l'article */}
+                                                <div>
+                                                    <label className="block text-xs font-bold text-slate-700 mb-1 ml-1 flex items-center gap-1">
+                                                        <Package size={13} className="text-sky-600" />
+                                                        <span>Désignation du matériel *</span>
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        placeholder="Ex: Cahier 200 pages grand format"
+                                                        value={row.item}
+                                                        onChange={e => handleUpdateSupplyRow(index, 'item', e.target.value)}
+                                                        className="w-full bg-white border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 rounded-xl px-3.5 py-2.5 outline-none font-semibold text-slate-800 text-sm transition-all shadow-sm"
+                                                    />
                                                 </div>
                                             </div>
+
+                                            {/* Quantité & Exigence */}
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                                <div>
+                                                    <label className="block text-xs font-bold text-slate-700 mb-1 ml-1">Quantité requise</label>
+                                                    <input
+                                                        type="number"
+                                                        min="1"
+                                                        max="20"
+                                                        required
+                                                        value={row.quantity}
+                                                        onChange={e => handleUpdateSupplyRow(index, 'quantity', parseInt(e.target.value) || 1)}
+                                                        className="w-full bg-white border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 rounded-xl px-3.5 py-2.5 outline-none font-bold text-slate-800 text-sm transition-all shadow-sm"
+                                                    />
+                                                </div>
+
+                                                <div>
+                                                    <label className="block text-xs font-bold text-slate-700 mb-1 ml-1">Exigence</label>
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleUpdateSupplyRow(index, 'isMandatory', true)}
+                                                            className={`py-2 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                                                                row.isMandatory
+                                                                    ? 'bg-rose-500 text-white shadow-md shadow-rose-200 ring-2 ring-rose-400'
+                                                                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                                                            }`}
+                                                        >
+                                                            <AlertCircle size={14} />
+                                                            <span>Obligatoire</span>
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleUpdateSupplyRow(index, 'isMandatory', false)}
+                                                            className={`py-2 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                                                                !row.isMandatory
+                                                                    ? 'bg-sky-600 text-white shadow-md shadow-sky-200 ring-2 ring-sky-400'
+                                                                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                                                            }`}
+                                                        >
+                                                            <Sparkles size={14} />
+                                                            <span>Optionnel</span>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            {/* Notes */}
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-600 mb-1 ml-1">Remarques / Précisions (Optionnel)</label>
+                                                <input
+                                                    type="text"
+                                                    placeholder="Ex: Couverture jaune plastifiée, Marque Casio..."
+                                                    value={row.notes}
+                                                    onChange={e => handleUpdateSupplyRow(index, 'notes', e.target.value)}
+                                                    className="w-full bg-white border border-slate-200 focus:border-sky-500 rounded-xl px-3.5 py-2.5 outline-none font-medium text-slate-800 text-sm transition-all"
+                                                />
+                                            </div>
                                         </div>
+                                    ))}
 
-                                        {/* Notes */}
-                                        <div>
-                                            <label className="block text-xs font-bold text-gray-600 mb-1 ml-1">Remarques / Précisions (Optionnel)</label>
-                                            <input
-                                                type="text"
-                                                placeholder="Ex: Couverture jaune plastifiée, Marque Casio..."
-                                                value={row.notes}
-                                                onChange={e => handleUpdateSupplyRow(index, 'notes', e.target.value)}
-                                                className="w-full bg-white border border-gray-200 focus:border-sky-500 rounded-xl px-3.5 py-2 outline-none font-medium text-gray-800 text-sm transition-all"
-                                            />
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
+                                    {/* Add another supply item button */}
+                                    {!editingSupply && (
+                                        <button
+                                            type="button"
+                                            onClick={handleAddSupplyRow}
+                                            className="w-full py-3 px-4 border-2 border-dashed border-sky-300 hover:border-sky-500 bg-sky-50/60 hover:bg-sky-50 text-sky-700 font-bold rounded-2xl transition-all flex items-center justify-center gap-2 text-sm shadow-sm active:scale-[0.99]"
+                                        >
+                                            <Plus size={18} />
+                                            <span>Ajouter une autre section / fourniture</span>
+                                        </button>
+                                    )}
+                                </div>
 
-                            {/* Add another supply item button */}
-                            <button
-                                type="button"
-                                onClick={handleAddSupplyRow}
-                                className="w-full py-3 px-4 border-2 border-dashed border-sky-300 hover:border-sky-500 bg-sky-50/60 hover:bg-sky-50 text-sky-700 font-bold rounded-2xl transition-all flex items-center justify-center gap-2 text-sm shadow-sm"
-                            >
-                                <Plus size={18} />
-                                <span>Ajouter une autre section / fourniture</span>
-                            </button>
-
-                            <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
-                                <button
-                                    type="button"
-                                    onClick={() => setShowSupplyModal(false)}
-                                    className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-bold text-sm transition-colors"
-                                >
-                                    Annuler
-                                </button>
-                                <button
-                                    type="submit"
-                                    className="px-6 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-bold text-sm transition-colors shadow-md shadow-sky-100 flex items-center gap-2"
-                                >
-                                    <Save size={16} />
-                                    <span>
-                                        {editingSupply 
-                                            ? 'Enregistrer les modifications' 
-                                            : `Enregistrer (${supplyItemsList.length} matériel${supplyItemsList.length > 1 ? 's' : ''})`}
-                                    </span>
-                                </button>
-                            </div>
-                        </form>
+                                {/* Sticky Footer */}
+                                <div className="p-4 sm:p-5 bg-white border-t border-slate-100 flex items-center justify-end gap-3 shrink-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowSupplyModal(false)}
+                                        className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-sm transition-colors"
+                                    >
+                                        Annuler
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        className="px-6 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-bold text-sm transition-all shadow-md shadow-sky-200 flex items-center gap-2 active:scale-95"
+                                    >
+                                        <Save size={16} />
+                                        <span>
+                                            {editingSupply 
+                                                ? 'Enregistrer' 
+                                                : `Enregistrer (${supplyItemsList.length})`}
+                                        </span>
+                                    </button>
+                                </div>
+                            </form>
+                        </motion.div>
                     </div>
-                </div>
-            )}
+                )}
+            </AnimatePresence>
         </div>
     );
   }
@@ -1487,7 +1622,18 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
             </div>
         ) : (
             <div className="md:hidden flex justify-between items-center mb-8 px-6 shrink-0">
-                <h1 className="text-white text-[28px] font-bold tracking-tight">Classes</h1>
+                <div className="flex items-center gap-3 min-w-0">
+                    {onNavigate && (
+                        <button 
+                            onClick={() => onNavigate('dashboard')}
+                            title="Retour au tableau de bord"
+                            className="w-10 h-10 rounded-full bg-white/40 flex items-center justify-center backdrop-blur-md border border-white/50 hover:bg-white/60 text-slate-900 transition-colors shrink-0 active:scale-95"
+                        >
+                            <ArrowLeft size={20} />
+                        </button>
+                    )}
+                    <h1 className="text-white text-[28px] font-bold tracking-tight truncate">Classes</h1>
+                </div>
                 <div className="flex space-x-3">
                    <button 
                        onClick={() => setShowMobileSearch(true)}
@@ -1504,9 +1650,20 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
 
         {/* Desktop App Bar */}
         <div className="hidden md:flex justify-between items-center mt-5 mb-8 px-8 shrink-0">
-            <div>
-                <h1 className="text-white text-[28px] font-bold tracking-tight">Classes</h1>
-                <p className="text-white/70 text-sm mt-1">Gestion des classes et emplois du temps</p>
+            <div className="flex items-center gap-4">
+                {onNavigate && (
+                    <button 
+                        onClick={() => onNavigate('dashboard')}
+                        title="Retour au tableau de bord"
+                        className="w-10 h-10 rounded-full bg-white/40 flex items-center justify-center backdrop-blur-md border border-white/50 hover:bg-white/60 text-slate-900 transition-colors shrink-0 cursor-pointer active:scale-95"
+                    >
+                        <ArrowLeft size={20} />
+                    </button>
+                )}
+                <div>
+                    <h1 className="text-white text-[28px] font-bold tracking-tight">Classes</h1>
+                    <p className="text-white/70 text-sm mt-1">Gestion des classes et emplois du temps</p>
+                </div>
             </div>
             <div className="flex items-center space-x-3">
                 <div className="flex items-center gap-3 bg-white/20 px-4 py-2 rounded-xl border border-white/30 w-full md:w-96 text-white">
@@ -1530,19 +1687,70 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
             </div>
         </div>
 
+        {/* Section Tabs */}
+        {!selectedClass && (
+            <div className="flex items-center gap-2 px-6 md:px-8 mb-6 overflow-x-auto no-scrollbar shrink-0">
+                <button 
+                    onClick={() => setSelectedSection('Primaire')}
+                    className={`px-4 py-2 rounded-xl font-bold text-sm whitespace-nowrap transition-colors ${selectedSection === 'Primaire' ? 'bg-white text-sky-700 shadow-sm' : 'bg-white/30 text-white hover:bg-white/40 border border-white/40'}`}
+                >
+                    Primaire
+                </button>
+                <button 
+                    onClick={() => setSelectedSection('Général')}
+                    className={`px-4 py-2 rounded-xl font-bold text-sm whitespace-nowrap transition-colors ${selectedSection === 'Général' ? 'bg-white text-sky-700 shadow-sm' : 'bg-white/30 text-white hover:bg-white/40 border border-white/40'}`}
+                >
+                    Général
+                </button>
+                <button 
+                    onClick={() => setSelectedSection('Technique')}
+                    className={`px-4 py-2 rounded-xl font-bold text-sm whitespace-nowrap transition-colors ${selectedSection === 'Technique' ? 'bg-white text-sky-700 shadow-sm' : 'bg-white/30 text-white hover:bg-white/40 border border-white/40'}`}
+                >
+                    Technique (Professionnel)
+                </button>
+            </div>
+        )}
+
         <div className="flex-1 bg-white rounded-t-[40px] px-6 md:px-8 pt-8 overflow-y-auto pb-32 md:pb-24 shadow-2xl relative border-t border-white/50 md:border-none">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {displayedClasses.filter(cls => {
+            {(() => {
+                const filteredClasses = displayedClasses.filter(cls => {
+                    const isTeacherOrParent = currentUser?.role === 'teacher' || currentUser?.role === 'parent' || currentUser?.accessLevel === 3;
+                    if (!isTeacherOrParent) {
+                        const classSection = cls.section || 'Général';
+                        if (classSection !== selectedSection) {
+                            return false;
+                        }
+                    }
                     if (!searchTerm.trim()) return true;
                     const term = searchTerm.toLowerCase();
                     return cls.name.toLowerCase().includes(term) || cls.code.toLowerCase().includes(term);
-                }).map((cls) => (
-                    <div 
-                        key={cls.id} 
-                        onClick={() => setSelectedClass(cls)}
-                        className="bg-white p-6 rounded-[2rem] shadow-sm border border-transparent hover:border-sky-100 transition-all cursor-pointer group"
-                    >
-                        <div className="flex justify-between items-start mb-4">
+                });
+
+                if (filteredClasses.length === 0) {
+                    return (
+                        <div className="flex flex-col items-center justify-center py-20 text-center">
+                            <div className="w-20 h-20 bg-slate-50 text-slate-300 rounded-full flex items-center justify-center mb-4">
+                                <BookOpen size={32} />
+                            </div>
+                            <h3 className="text-lg font-bold text-slate-800 mb-2">Aucune classe trouvée</h3>
+                            <p className="text-slate-500 text-sm max-w-xs">
+                                {selectedSection !== 'Général' 
+                                    ? `Les classes de la section ${selectedSection} ne sont pas encore configurées.`
+                                    : "Aucune classe ne correspond à votre recherche."}
+                            </p>
+                        </div>
+                    );
+                }
+
+                return (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {filteredClasses.map((cls) => (
+                            <div 
+                                key={cls.id} 
+                                onClick={() => setSelectedClass(cls)}
+                                className="bg-white p-6 rounded-[2rem] shadow-sm border border-slate-100 hover:border-sky-100 transition-all cursor-pointer group"
+                            >
+                                <div className="flex justify-between items-start mb-4">
                             <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${cls.color} bg-opacity-10 text-opacity-100 font-bold text-lg`}>
                                 {cls.code}
                             </div>
@@ -1575,6 +1783,8 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                     </div>
                 ))}
             </div>
+        );
+    })()}
         </div>
       </div>
     );
@@ -1707,6 +1917,7 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                 {(() => {
                     const isLevel1 = currentUser?.accessLevel === 1 || currentUser?.role === 'student' || currentUser?.role === 'parent';
                     const isSelfOrChild = currentUser && (
+                        (currentUser?.role === 'parent' ? isParentChild(currentUser, selectedMobileStudent, allStudents) : false) ||
                         (currentUser?.matricule && selectedMobileStudent.studentId === currentUser.matricule) ||
                         (currentUser?.name && selectedMobileStudent.name.toLowerCase().includes(currentUser.name.toLowerCase())) ||
                         (currentUser?.name && currentUser.name.toLowerCase().includes(selectedMobileStudent.name.toLowerCase()))

@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { Search, X, Filter, AlertCircle, CheckCircle, Send, ArrowLeft, Download, Layers, TrendingUp, Wallet, PieChart, ChevronRight, School, Smartphone, FileText, Mail, ExternalLink, Copy, MessageSquare, Check } from 'lucide-react';
+import { Search, X, Filter, AlertCircle, CheckCircle, Send, ArrowLeft, Download, Layers, TrendingUp, Wallet, PieChart, ChevronRight, School, Smartphone, FileText, Mail, ExternalLink, Copy, MessageSquare, Check, Printer } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AreaChart, Area, ResponsiveContainer } from 'recharts';
 
@@ -147,6 +147,7 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
 
   const openEditTuitionModal = () => {
     setTuitionForm({
+      'Primaire': String(customTuitions['Primaire'] ?? 60000),
       '6ème': String(customTuitions['6ème'] ?? 90000),
       '5ème': String(customTuitions['5ème'] ?? 90000),
       '4ème': String(customTuitions['4ème'] ?? 90000),
@@ -169,12 +170,13 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
     });
     setCustomTuitions(updated);
     localStorage.setItem('school_db_tuition_rates', JSON.stringify(updated));
+    window.dispatchEvent(new Event('school_db_tuition_rates_updated'));
     setShowEditTuitionModal(false);
   };
 
   // Derive real financials list from real students
   const financials: StudentFinancial[] = useMemo(() => {
-    const rawStudents: any[] = (allStudents && allStudents.length > 0)
+    let rawStudents: any[] = (allStudents && allStudents.length > 0)
       ? allStudents
       : (() => {
           const saved = localStorage.getItem('school_db_students');
@@ -183,6 +185,12 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
           }
           return [];
         })();
+
+    if (currentUser?.section === 'Primaire') {
+        rawStudents = rawStudents.filter(s => /^(CP1|CP2|CE1|CE2|CM1|CM2)/i.test(s.class));
+    } else if (currentUser?.section === 'Secondaire') {
+        rawStudents = rawStudents.filter(s => !/^(CP1|CP2|CE1|CE2|CM1|CM2)/i.test(s.class));
+    }
 
     return rawStudents.map(s => {
       const paid = payments[s.id] ?? 0;
@@ -211,6 +219,32 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
       window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: false } }));
     };
   }, [selectedClass, selectedStudentForAction]);
+
+  useEffect(() => {
+    const targetStudentId = localStorage.getItem('insights_target_student');
+    const targetClass = localStorage.getItem('insights_target_class');
+
+    if ((targetStudentId || targetClass) && financials.length > 0) {
+      if (targetStudentId) {
+        const found = financials.find(s => String(s.id) === String(targetStudentId) || (s.name && targetStudentId && s.name.toLowerCase().includes(String(targetStudentId).toLowerCase())));
+        if (found) {
+          setSelectedClass(found.class);
+          setSelectedStudentForAction(found);
+          setModalMode('details');
+          setPaymentAmount('');
+          setMessageContent(buildDefaultMessage(found));
+        } else if (targetClass) {
+          const normCls = normalizeClassName(targetClass);
+          setSelectedClass(normCls);
+        }
+      } else if (targetClass) {
+        const normCls = normalizeClassName(targetClass);
+        setSelectedClass(normCls);
+      }
+      localStorage.removeItem('insights_target_student');
+      localStorage.removeItem('insights_target_class');
+    }
+  }, [financials]);
 
   const canPrint = currentUser && (
      currentUser.role === 'educator' || currentUser.accessLevel === 2 ||
@@ -262,6 +296,466 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
       window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(messageContent)}`;
   };
 
+  const handlePrintStudentTicket = (student: StudentFinancial | null, paymentEncaisse?: number) => {
+    if (!student) return;
+    const receiptNo = `REC-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
+    const dateStr = new Date().toLocaleDateString('fr-FR', {
+      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+    const reste = Math.max(0, student.tuitionTotal - student.tuitionPaid);
+    const isSolde = student.tuitionPaid >= student.tuitionTotal;
+
+    // Determine color theme based on student class (matching student card colors)
+    const getClassReceiptTheme = (className: string) => {
+      const c = (className || '').toLowerCase();
+      
+      if (c.includes('6ème') || c.includes('6eme') || c.includes('5ème') || c.includes('5eme')) {
+        // Bleu & Jaune (6ème/5ème)
+        return {
+          barLeft1: '#0ea5e9', // Blue
+          barLeft2: '#eab308', // Yellow
+          barRight1: '#eab308',
+          barRight2: '#0ea5e9',
+          titleColor: '#0284c7',
+          badgeBg: '#0ea5e9',
+          badgeText: '#ffffff',
+          accentBorder: '#eab308',
+          tagLabel: '6ème / 5ème (Bleu & Jaune)'
+        };
+      }
+      
+      if (c.includes('4ème') || c.includes('4eme') || c.includes('3ème') || c.includes('3eme')) {
+        // Bleu & Vert (4ème/3ème)
+        return {
+          barLeft1: '#0284c7', // Blue
+          barLeft2: '#10b981', // Green
+          barRight1: '#10b981',
+          barRight2: '#0284c7',
+          titleColor: '#0369a1',
+          badgeBg: '#10b981',
+          badgeText: '#ffffff',
+          accentBorder: '#10b981',
+          tagLabel: '4ème / 3ème (Bleu & Vert)'
+        };
+      }
+      
+      if (c.includes('2nde') || c.includes('seconde') || c.includes('1ère') || c.includes('1ere') || c.includes('première')) {
+        // Bleu & Blanc (2nde/1ère)
+        return {
+          barLeft1: '#0284c7', // Royal Blue
+          barLeft2: '#38bdf8', // Light Blue / White accent
+          barRight1: '#38bdf8',
+          barRight2: '#0284c7',
+          titleColor: '#0369a1',
+          badgeBg: '#0284c7',
+          badgeText: '#ffffff',
+          accentBorder: '#38bdf8',
+          tagLabel: '2nde / 1ère (Bleu & Blanc)'
+        };
+      }
+      
+      if (c.includes('tle') || c.includes('terminale')) {
+        // Terminale (Indigo & Gold/White)
+        return {
+          barLeft1: '#312e81', // Deep Indigo
+          barLeft2: '#6366f1', // Indigo Accent
+          barRight1: '#6366f1',
+          barRight2: '#312e81',
+          titleColor: '#312e81',
+          badgeBg: '#4f46e5',
+          badgeText: '#ffffff',
+          accentBorder: '#6366f1',
+          tagLabel: 'Terminale (Carte Officielle)'
+        };
+      }
+
+      // Default fallback (Bleu & Jaune)
+      return {
+        barLeft1: '#0ea5e9',
+        barLeft2: '#eab308',
+        barRight1: '#eab308',
+        barRight2: '#0ea5e9',
+        titleColor: '#0284c7',
+        badgeBg: '#0ea5e9',
+        badgeText: '#ffffff',
+        accentBorder: '#eab308',
+        tagLabel: 'Scolarité (Bleu & Jaune)'
+      };
+    };
+
+    const theme = getClassReceiptTheme(student.class);
+
+    const renderSingleReceiptCard = (copyLabel: string) => `
+      <div class="bg-white border border-slate-300 rounded-2xl shadow-sm relative overflow-hidden my-2 p-5">
+        <!-- LEFT SIDE COLORED ACCENT BARS (Matching Student Card Class Theme) -->
+        <div class="absolute left-0 top-0 bottom-0 w-3.5 flex flex-col z-20">
+          <div class="h-1/2 w-full" style="background-color: ${theme.barLeft1};"></div>
+          <div class="h-1/2 w-full" style="background-color: ${theme.barLeft2}; clip-path: polygon(0 0, 100% 15%, 100% 100%, 0 100%);"></div>
+        </div>
+        <div class="absolute left-3.5 top-0 bottom-0 w-1.5 opacity-80" style="background-color: ${theme.barLeft2};"></div>
+
+        <!-- RIGHT SIDE COLORED ACCENT BARS (Matching Student Card Class Theme) -->
+        <div class="absolute right-0 top-0 bottom-0 w-3.5 flex flex-col z-20">
+          <div class="h-1/2 w-full" style="background-color: ${theme.barRight1}; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 85%);"></div>
+          <div class="h-1/2 w-full" style="background-color: ${theme.barRight2};"></div>
+        </div>
+        <div class="absolute right-3.5 top-0 bottom-0 w-1.5 opacity-80" style="background-color: ${theme.barRight1};"></div>
+
+        <!-- MAIN RECEIPT CONTENT -->
+        <div class="px-5 py-1">
+          <!-- HEADER ROW -->
+          <div class="flex justify-between items-start border-b border-slate-200 pb-3 mb-3">
+            <!-- LOGO & SCHOOL NAME -->
+            <div class="flex items-center gap-3">
+              <img src="/logo.png" alt="Logo Collège Fatoumaba" class="h-11 w-auto object-contain shrink-0" onError="this.style.display='none'" />
+              <div>
+                <h1 class="text-base font-black uppercase tracking-tight" style="color: ${theme.titleColor};">COLLÈGE FATOUMABA</h1>
+                <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Enseignement Général • Abidjan</p>
+                <p class="text-[9px] text-slate-400 font-medium">Tél: +225 07 00 00 00 00 • Email: contact@fatoumaba.ci</p>
+              </div>
+            </div>
+
+            <!-- BADGE TITLE & DATE & COPY LABEL -->
+            <div class="text-right">
+              <div class="flex items-center justify-end gap-1.5 mb-1">
+                <span class="inline-block border px-2.5 py-1 rounded-xl font-black text-xs uppercase tracking-wider shadow-2xs" style="border-color: ${theme.titleColor}; color: ${theme.titleColor}; bg-slate-50">
+                  REÇU DE CAISSE
+                </span>
+                <span class="inline-block px-2 py-1 rounded-xl font-extrabold text-[9px] uppercase tracking-wider text-white shadow-2xs" style="background-color: ${theme.badgeBg};">
+                  ${copyLabel}
+                </span>
+              </div>
+              <p class="text-[11px] font-mono font-bold text-slate-700">N° ${receiptNo}</p>
+              <p class="text-[10px] font-bold text-slate-500">Date : <span class="text-slate-900 font-extrabold">${dateStr}</span></p>
+            </div>
+          </div>
+
+          <!-- FORM FIELDS -->
+          <div class="space-y-2.5 text-xs">
+            <!-- LINE 1: RECEIVED FROM -->
+            <div class="flex items-baseline gap-2 border-b border-slate-200 pb-1">
+              <span class="font-extrabold text-slate-600 whitespace-nowrap">Reçu de (Received with thanks from) :</span>
+              <span class="font-black text-slate-900 uppercase text-sm tracking-wide flex-1 px-1" style="color: ${theme.titleColor};">
+                ${student.name}
+              </span>
+            </div>
+
+            <!-- LINE 2: CLASS & MATRICULE & CONTACT -->
+            <div class="grid grid-cols-3 gap-3 border-b border-slate-200 pb-1">
+              <div class="flex items-baseline gap-1.5">
+                <span class="font-bold text-slate-500">Classe :</span>
+                <span class="font-black px-2 py-0.5 rounded text-white text-[11px]" style="background-color: ${theme.badgeBg};">
+                  ${student.class}
+                </span>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span class="font-bold text-slate-500">Matricule :</span>
+                <span class="font-mono font-bold text-slate-900">${student.id}</span>
+              </div>
+              <div class="flex items-baseline gap-1.5 truncate">
+                <span class="font-bold text-slate-500">Parent / Tél :</span>
+                <span class="font-semibold text-slate-800 truncate">${student.parentName} (${student.parentPhone || 'N/A'})</span>
+              </div>
+            </div>
+
+            <!-- LINE 3: AMOUNT RECEIVED THIS TRANSACTION -->
+            <div class="flex items-baseline gap-2 border-b border-slate-200 pb-1 bg-slate-50 p-1.5 rounded-lg">
+              <span class="font-extrabold text-slate-700 whitespace-nowrap">Montant Versé (Amount Paid) :</span>
+              <span class="font-black text-emerald-700 text-sm tracking-wider">
+                ${paymentEncaisse ? paymentEncaisse.toLocaleString() : student.tuitionPaid.toLocaleString()} FCFA
+              </span>
+              <span class="text-[10px] text-slate-500 font-medium ml-auto italic">
+                (${paymentEncaisse ? 'Encaissement direct du jour' : 'Total reçu cumulé'})
+              </span>
+            </div>
+
+            <!-- LINE 4: PURPOSE -->
+            <div class="flex items-baseline gap-2 border-b border-slate-200 pb-1">
+              <span class="font-extrabold text-slate-600 whitespace-nowrap">Pour le compte de (For) :</span>
+              <span class="font-bold text-slate-800 flex-1 px-1">
+                Frais de Scolarité Annuelle & Inscription (${student.class})
+              </span>
+            </div>
+
+            <!-- FINANCIAL SUMMARY TABLE -->
+            <div class="my-2 border border-slate-200 rounded-lg overflow-hidden bg-white">
+              <table class="w-full text-[11px]">
+                <thead class="bg-slate-100 text-slate-700 font-extrabold uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="py-1.5 px-3 text-left">Frais Total Scolarité</th>
+                    <th class="py-1.5 px-3 text-center">Cumul Encaissé</th>
+                    <th class="py-1.5 px-3 text-right">Reste Solde à Payer</th>
+                    <th class="py-1.5 px-3 text-center">Statut de Règlement</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-bold text-slate-800">
+                  <tr>
+                    <td class="py-1.5 px-3">${student.tuitionTotal.toLocaleString()} FCFA</td>
+                    <td class="py-1.5 px-3 text-center text-emerald-600">${student.tuitionPaid.toLocaleString()} FCFA</td>
+                    <td class="py-1.5 px-3 text-right ${reste > 0 ? 'text-amber-600' : 'text-emerald-600'}">
+                      ${reste.toLocaleString()} FCFA
+                    </td>
+                    <td class="py-1.5 px-3 text-center">
+                      <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
+                        isSolde ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'
+                      }">
+                        ${isSolde ? '✓ SCOLARITÉ SOLDÉE' : 'EN COURS DE RÈGLEMENT'}
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+          </div>
+
+          <!-- FOOTER SIGNATURES & STAMP SECTION -->
+          <div class="mt-3 pt-2 border-t border-slate-200 grid grid-cols-3 gap-4 items-end text-xs">
+            <!-- BOX 1: NET AMOUNT -->
+            <div>
+              <div class="border border-slate-800 rounded-lg p-1.5 text-center bg-slate-50">
+                <span class="text-[9px] uppercase font-bold text-slate-500 block">Montant Payé / Amount</span>
+                <span class="font-black text-sm text-slate-900">
+                  ${(paymentEncaisse || student.tuitionPaid).toLocaleString()} FCFA
+                </span>
+              </div>
+            </div>
+
+            <!-- BOX 2: RECEIVED BY -->
+            <div class="text-center">
+              <p class="font-extrabold text-slate-700 uppercase mb-5 text-[10px]">Reçu par / Received by</p>
+              <div class="w-2/3 mx-auto border-b border-slate-400"></div>
+              <p class="text-[9px] text-slate-400 font-medium mt-0.5">Signature du Caissier</p>
+            </div>
+
+            <!-- BOX 3: AUTHORIZED SIGNATURE / STAMP -->
+            <div class="text-center flex flex-col items-center">
+              <div class="w-14 h-14 rounded-full border border-sky-800 text-sky-900 flex flex-col items-center justify-center p-0.5 text-[6px] font-black uppercase text-center leading-none opacity-85 transform -rotate-6">
+                <span>COLLEGE FATOUMABA</span>
+                <span class="my-0.5 border-t border-b border-sky-800 px-0.5 py-0.5">La Caisse</span>
+                <span>ABIDJAN</span>
+              </div>
+              <p class="font-extrabold text-slate-800 uppercase text-[9px] mt-0.5">Cachet & Signature Autorisée</p>
+            </div>
+          </div>
+
+          <div class="mt-2 text-center text-[8px] text-slate-400 font-mono border-t border-dashed border-slate-200 pt-1">
+            Document officiel délivré par le Collège Fatoumaba • Conservé pour valoir ce que de droit
+          </div>
+        </div>
+      </div>
+    `;
+
+    try {
+      const win = window.open('', '_blank');
+      if (win) {
+        win.document.write(`
+          <!DOCTYPE html>
+          <html lang="fr">
+            <head>
+              <meta charset="utf-8">
+              <title>Reçu de Caisse - ${student.name} - Collège Fatoumaba</title>
+              <script src="https://cdn.tailwindcss.com"></script>
+              <style>
+                @media print {
+                  @page { size: A4 portrait; margin: 5mm; }
+                  .no-print { display: none !important; }
+                  body { background-color: #ffffff !important; padding: 0 !important; }
+                }
+                body { background-color: #f1f5f9; color: #0f172a; font-family: system-ui, -apple-system, sans-serif; padding: 15px; }
+              </style>
+            </head>
+            <body>
+              <!-- CONTROL BAR -->
+              <div class="no-print max-w-4xl mx-auto mb-4 p-3 bg-slate-900 text-white rounded-2xl flex justify-between items-center shadow-lg font-sans">
+                <div>
+                  <strong class="text-sm font-bold flex items-center gap-2">
+                    <span>🧾 Ticket de Caisse / Double Exemplaire (A4)</span>
+                  </strong>
+                  <p class="text-[11px] text-slate-400">${student.name} (${student.class}) • Couleur Classe: ${theme.tagLabel}</p>
+                </div>
+                <div class="flex gap-2">
+                  <button onclick="window.print()" class="btn-print hidden sm:flex px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition-colors items-center gap-1.5 cursor-pointer shadow-xs">
+                    🖨️ Imprimer la Feuille A4 (2 Exemplaires)
+                  </button>
+                  <button onclick="window.close()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-xs transition-colors cursor-pointer">
+                    Fermer
+                  </button>
+                </div>
+              </div>
+
+              <!-- MAIN SHEET CONTAINER (Full A4 Page Height & Width) -->
+              <div class="max-w-4xl mx-auto space-y-2">
+                <!-- COPY 1: EXEMPLAIRE ÉLÈVE / PARENT -->
+                ${renderSingleReceiptCard('EXEMPLAIRE ÉLÈVE / PARENT')}
+
+                <!-- CUT LINE SEPARATOR -->
+                <div class="relative my-2 text-center">
+                  <div class="absolute inset-0 flex items-center" aria-hidden="true">
+                    <div class="w-full border-t-2 border-dashed border-slate-400"></div>
+                  </div>
+                  <div class="relative inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[9px] font-mono font-bold uppercase tracking-widest border border-slate-300">
+                    <span>✂️ LIGNE DE DÉCOUPE • SOUCHE CAISSE & COMPTABILITÉ</span>
+                  </div>
+                </div>
+
+                <!-- COPY 2: EXEMPLAIRE CAISSE / COMPTABILITÉ -->
+                ${renderSingleReceiptCard('EXEMPLAIRE CAISSE / COMPTABILITÉ')}
+              </div>
+            </body>
+          </html>
+        `);
+        win.document.close();
+        win.focus();
+      }
+    } catch (err) {
+      console.error("Print receipt error", err);
+      window.print();
+    }
+  };
+
+  const handlePrintGeneralReport = () => {
+    const isClassView = !!selectedClass;
+    const title = isClassView 
+      ? `RAPPORT FINANCIER — CLASSE DE ${selectedClass.toUpperCase()}`
+      : `RAPPORT FINANCIER GLOBAL — BILAN DE SCOLARITÉ`;
+    const dateStr = new Date().toLocaleDateString('fr-FR', {
+      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+
+    const listToPrint = isClassView
+      ? financials.filter(s => s.class === selectedClass)
+      : financials;
+
+    const totalExpected = listToPrint.reduce((acc, curr) => acc + curr.tuitionTotal, 0);
+    const totalCollected = listToPrint.reduce((acc, curr) => acc + curr.tuitionPaid, 0);
+    const totalOutstanding = totalExpected - totalCollected;
+
+    try {
+      const win = window.open('', '_blank');
+      if (win) {
+        win.document.write(`
+          <!DOCTYPE html>
+          <html lang="fr">
+            <head>
+              <meta charset="utf-8">
+              <title>${title} - Collège Fatoumaba</title>
+              <script src="https://cdn.tailwindcss.com"></script>
+              <style>
+                @media print {
+                  @page { size: A4 landscape; margin: 10mm; }
+                  .no-print { display: none !important; }
+                }
+                body { background-color: #f8fafc; color: #0f172a; font-family: system-ui, -apple-system, sans-serif; padding: 20px; }
+              </style>
+            </head>
+            <body>
+              <div class="no-print" style="margin-bottom: 20px; padding: 14px 20px; background-color: #0f172a; color: white; display: flex; justify-content: space-between; align-items: center; border-radius: 12px; font-family: sans-serif;">
+                <div>
+                  <strong style="font-size: 15px;">${title}</strong>
+                  <p style="font-size: 12px; margin: 2px 0 0 0; color: #94a3b8;">Généré le ${dateStr}</p>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                  <button onclick="window.print()" class="btn-print" style="padding: 9px 18px; background-color: #0284c7; color: white; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; font-size: 13px;">
+                    🖨️ Imprimer ce Rapport
+                  </button>
+                  <button onclick="window.close()" style="padding: 9px 14px; background-color: #334155; color: white; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; font-size: 13px;">
+                    Fermer
+                  </button>
+                </div>
+              </div>
+
+              <!-- HEADER -->
+              <div class="mb-6 pb-4 border-b-2 border-slate-900 flex justify-between items-center">
+                <div>
+                  <h1 class="text-xl font-black uppercase text-slate-900">Collège Fatoumaba</h1>
+                  <p class="text-xs text-slate-500 font-bold uppercase">${title}</p>
+                </div>
+                <div class="text-right text-xs">
+                  <p class="font-bold text-slate-800">Date: ${dateStr}</p>
+                  <p class="text-slate-500 font-medium">Total Élèves: ${listToPrint.length}</p>
+                </div>
+              </div>
+
+              <!-- SUMMARY CARDS -->
+              <div class="grid grid-cols-3 gap-4 mb-6">
+                <div class="border border-slate-200 bg-white p-3.5 rounded-xl shadow-xs">
+                  <p class="text-[10px] uppercase font-bold text-slate-400">Total Attendu</p>
+                  <p class="text-lg font-black text-slate-800">${totalExpected.toLocaleString()} FCFA</p>
+                </div>
+                <div class="border border-emerald-200 bg-emerald-50/50 p-3.5 rounded-xl shadow-xs">
+                  <p class="text-[10px] uppercase font-bold text-emerald-600">Total Encaissé</p>
+                  <p class="text-lg font-black text-emerald-700">${totalCollected.toLocaleString()} FCFA</p>
+                </div>
+                <div class="border border-amber-200 bg-amber-50/50 p-3.5 rounded-xl shadow-xs">
+                  <p class="text-[10px] uppercase font-bold text-amber-600">Reste à Recouvrer</p>
+                  <p class="text-lg font-black text-amber-700">${totalOutstanding.toLocaleString()} FCFA</p>
+                </div>
+              </div>
+
+              <!-- TABLE -->
+              <div class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
+                <table class="w-full text-xs">
+                  <thead class="bg-slate-100 text-slate-700 font-extrabold uppercase border-b border-slate-200">
+                    <tr>
+                      <th class="py-2.5 px-3 text-left">#</th>
+                      <th class="py-2.5 px-3 text-left">Matricule</th>
+                      <th class="py-2.5 px-3 text-left">Nom & Prénom(s)</th>
+                      <th class="py-2.5 px-3 text-left">Classe</th>
+                      <th class="py-2.5 px-3 text-left">Parent / Tél</th>
+                      <th class="py-2.5 px-3 text-right">Scolarité Total</th>
+                      <th class="py-2.5 px-3 text-right">Déjà Payé</th>
+                      <th class="py-2.5 px-3 text-right">Reste</th>
+                      <th class="py-2.5 px-3 text-center">Statut</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 text-slate-800">
+                    ${listToPrint.map((s, idx) => {
+                      const reste = s.tuitionTotal - s.tuitionPaid;
+                      return `
+                        <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'}">
+                          <td class="py-2 px-3 font-bold text-slate-400">${idx + 1}</td>
+                          <td class="py-2 px-3 font-mono font-bold text-slate-700">${s.id}</td>
+                          <td class="py-2 px-3 font-bold text-slate-900">${s.name}</td>
+                          <td class="py-2 px-3 font-semibold text-sky-700">${s.class}</td>
+                          <td class="py-2 px-3 text-slate-600">${s.parentName} (${s.parentPhone || '-'})</td>
+                          <td class="py-2 px-3 text-right font-medium">${s.tuitionTotal.toLocaleString()} FCFA</td>
+                          <td class="py-2 px-3 text-right font-bold text-emerald-600">${s.tuitionPaid.toLocaleString()} FCFA</td>
+                          <td class="py-2 px-3 text-right font-bold ${reste > 0 ? 'text-amber-600' : 'text-emerald-600'}">${reste.toLocaleString()} FCFA</td>
+                          <td class="py-2 px-3 text-center">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+                              s.tuitionPaid >= s.tuitionTotal ? 'bg-emerald-100 text-emerald-800' : s.tuitionPaid > 0 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'
+                            }">
+                              ${s.tuitionPaid >= s.tuitionTotal ? 'Soldé' : s.tuitionPaid > 0 ? 'Partiel' : 'Non Payé'}
+                            </span>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="mt-8 pt-4 border-t border-slate-300 flex justify-between items-center text-xs">
+                <p class="text-slate-500 font-medium">Service de la Comptabilité & Caisse — Collège Fatoumaba</p>
+                <div class="text-center font-bold text-slate-800">
+                  <p>Le Chef d'Établissement / La Caisse</p>
+                  <div class="h-12"></div>
+                  <p class="text-[10px] text-slate-400 font-mono">Cachet & Signature</p>
+                </div>
+              </div>
+            </body>
+          </html>
+        `);
+        win.document.close();
+        win.focus();
+      }
+    } catch (err) {
+      console.error("Print general report error", err);
+      window.print();
+    }
+  };
+
   const handlePayment = () => {
       if (!selectedStudentForAction) return;
       const amount = parseFloat(paymentAmount);
@@ -277,6 +771,16 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
 
       setPayments(updatedPayments);
       localStorage.setItem('school_db_financials', JSON.stringify(updatedPayments));
+
+      const updatedStudent: StudentFinancial = {
+          ...selectedStudentForAction,
+          tuitionPaid: newPaid,
+          status: newPaid >= selectedStudentForAction.tuitionTotal ? 'paid' : 'partial'
+      };
+
+      // Automatically print payment receipt ticket
+      handlePrintStudentTicket(updatedStudent, amount);
+
       setSelectedStudentForAction(null);
       setPaymentAmount('');
   };
@@ -294,13 +798,17 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
   const classGroups = useMemo(() => {
       const groups: Record<string, { total: number, collected: number, count: number, unpaidCount: number }> = {};
       
-      const standardClasses = [
+      const primaryClasses = ['CP1', 'CP2', 'CE1', 'CE2', 'CM1', 'CM2'];
+      const secondaryClasses = [
           '6ème 1', '6ème 2', '5ème 1', '5ème 2', 
           '4ème 1', '4ème 2', '3ème 1', '3ème 2', 
           '2nde C1', '2nde C2', '2nde A1', '2nde A2',
           '1ère D1', '1ère D2', '1ère A1', '1ère A2',
           'Tle D1', 'Tle D2', 'Tle A1', 'Tle A2'
       ];
+
+      const sectionToUse = currentUser?.section || 'Secondaire';
+      const standardClasses = sectionToUse === 'Primaire' ? primaryClasses : secondaryClasses;
 
       standardClasses.forEach(cls => {
           const normCls = normalizeClassName(cls);
@@ -311,13 +819,18 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
 
       financials.forEach(s => {
           const normCls = normalizeClassName(s.class);
-          if (!groups[normCls]) {
-              groups[normCls] = { total: 0, collected: 0, count: 0, unpaidCount: 0 };
+          const isPrimary = primaryClasses.some(p => normCls.toLowerCase().startsWith(p.toLowerCase()));
+          const isMatchSection = (sectionToUse === 'Primaire' && isPrimary) || (sectionToUse !== 'Primaire' && !isPrimary);
+
+          if (isMatchSection) {
+              if (!groups[normCls]) {
+                  groups[normCls] = { total: 0, collected: 0, count: 0, unpaidCount: 0 };
+              }
+              groups[normCls].total += s.tuitionTotal;
+              groups[normCls].collected += s.tuitionPaid;
+              groups[normCls].count += 1;
+              if (s.status !== 'paid') groups[normCls].unpaidCount += 1;
           }
-          groups[normCls].total += s.tuitionTotal;
-          groups[normCls].collected += s.tuitionPaid;
-          groups[normCls].count += 1;
-          if (s.status !== 'paid') groups[normCls].unpaidCount += 1;
       });
 
       let entries = Object.entries(groups);
@@ -328,7 +841,7 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
       }
 
       return entries.sort((a, b) => compareClassNames(a[0], b[0]));
-  }, [financials, classSearchTerm]);
+  }, [financials, classSearchTerm, currentUser]);
 
   // --- FILTRAGE POUR LA VUE DÉTAILLÉE ---
   const detailedList = useMemo(() => {
@@ -351,9 +864,11 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
       return amount.toLocaleString('fr-FR') + ' FCFA';
   };
 
-  // --- VUE 1 : GRILLE DES CLASSES ---
-  if (!selectedClass) {
-      return (
+  // --- RENDER UNIFIÉ ---
+  return (
+    <>
+      {!selectedClass ? (
+        /* --- VUE 1 : GRILLE DES CLASSES --- */
         <div className="flex flex-col h-full animate-in fade-in duration-300 relative z-10 bg-[#BFDBFE] pt-12 md:pt-8">
             
             {/* Unified Header */}
@@ -376,11 +891,11 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
                 </div>
                 {canPrint && (
                     <button 
-                        onClick={() => window.print()}
-                        title="Imprimer"
-                        className="hidden md:flex w-10 h-10 rounded-full bg-white/40 items-center justify-center backdrop-blur-md border border-white/50 hover:bg-white/60 transition-colors text-slate-900 shrink-0"
+                        onClick={handlePrintGeneralReport}
+                        title="Imprimer le Rapport Financier"
+                        className="btn-print hidden sm:flex w-10 h-10 rounded-full bg-white/40 items-center justify-center backdrop-blur-md border border-white/50 hover:bg-white/60 transition-colors text-slate-900 shrink-0 active:scale-95 cursor-pointer"
                     >
-                        <FileText className="w-5 h-5" strokeWidth={2} />
+                        <Printer className="w-5 h-5" strokeWidth={2} />
                     </button>
                 )}
             </div>
@@ -391,6 +906,15 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
             <div>
                 <h1 className="text-white text-[28px] font-bold tracking-tight">Finances</h1>
             </div>
+            {canPrint && (
+                <button 
+                    onClick={handlePrintGeneralReport}
+                    title="Imprimer le Rapport Financier"
+                    className="btn-print hidden sm:flex w-10 h-10 rounded-full bg-white/40 items-center justify-center backdrop-blur-md border border-white/50 hover:bg-white/60 transition-colors text-slate-900 shrink-0 active:scale-95 cursor-pointer"
+                >
+                    <Printer className="w-5 h-5" strokeWidth={2} />
+                </button>
+            )}
         </div>
 
         <div className="flex-1 bg-white rounded-t-[40px] px-6 pt-8 pb-24 md:pb-0 shadow-2xl relative overflow-y-auto custom-scrollbar border-t border-white/50 md:border-none">
@@ -467,11 +991,17 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
                     <div>
                         <p className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-sky-500">Tarifs de Scolarité par Niveau</p>
                         <p className="text-xs sm:text-sm font-bold text-slate-800 flex flex-wrap gap-x-3 gap-y-1 mt-0.5">
-                            <span>6e/5e/4e : <strong className="text-sky-600">{formatCurrency(customTuitions['6ème'] ?? 90000)}</strong></span>
-                            <span>•</span>
-                            <span>3e : <strong className="text-sky-600">{formatCurrency(customTuitions['3ème'] ?? 100000)}</strong></span>
-                            <span>•</span>
-                            <span>2nde/1ère/Tle : <strong className="text-sky-600">{formatCurrency(customTuitions['2nde'] ?? 110000)}</strong></span>
+                            {currentUser?.section === 'Primaire' ? (
+                                <span>Primaire (CP1 - CM2) : <strong className="text-sky-600">{formatCurrency(customTuitions['Primaire'] ?? 60000)}</strong></span>
+                            ) : (
+                                <>
+                                    <span>6e/5e/4e : <strong className="text-sky-600">{formatCurrency(customTuitions['6ème'] ?? 90000)}</strong></span>
+                                    <span>•</span>
+                                    <span>3e : <strong className="text-sky-600">{formatCurrency(customTuitions['3ème'] ?? 100000)}</strong></span>
+                                    <span>•</span>
+                                    <span>2nde/1ère/Tle : <strong className="text-sky-600">{formatCurrency(customTuitions['2nde'] ?? 110000)}</strong></span>
+                                </>
+                            )}
                         </p>
                     </div>
                 </div>
@@ -491,12 +1021,9 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
             </div>
         </div>
       </div>
-      );
-  }
-
-  // --- VUE 2 : DÉTAIL CLASSE ---
-  return (
-    <div className="flex flex-col h-full animate-in slide-in-from-right duration-300 relative z-10 bg-[#BFDBFE] pt-6 md:pt-4">
+      ) : (
+        /* --- VUE 2 : DÉTAIL CLASSE --- */
+        <div className="flex flex-col h-full animate-in slide-in-from-right duration-300 relative z-10 bg-[#BFDBFE] pt-6 md:pt-4">
         
         {/* Unified Header */}
         <div className="flex flex-col gap-4 mb-4 px-6 md:px-8 shrink-0">
@@ -610,10 +1137,10 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
                              </div>
 
                              {/* Reste & Action */}
-                             <div className="col-span-3 md:col-span-2 flex items-center justify-end gap-3">
+                             <div className="col-span-3 md:col-span-2 flex items-center justify-end gap-2">
                                   {!isPaid ? (
                                       <>
-                                        <div className="text-right">
+                                        <div className="text-right mr-1">
                                             <p className="font-bold text-sky-600 text-sm">{formatCurrency(remainder)}</p>
                                             <p className="text-[10px] text-sky-400 font-medium">À payer</p>
                                         </div>
@@ -626,9 +1153,18 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
                                         </button>
                                       </>
                                   ) : (
-                                      <div className="flex items-center gap-1 text-emerald-600 text-xs font-bold bg-emerald-50 px-3 py-1.5 rounded-lg">
+                                      <div className="flex items-center gap-1 text-emerald-600 text-xs font-bold bg-emerald-50 px-2.5 py-1.5 rounded-lg">
                                           <CheckCircle size={14} /> Soldé
                                       </div>
+                                  )}
+                                  {canPrint && (
+                                      <button 
+                                          onClick={(e) => { e.stopPropagation(); handlePrintStudentTicket(student); }}
+                                          className="btn-print hidden sm:flex w-8 h-8 rounded-xl bg-slate-100 text-slate-700 items-center justify-center hover:bg-slate-900 hover:text-white transition-all shadow-sm shrink-0"
+                                          title="Imprimer Ticket / Reçu"
+                                      >
+                                          <Printer size={14} />
+                                      </button>
                                   )}
                              </div>
                         </div>
@@ -642,9 +1178,12 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
                     </div>
                 )}
             </div>
+          </div>
         </div>
-        </div>
-        </div>
+      </div>
+    </div>
+  )}
+
       {/* Action Modal */}
       <AnimatePresence>
         {selectedStudentForAction && (
@@ -717,10 +1256,10 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             {canPrint && (
                                 <button
-                                    onClick={() => window.print()}
-                                    className="col-span-1 sm:col-span-2 py-3.5 rounded-2xl font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors flex items-center justify-center gap-2 text-sm"
+                                    onClick={() => handlePrintStudentTicket(selectedStudentForAction)}
+                                    className="btn-print hidden sm:flex col-span-1 sm:col-span-2 py-3.5 rounded-2xl font-bold bg-slate-900 text-white hover:bg-slate-800 transition-colors items-center justify-center gap-2 text-sm shadow-md"
                                 >
-                                    <FileText size={18} />
+                                    <Printer size={18} />
                                     Imprimer Ticket de caisse / Reçu
                                 </button>
                             )}
@@ -916,6 +1455,26 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
               </div>
 
               <form onSubmit={handleSaveTuitions} className="space-y-4">
+                {currentUser?.section === 'Primaire' && (
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-3">
+                    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">École Primaire (CP1 - CM2)</h4>
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">Tarif annuel Primaire :</label>
+                      <div className="relative">
+                        <input
+                          type="number"
+                          min="0"
+                          step="1000"
+                          value={tuitionForm['Primaire'] ?? '60000'}
+                          onChange={(e) => setTuitionForm({ ...tuitionForm, 'Primaire': e.target.value })}
+                          className="w-full p-3 bg-white rounded-xl border border-slate-200 font-bold text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 pr-16"
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">FCFA</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-3">
                   <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Collège (Premier Cycle)</h4>
                   
@@ -1022,7 +1581,7 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
           </div>
         )}
       </AnimatePresence>
-    </div>
+    </>
   );
 };
 

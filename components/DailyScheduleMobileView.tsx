@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { Plus, ChevronLeft, Bell, Check, MapPin, X } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Plus, ChevronLeft, Bell, Check, MapPin, X, GraduationCap } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { getStoredTimeSlots } from './SchedulePage';
 
 export interface ScheduleEvent {
     id: string;
@@ -10,6 +11,7 @@ export interface ScheduleEvent {
     title: string;
     room: string;
     color: string;
+    customTime?: string;
 }
 
 interface DailyScheduleMobileViewProps {
@@ -22,10 +24,41 @@ interface DailyScheduleMobileViewProps {
   subtitle?: string;
   imageUrl?: string;
   currentUser?: any;
+  teachersList?: any[];
+  isEmbedded?: boolean;
 }
 
 const DAYS = ['LUN', 'MAR', 'MER', 'JEU', 'VEN'];
 const FULL_DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
+
+const getTeacherNameForSubject = (subject: string, teachersList?: any[]): string => {
+  if (teachersList && teachersList.length > 0) {
+    const found = teachersList.find(t => {
+      if (!t.subject) return false;
+      const tSub = t.subject.toLowerCase();
+      const sSub = subject.toLowerCase();
+      return tSub === sSub || tSub.includes(sSub) || sSub.includes(tSub);
+    });
+    if (found) return found.name;
+  }
+  const fallbackMap: Record<string, string> = {
+    'Mathématiques': 'Sarah Dubois',
+    'Français': 'Jessica Tessier',
+    'Anglais': 'Mme DIALLO Aminata',
+    'Hist-Géo': 'Émilie Petit',
+    'SVT': 'M. KOUASSI Paul',
+    'Physique-Chimie': 'Julien Roux',
+    'EPS': 'Michel Brun',
+    'Philosophie': 'M. BA Amadou',
+    'Informatique': 'David Legrand',
+    'Espagnol': 'Mme MORENO Elena',
+    'Allemand': 'M. SCHMIDT Karl',
+    'Arts Plastiques': 'Mme MONET Claire',
+    'Musique': 'M. SENGHOR David',
+    'Étude': 'Surveillant Général',
+  };
+  return fallbackMap[subject] || 'Professeur de ' + subject;
+};
 
 export const DailyScheduleMobileView: React.FC<DailyScheduleMobileViewProps> = ({ 
     onBack, 
@@ -36,11 +69,22 @@ export const DailyScheduleMobileView: React.FC<DailyScheduleMobileViewProps> = (
     classNameTitle,
     subtitle,
     imageUrl,
-    currentUser
+    currentUser,
+    teachersList,
+    isEmbedded
 }) => {
   const [selectedDayIndex, setSelectedDayIndex] = useState(0); // 0 = Lundi, 4 = Vendredi
   const [isExpanded, setIsExpanded] = useState(false);
   const [dayDirection, setDayDirection] = useState(0);
+
+  React.useEffect(() => {
+    window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: true } }));
+    window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: true } }));
+    return () => {
+      window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: false } }));
+      window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: false } }));
+    };
+  }, []);
 
   const isLevel1User = readOnly || (currentUser && (
     currentUser.accessLevel === 1 || 
@@ -126,19 +170,30 @@ export const DailyScheduleMobileView: React.FC<DailyScheduleMobileViewProps> = (
     return { bg: '#f8fafc', text: '#475569', border: '#e2e8f0' };
   };
 
-  const mobileTimeSlots = [
-    { start: '07h30', end: '08h25', isBreak: false, label: '' },
-    { start: '08h25', end: '09h20', isBreak: false, label: '' },
-    { start: '09h20', end: '10h15', isBreak: false, label: '' },
-    { start: '10h15', end: '10h30', isBreak: true, label: 'Récréation' },
-    { start: '10h30', end: '11h25', isBreak: false, label: '' },
-    { start: '11h25', end: '12h20', isBreak: false, label: '' },
-    { start: '12h20', end: '13h15', isBreak: false, label: '' },
-    { start: '13h15', end: '14h50', isBreak: true, label: 'Pause Midi' },
-    { start: '14h50', end: '15h45', isBreak: false, label: '' },
-    { start: '15h45', end: '16h40', isBreak: false, label: '' },
-    { start: '16h40', end: '17h35', isBreak: false, label: '' }
-  ];
+  const [storedTimeSlots, setStoredTimeSlots] = useState<string[]>(() => getStoredTimeSlots());
+
+  useEffect(() => {
+    const handleSlotsUpdate = () => {
+      setStoredTimeSlots(getStoredTimeSlots());
+    };
+    window.addEventListener('school_time_slots_updated', handleSlotsUpdate);
+    window.addEventListener('storage', handleSlotsUpdate);
+    return () => {
+      window.removeEventListener('school_time_slots_updated', handleSlotsUpdate);
+      window.removeEventListener('storage', handleSlotsUpdate);
+    };
+  }, []);
+
+  const mobileTimeSlots = storedTimeSlots.map((slotStr, i) => {
+    const parts = slotStr.split(' - ');
+    const isBreak = i === 3 || i === 7;
+    return {
+      start: parts[0] || slotStr,
+      end: parts[1] || '',
+      isBreak,
+      label: i === 3 ? 'Récréation' : i === 7 ? 'Pause Midi' : ''
+    };
+  });
 
   const renderTimeline = (dayIndex: number) => {
     const dayEvents = events.filter(e => e.day === dayIndex);
@@ -204,27 +259,31 @@ export const DailyScheduleMobileView: React.FC<DailyScheduleMobileViewProps> = (
               onClick={() => onEventClick(evt)}
             >
               <div 
-                className="w-full h-full rounded-r-[24px] border-l-[4px] p-[16px] shadow-sm relative group overflow-hidden"
+                className="w-full h-full rounded-r-[24px] border-l-[4px] px-3.5 py-2.5 shadow-sm relative group overflow-hidden flex flex-col justify-between"
                 style={{
                   backgroundColor: colors.bg,
                   borderColor: colors.text,
                 }}
               >
-                <div className="flex items-center justify-between">
-                   <div className="flex items-center gap-2 mb-[6px] relative z-10 -mt-1">
-                     <div className="w-2 h-2 rounded-full" style={{ backgroundColor: colors.text }}></div>
-                     <h3 className="font-bold text-[15px]" style={{ color: colors.text }}>{evt.title}</h3>
-                   </div>
+                <div>
+                  <div className="flex items-center gap-1.5 mb-1 relative z-10">
+                    <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: colors.text }}></div>
+                    <h3 className="font-bold text-[14px] leading-tight truncate" style={{ color: colors.text }}>{evt.title}</h3>
+                  </div>
+                  <div className="flex items-center gap-1.5 ml-3.5 mb-0.5 relative z-10 text-[12px] font-bold leading-tight" style={{ color: colors.text, opacity: 0.9 }}>
+                    <GraduationCap size={13} className="shrink-0" style={{ color: colors.text }} />
+                    <span className="truncate">{getTeacherNameForSubject(evt.title, teachersList)}</span>
+                  </div>
+                  {evt.room && (
+                    <div className="flex items-center gap-1 ml-3.5 relative z-10" style={{ color: colors.text, opacity: 0.8 }}>
+                      <MapPin size={11} className="shrink-0" />
+                      <p className="text-[11px] font-semibold leading-tight truncate">{evt.room}</p>
+                    </div>
+                  )}
                 </div>
-                {evt.room && (
-                   <div className="flex items-center gap-1.5 ml-4 mb-3 relative z-10" style={{ color: colors.text, opacity: 0.8 }}>
-                        <MapPin size={12} />
-                        <p className="text-[13px] font-semibold">{evt.room}</p>
-                   </div>
-                )}
                 
-                <p className="text-[12px] font-bold opacity-60 ml-4" style={{ color: colors.text }}>
-                    {mobileTimeSlots[evt.start]?.start} - {mobileTimeSlots[endIndex]?.end}
+                <p className="text-[11px] font-bold opacity-75 ml-3.5 relative z-10 leading-tight shrink-0 mt-1" style={{ color: colors.text }}>
+                  {evt.customTime || `${mobileTimeSlots[evt.start]?.start} - ${mobileTimeSlots[endIndex]?.end}`}
                 </p>
               </div>
             </div>
@@ -257,7 +316,7 @@ export const DailyScheduleMobileView: React.FC<DailyScheduleMobileViewProps> = (
       animate={{ y: 0, opacity: 1 }}
       exit={{ y: '100%', opacity: 0 }}
       transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-      className="absolute inset-0 z-[200] h-full bg-[#BFDBFE] overflow-hidden flex flex-col font-sans"
+      className="fixed md:absolute inset-0 z-[120] h-full bg-[#BFDBFE] overflow-hidden flex flex-col font-sans"
     >
       {/* Top Elements wrapper */}
       <motion.div 
@@ -270,9 +329,9 @@ export const DailyScheduleMobileView: React.FC<DailyScheduleMobileViewProps> = (
         className="overflow-hidden flex-shrink-0 relative"
       >
         {/* Header */}
-        <div className="pt-12 px-6 flex flex-shrink-0 items-center justify-between mb-[20px] mt-0">
+        <div className={`${isEmbedded ? 'pt-6' : 'pt-12'} px-6 flex flex-shrink-0 items-center justify-between mb-[20px] mt-0`}>
           <div className="flex items-center gap-3">
-            {onBack && (
+            {!isEmbedded && onBack && (
               <button 
                 onClick={onBack}
                 className="w-9 h-9 flex items-center justify-center rounded-full bg-white/40 backdrop-blur-md border border-white/50 text-slate-900 transition-colors shrink-0"

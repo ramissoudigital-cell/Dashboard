@@ -1,24 +1,42 @@
-import React, { useState, useRef } from 'react';
-import { Save, User, Bell, Lock, Camera, CheckCircle, Shield, Smartphone, Mail, Eye, EyeOff, LogOut, Info, Sparkles, GraduationCap, ShieldCheck, Heart, HelpCircle, Globe, Code, CheckCircle2, Zap } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { Save, User, Bell, Lock, Camera, CheckCircle, Shield, Smartphone, Mail, Eye, EyeOff, LogOut, Info, Sparkles, GraduationCap, ShieldCheck, Heart, HelpCircle, Globe, Code, CheckCircle2, Zap, Loader2, Trash2 } from 'lucide-react';
+import { User as UserType } from '../types';
+import { compressImage, getDefaultAvatar, getRoleLabel } from '../src/utils/userUtils';
 
 interface SettingsPageProps {
     onLogout?: () => void;
+    currentUser?: UserType | null;
+    onUpdateUser?: (updated: UserType) => void;
 }
 
-export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout }) => {
+export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUser, onUpdateUser }) => {
   const [activeTab, setActiveTab] = useState('profile');
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
+  const [isCompressing, setIsCompressing] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   // --- PROFILE STATE ---
   const [profile, setProfile] = useState({
-    firstName: 'Robert',
-    lastName: 'Anderson',
-    email: 'r.anderson@school.edu',
-    bio: 'Director of International High School. Dedicated to educational excellence.',
-    photo: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80'
+    name: currentUser?.name || 'Utilisateur',
+    email: currentUser?.email || '',
+    bio: currentUser?.subject ? `Enseignant de ${currentUser.subject}` : (currentUser?.assignedClass ? `Classe : ${currentUser.assignedClass}` : 'Membre du Collège Fatoumaba'),
+    photo: currentUser?.photo || getDefaultAvatar(currentUser?.name || 'Utilisateur')
   });
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (currentUser) {
+      setProfile({
+        name: currentUser.name || 'Utilisateur',
+        email: currentUser.email || '',
+        bio: currentUser.subject ? `Enseignant de ${currentUser.subject}` : (currentUser.assignedClass ? `Classe : ${currentUser.assignedClass}` : 'Membre du Collège Fatoumaba'),
+        photo: currentUser.photo || getDefaultAvatar(currentUser.name || 'Utilisateur')
+      });
+    }
+  }, [currentUser]);
+
+  const isDirector = currentUser?.role === 'director' || currentUser?.accessLevel === 5;
 
   // --- ACCREDITATION STATE ---
   const [accreditationCodes, setAccreditationCodes] = useState({
@@ -46,22 +64,41 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout }) => {
 
   // --- HANDLERS ---
 
-  const handleSave = (section: string) => {
-    // Simulate API Call
-    setToastMessage(`${section} settings saved successfully!`);
+  const handleSaveProfile = () => {
+    if (currentUser && onUpdateUser) {
+      onUpdateUser({
+        ...currentUser,
+        name: profile.name,
+        email: profile.email,
+        photo: profile.photo
+      });
+    }
+    setToastMessage("Profil mis à jour avec succès !");
     setShowToast(true);
     setTimeout(() => setShowToast(false), 3000);
   };
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setProfile(prev => ({ ...prev, photo: reader.result as string }));
-        handleSave('Profile Photo');
-      };
-      reader.readAsDataURL(file);
+      try {
+        setIsCompressing(true);
+        const dataUrl = await compressImage(file, 400, 400, 0.8);
+        setProfile(prev => ({ ...prev, photo: dataUrl }));
+        if (currentUser && onUpdateUser) {
+          onUpdateUser({
+            ...currentUser,
+            photo: dataUrl
+          });
+        }
+        setToastMessage("Photo de profil mise à jour avec succès !");
+        setShowToast(true);
+        setTimeout(() => setShowToast(false), 3000);
+      } catch (err: any) {
+        alert(err.message || "Erreur de traitement de la photo.");
+      } finally {
+        setIsCompressing(false);
+      }
     }
   };
 
@@ -74,77 +111,77 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout }) => {
       case 'profile':
         return (
           <div className="animate-in fade-in slide-in-from-right-4 duration-300">
-            <h2 className="text-xl font-bold text-gray-800 mb-6">Edit Profile</h2>
+            <h2 className="text-xl font-bold text-gray-800 mb-6">Modifier le profil</h2>
             
-            <div className="flex items-center gap-6 mb-8">
-                <div className="relative group cursor-pointer" onClick={() => fileInputRef.current?.click()}>
+            <div className="flex items-center gap-6 mb-8 bg-sky-50/50 p-4 rounded-2xl border border-sky-100">
+                <div className="relative group cursor-pointer shrink-0" onClick={() => fileInputRef.current?.click()}>
                     <img 
                         src={profile.photo} 
-                        alt="Profile" 
+                        alt="Profil" 
                         className="w-24 h-24 rounded-full object-cover border-4 border-white shadow-md group-hover:opacity-80 transition-opacity"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src = getDefaultAvatar(profile.name);
+                        }}
                     />
-                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/30 rounded-full">
                         <Camera className="text-white drop-shadow-md" size={24} />
                     </div>
                     <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleImageUpload} />
                 </div>
                 <div>
-                    <h3 className="font-bold text-gray-800 text-lg">{profile.firstName} {profile.lastName}</h3>
-                    <p className="text-gray-400 text-sm mb-2">Director</p>
-                    <button 
-                        onClick={() => fileInputRef.current?.click()}
-                        className="px-4 py-2 bg-sky-50 text-sky-600 font-semibold rounded-xl hover:bg-sky-100 transition-colors text-xs"
-                    >
-                        Change Photo
-                    </button>
+                    <h3 className="font-bold text-gray-800 text-lg">{profile.name}</h3>
+                    <p className="text-sky-700 text-xs font-semibold uppercase tracking-wider mb-2">
+                      {getRoleLabel(currentUser?.role)} {currentUser?.assignedClass ? `• ${currentUser.assignedClass}` : ''}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <button 
+                          onClick={() => fileInputRef.current?.click()}
+                          disabled={isCompressing}
+                          className="px-4 py-2 bg-sky-600 text-white font-semibold rounded-xl hover:bg-sky-700 transition-colors text-xs flex items-center gap-1.5 shadow-sm"
+                      >
+                          {isCompressing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+                          Changer la photo
+                      </button>
+                    </div>
                 </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-                <div className="col-span-1 flex flex-col gap-2">
-                    <label className="text-sm font-semibold text-gray-500">First Name</label>
+                <div className="col-span-1 sm:col-span-2 flex flex-col gap-2">
+                    <label className="text-sm font-semibold text-gray-600">Nom et prénom(s)</label>
                     <input 
                         type="text" 
-                        value={profile.firstName}
-                        onChange={(e) => setProfile({...profile, firstName: e.target.value})}
-                        className="bg-gray-50 rounded-xl px-4 py-3 text-gray-800 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/20 border border-transparent focus:border-sky-200 transition-all" 
-                    />
-                </div>
-                <div className="col-span-1 flex flex-col gap-2">
-                    <label className="text-sm font-semibold text-gray-500">Last Name</label>
-                    <input 
-                        type="text" 
-                        value={profile.lastName}
-                        onChange={(e) => setProfile({...profile, lastName: e.target.value})}
-                        className="bg-gray-50 rounded-xl px-4 py-3 text-gray-800 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/20 border border-transparent focus:border-sky-200 transition-all" 
+                        value={profile.name}
+                        onChange={(e) => setProfile({...profile, name: e.target.value})}
+                        className="bg-gray-50 rounded-xl px-4 py-3 text-gray-800 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/20 border border-gray-200 focus:border-sky-300 transition-all text-sm" 
                     />
                 </div>
                 <div className="col-span-1 sm:col-span-2 flex flex-col gap-2">
-                    <label className="text-sm font-semibold text-gray-500">Email Address</label>
+                    <label className="text-sm font-semibold text-gray-600">Adresse Email</label>
                     <input 
                         type="email" 
                         value={profile.email}
                         onChange={(e) => setProfile({...profile, email: e.target.value})}
-                        className="bg-gray-50 rounded-xl px-4 py-3 text-gray-800 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/20 border border-transparent focus:border-sky-200 transition-all" 
+                        className="bg-gray-50 rounded-xl px-4 py-3 text-gray-800 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/20 border border-gray-200 focus:border-sky-300 transition-all text-sm" 
                     />
                 </div>
                 <div className="col-span-1 sm:col-span-2 flex flex-col gap-2">
-                    <label className="text-sm font-semibold text-gray-500">Bio</label>
+                    <label className="text-sm font-semibold text-gray-600">Bio / Description</label>
                     <textarea 
-                        rows={4} 
+                        rows={3} 
                         value={profile.bio}
                         onChange={(e) => setProfile({...profile, bio: e.target.value})}
-                        className="bg-gray-50 rounded-xl px-4 py-3 text-gray-800 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/20 border border-transparent focus:border-sky-200 transition-all resize-none" 
+                        className="bg-gray-50 rounded-xl px-4 py-3 text-gray-800 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/20 border border-gray-200 focus:border-sky-300 transition-all resize-none text-sm" 
                     />
                 </div>
             </div>
 
             <div className="mt-8 flex justify-end gap-4">
                 <button 
-                    onClick={() => handleSave('Profile')}
-                    className="px-8 py-3 bg-[#0ea5e9] text-white font-bold rounded-xl shadow-lg shadow-sky-200 hover:bg-sky-600 transition-all"
+                    onClick={handleSaveProfile}
+                    className="px-8 py-3 bg-[#0ea5e9] text-white font-bold rounded-xl shadow-lg shadow-sky-200 hover:bg-sky-600 transition-all text-sm"
                 >
-                    Save Changes
+                    Enregistrer les modifications
                 </button>
             </div>
           </div>
@@ -406,6 +443,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout }) => {
         );
 
       case 'accreditation':
+        if (!isDirector) return null;
         return (
           <div className="animate-in fade-in duration-300">
             <div className="flex items-center gap-3 mb-6">
@@ -520,18 +558,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout }) => {
                     active={activeTab === 'notifications'}
                     onClick={() => setActiveTab('notifications')}
                 />
-                 <SettingsItem 
-                    icon={<Lock size={18} />} 
-                    label="Security" 
-                    active={activeTab === 'security'}
-                    onClick={() => setActiveTab('security')}
-                />
-                 <SettingsItem 
-                    icon={<ShieldCheck size={18} />} 
-                    label="Accréditation" 
-                    active={activeTab === 'accreditation'}
-                    onClick={() => setActiveTab('accreditation')}
-                />
+
+                 {isDirector && (
+                   <SettingsItem 
+                      icon={<ShieldCheck size={18} />} 
+                      label="Accréditation" 
+                      active={activeTab === 'accreditation'}
+                      onClick={() => setActiveTab('accreditation')}
+                   />
+                 )}
                  <SettingsItem 
                     icon={<Info size={18} />} 
                     label="À propos de l'application" 
@@ -540,8 +575,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout }) => {
                 />
                 <div className="hidden md:block w-full h-px bg-gray-100 my-2"></div>
                 <button 
-                    onClick={onLogout}
-                    className="hidden md:flex items-center gap-3 p-4 rounded-xl cursor-pointer transition-all text-sky-600 hover:bg-sky-50 font-bold"
+                    onClick={() => setShowLogoutConfirm(true)}
+                    className="hidden md:flex items-center gap-3 p-4 rounded-xl cursor-pointer transition-all text-red-600 hover:bg-red-50 hover:text-red-700 font-bold border border-red-100/60 mt-2 w-full"
                 >
                     <LogOut size={18} />
                     <span className="text-sm">Déconnexion</span>
@@ -558,8 +593,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout }) => {
             {/* Mobile Logout Button */}
             <div className="md:hidden mt-6 flex justify-center">
                 <button 
-                    onClick={onLogout}
-                    className="flex items-center gap-2 px-6 py-3 bg-red-50 text-red-600 rounded-2xl font-bold text-sm hover:bg-red-100 transition-colors w-full justify-center border border-red-100"
+                    onClick={() => setShowLogoutConfirm(true)}
+                    className="flex items-center gap-2 px-6 py-3 bg-red-50 text-red-600 rounded-2xl font-bold text-sm hover:bg-red-100 transition-colors w-full justify-center border border-red-100 shadow-sm cursor-pointer"
                 >
                     <LogOut size={18} />
                     <span>Se déconnecter</span>
@@ -567,6 +602,38 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout }) => {
             </div>
         </div>
       </div>
+
+      {/* Confirmation Modal */}
+      {showLogoutConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
+          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-sm w-full shadow-2xl border border-slate-100 text-center">
+            <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4 text-red-600">
+              <LogOut size={28} />
+            </div>
+            <h3 className="text-xl font-bold text-slate-900 mb-2">Déconnexion</h3>
+            <p className="text-slate-600 text-sm mb-6">
+              Êtes-vous sûr de vouloir vous déconnecter de votre session ?
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowLogoutConfirm(false)}
+                className="flex-1 py-3 px-4 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-50 transition-colors cursor-pointer text-sm"
+              >
+                Annuler
+              </button>
+              <button
+                onClick={() => {
+                  setShowLogoutConfirm(false);
+                  if (onLogout) onLogout();
+                }}
+                className="flex-1 py-3 px-4 rounded-xl bg-red-600 text-white font-bold hover:bg-red-700 transition-colors shadow-lg shadow-red-600/20 cursor-pointer text-sm"
+              >
+                Déconnexion
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

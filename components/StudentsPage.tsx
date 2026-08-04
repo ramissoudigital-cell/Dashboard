@@ -2,8 +2,9 @@ import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Calendar, CheckCircle, XCircle, Clock, Save, UserCheck, ArrowLeft, ArrowRight, Users, Book, AlertCircle, Plus, Minus, Lock, PenTool, BookOpen, FileText, ClipboardCheck, X } from 'lucide-react';
 import { CustomSelect } from './CustomSelect';
-import { Student, ClassItem } from '../types';
+import { Student, ClassItem, getSubjectsForClass } from '../types';
 import { mockClasses } from '../data/mockData';
+import { getStoredClassSchedule, getStoredTimeSlots, DAYS, DEFAULT_TIME_SLOTS } from './SchedulePage';
 
 interface StudentsPageProps {
   students?: Student[];
@@ -23,22 +24,11 @@ interface AttendanceRecord {
 const SUBJECTS = [
     'Mathématiques', 'Français', 'Anglais', 'Hist-Géo', 'SVT', 
     'Physique-Chimie', 'EPS', 'Philosophie', 'Informatique', 'Espagnol', 
-    'Allemand', 'Arts Plastiques', 'Musique', 'Étude'
+    'Allemand', 'Arts Plastiques', 'Musique', 'Étude',
+    'Histoire', 'Géographie', 'EDHC', 'Sciences et Technologies', 'Éducation Musicale', 'Sciences et Technologies (notions de base)'
 ];
 
-const TIME_SLOTS = [
-  '07h30 - 08h25',
-  '08h25 - 09h20',
-  '09h20 - 10h15',
-  '10h15 - 10h30',
-  '10h30 - 11h25',
-  '11h25 - 12h20',
-  '12h20 - 13h15',
-  '13h15 - 14h50',
-  '14h50 - 15h45',
-  '15h45 - 16h40',
-  '16h40 - 17h35'
-];
+const TIME_SLOTS = DEFAULT_TIME_SLOTS;
 
 // Helper to generate fake filler students
 const generateFillerStudents = (count: number, classCode: string): Student[] => {
@@ -81,6 +71,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
   const [attendance, setAttendance] = useState<Record<string, AttendanceRecord>>({});
   const [searchTerm, setSearchTerm] = useState('');
   const [showMobileSearch, setShowMobileSearch] = useState(false);
+  const [selectedSection, setSelectedSection] = useState<'Primaire' | 'Général' | 'Technique'>(currentUser?.section === 'Primaire' ? 'Primaire' : 'Général');
   
   // Date formatée en français avec le jour (ex: Lundi 24 Octobre 2023)
   const [currentDate] = useState(() => {
@@ -89,13 +80,133 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
       const formatted = date.toLocaleDateString('fr-FR', options);
       return formatted.charAt(0).toUpperCase() + formatted.slice(1);
   });
-  
+
+  // Calculate current day name (Lundi, Mardi, Mercredi, Jeudi, Vendredi)
+  const getCurrentDayName = () => {
+      const d = new Date().getDay(); // 0 = Sun, 1 = Mon ... 5 = Fri, 6 = Sat
+      if (d >= 1 && d <= 5) return DAYS[d - 1];
+      return DAYS[0]; // Default to Lundi
+  };
+
+  // Dynamic Time Slots State from Schedule
+  const [timeSlots, setTimeSlots] = useState<string[]>(() => getStoredTimeSlots(selectedClass?.id, selectedClass?.name));
+
+  React.useEffect(() => {
+      setTimeSlots(getStoredTimeSlots(selectedClass?.id, selectedClass?.name));
+  }, [selectedClass]);
+
   // Call Context State
+  const [selectedDay, setSelectedDay] = useState<string>(getCurrentDayName());
   const [selectedSubject, setSelectedSubject] = useState(currentUser?.role === "teacher" && currentUser?.subject ? currentUser.subject : SUBJECTS[0]);
-  const [selectedTime, setSelectedTime] = useState(TIME_SLOTS[0]);
+  const [selectedTime, setSelectedTime] = useState<string>(() => timeSlots[0] || DEFAULT_TIME_SLOTS[0]);
   const [isContextConfirmed, setIsContextConfirmed] = useState(false);
   const [teacherSignature, setTeacherSignature] = useState('');
   const [isClosed, setIsClosed] = useState(false);
+  const [scheduleVersion, setScheduleVersion] = useState<number>(0);
+
+  // Listen to schedule and time slots updates in SchedulePage (Emploi du temps)
+  React.useEffect(() => {
+      const handleScheduleOrSlotsUpdate = () => {
+          setTimeSlots(getStoredTimeSlots(selectedClass?.id, selectedClass?.name));
+          setScheduleVersion(v => v + 1);
+      };
+      window.addEventListener('school_schedule_updated', handleScheduleOrSlotsUpdate);
+      window.addEventListener('school_time_slots_updated', handleScheduleOrSlotsUpdate);
+      window.addEventListener('storage', handleScheduleOrSlotsUpdate);
+      return () => {
+          window.removeEventListener('school_schedule_updated', handleScheduleOrSlotsUpdate);
+          window.removeEventListener('school_time_slots_updated', handleScheduleOrSlotsUpdate);
+          window.removeEventListener('storage', handleScheduleOrSlotsUpdate);
+      };
+  }, [selectedClass]);
+
+  // Ensure selectedTime remains valid if timeSlots array changes
+  React.useEffect(() => {
+      if (timeSlots.length > 0 && !timeSlots.includes(selectedTime)) {
+          setSelectedTime(timeSlots[0]);
+      }
+  }, [timeSlots]);
+
+  // Retrieve stored class schedule for the selected class
+  const classSchedule = useMemo(() => {
+      if (!selectedClass) return [];
+      return getStoredClassSchedule(selectedClass.id, selectedClass.name);
+  }, [selectedClass, scheduleVersion]);
+
+  // Find index of selected day (0: Lundi ... 4: Vendredi)
+  const dayIndex = useMemo(() => {
+      const idx = DAYS.indexOf(selectedDay);
+      return idx !== -1 ? idx : 0;
+  }, [selectedDay]);
+
+  // Map time slots to scheduled subject for selectedDay
+  const slotScheduleMap = useMemo(() => {
+      const dayEvents = classSchedule.filter(e => e.day === dayIndex);
+      const map: Record<string, string> = {};
+
+      timeSlots.forEach((slot, slotIdx) => {
+          const evt = dayEvents.find(e => slotIdx >= e.start && slotIdx < e.start + e.duration);
+          if (evt) {
+              map[slot] = evt.title;
+          }
+      });
+
+      return map;
+  }, [classSchedule, dayIndex, timeSlots]);
+
+  // Create items for Horaire select dropdown showing scheduled subject
+  const horaireSelectItems = useMemo(() => {
+      return timeSlots.map(slot => {
+          const scheduledSubject = slotScheduleMap[slot];
+          const label = scheduledSubject ? `${slot} • ${scheduledSubject}` : `${slot} (Libre)`;
+          return {
+              label,
+              value: slot
+          };
+      });
+  }, [timeSlots, slotScheduleMap]);
+
+  // Synchronize subject and time slot whenever selectedClass, selectedDay, or slotScheduleMap updates
+  React.useEffect(() => {
+      if (!selectedClass) return;
+
+      const scheduledAtCurrentTime = slotScheduleMap[selectedTime];
+      if (scheduledAtCurrentTime) {
+          setSelectedSubject(scheduledAtCurrentTime);
+      } else {
+          // If current time slot has no scheduled subject, find first slot with a course
+          const firstScheduledSlot = timeSlots.find(slot => slotScheduleMap[slot]);
+          if (firstScheduledSlot) {
+              setSelectedTime(firstScheduledSlot);
+              setSelectedSubject(slotScheduleMap[firstScheduledSlot]);
+          } else {
+              const classSubs = getSubjectsForClass(selectedClass.name);
+              const defaultSub = currentUser?.role === "teacher" && currentUser?.subject ? currentUser.subject : classSubs[0];
+              setSelectedSubject(prev => prev || defaultSub);
+          }
+      }
+  }, [selectedClass, selectedDay, slotScheduleMap, timeSlots]);
+
+  const handleDayChange = (newDay: string) => {
+      setSelectedDay(newDay);
+  };
+
+  const handleTimeChange = (newTime: string) => {
+      setSelectedTime(newTime);
+      const scheduledSub = slotScheduleMap[newTime];
+      if (scheduledSub) {
+          setSelectedSubject(scheduledSub);
+      }
+  };
+
+  const handleSubjectChange = (newSubject: string) => {
+      setSelectedSubject(newSubject);
+      // If this subject is scheduled at a time slot today, switch to that time slot
+      const matchingSlot = timeSlots.find(slot => slotScheduleMap[slot] === newSubject);
+      if (matchingSlot) {
+          setSelectedTime(matchingSlot);
+      }
+  };
 
   // Mobile Action Modal State
   const [mobileActionModal, setMobileActionModal] = useState<{
@@ -121,32 +232,65 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
     }
   }, [selectedClass]);
 
-  // Reset state when class selection changes
+  // Reset state and sync attendance records when class selection, subject, or time slot changes
   React.useEffect(() => {
-      if (!selectedClass) {
+      if (selectedClass) {
+          const classSubs = getSubjectsForClass(selectedClass.name);
+          const defaultSub = currentUser?.role === "teacher" && currentUser?.subject ? currentUser.subject : classSubs[0];
+          setSelectedSubject(prev => prev || defaultSub);
+      } else {
           setTeacherSignature('');
           setIsClosed(false);
           setAttendance({});
           setIsContextConfirmed(false);
       }
-  }, [selectedClass]);
+  }, [selectedClass, currentUser]);
 
   const classStudents = useMemo(() => {
       if (!selectedClass) return [];
-      
-      const realStudents = students.filter(s => s.class === selectedClass.name);
-      const all = realStudents;
-      
-      const initial: Record<string, AttendanceRecord> = {};
-      all.forEach(s => {
-          if (!attendance[s.id]) initial[s.id] = { status: 'present', hours: 0 };
-      });
-      
-      if (Object.keys(initial).length > 0) {
-          setTimeout(() => setAttendance(prev => ({ ...prev, ...initial })), 0);
-      }
-      return all;
+      return students.filter(s => s.class === selectedClass.name);
   }, [selectedClass, students]);
+
+  // Synchronize local attendance map with actual student records for the selected subject and time
+  React.useEffect(() => {
+      if (!selectedClass || classStudents.length === 0) return;
+
+      const todayStr = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+      const attMap: Record<string, AttendanceRecord> = {};
+
+      classStudents.forEach(s => {
+          const history = s.attendanceHistory || [];
+          const record = history.find(r => 
+              (r.date === todayStr || r.date === "Aujourd'hui") && 
+              r.subject === selectedSubject && 
+              r.timeSlot === selectedTime
+          );
+
+          if (record) {
+              attMap[s.id] = {
+                  status: record.type,
+                  hours: record.hours
+              };
+          } else {
+              attMap[s.id] = {
+                  status: 'present',
+                  hours: 0
+              };
+          }
+      });
+
+      setAttendance(attMap);
+  }, [selectedClass, selectedSubject, selectedTime, classStudents]);
+
+  const filteredStudents = useMemo(() => {
+    if (!searchTerm.trim()) return classStudents;
+    const term = searchTerm.toLowerCase();
+    return classStudents.filter(s => 
+      s.name.toLowerCase().includes(term) || 
+      (s.studentId && s.studentId.toLowerCase().includes(term)) ||
+      (s.id && s.id.toLowerCase().includes(term))
+    );
+  }, [classStudents, searchTerm]);
 
   const initiateStatusChange = (studentId: string, studentName: string, status: AttendanceStatus) => {
     if (readOnly || isClosed) return; 
@@ -156,6 +300,11 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
             ...prev,
             [studentId]: { status: 'present', hours: 0 }
         }));
+        // Immediately sync to App.tsx & Firestore
+        onUpdateAttendance(
+            [{ id: studentId, type: 'present', hours: 0 }],
+            { subject: selectedSubject, time: selectedTime }
+        );
     } else {
         setHourValue(1); 
         setInputModal({
@@ -168,22 +317,95 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
 
   const confirmHours = () => {
     if (!inputModal) return;
+    const { studentId, targetStatus } = inputModal;
+
     setAttendance(prev => ({
         ...prev,
-        [inputModal.studentId]: { 
-            status: inputModal.targetStatus, 
+        [studentId]: { 
+            status: targetStatus, 
             hours: hourValue 
         }
     }));
+
+    // Immediately sync to App.tsx & Firestore
+    onUpdateAttendance(
+        [{ id: studentId, type: targetStatus, hours: hourValue }],
+        { subject: selectedSubject, time: selectedTime }
+    );
+
     setInputModal(null);
   };
 
-  const filteredStudents = useMemo(() => {
-    return classStudents.filter(s => 
-      s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      s.studentId.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-  }, [classStudents, searchTerm]);
+  const displayedClasses = useMemo(() => {
+    let classes = mockClasses;
+    const isTeacher = currentUser?.role === 'teacher' || currentUser?.accessLevel === 3;
+    if (isTeacher) {
+        const teacherClasses: string[] = [];
+        const addClass = (clsName: any) => {
+          if (typeof clsName === 'string') {
+            const trimmed = clsName.trim();
+            if (trimmed && !teacherClasses.some(c => c.toLowerCase() === trimmed.toLowerCase())) {
+              teacherClasses.push(trimmed);
+            }
+          }
+        };
+
+        if (Array.isArray(currentUser.assignedClasses)) {
+          currentUser.assignedClasses.forEach((c: any) => {
+            if (typeof c === 'string' && c.includes(',')) c.split(',').forEach(subC => addClass(subC));
+            else addClass(c);
+          });
+        } else if (typeof currentUser.assignedClasses === 'string') {
+          currentUser.assignedClasses.split(',').forEach((c: string) => addClass(c));
+        }
+
+        if (currentUser.assignedClass) {
+          if (typeof currentUser.assignedClass === 'string' && currentUser.assignedClass.includes(',')) {
+            currentUser.assignedClass.split(',').forEach((c: string) => addClass(c));
+          } else {
+            addClass(currentUser.assignedClass);
+          }
+        }
+
+        if (currentUser.principalClasses) {
+          if (Array.isArray(currentUser.principalClasses)) {
+            currentUser.principalClasses.forEach((c: any) => addClass(c));
+          } else if (typeof currentUser.principalClasses === 'string') {
+            currentUser.principalClasses.split(',').forEach((c: string) => addClass(c));
+          }
+        }
+
+        if (teacherClasses.length > 0) {
+            const matched = classes.filter(c => 
+              teacherClasses.some(tc => tc.toLowerCase() === c.name.toLowerCase() || tc.toLowerCase() === c.code.toLowerCase())
+            );
+
+            teacherClasses.forEach((tc, idx) => {
+              const exists = matched.some(c => c.name.toLowerCase() === tc.toLowerCase() || c.code.toLowerCase() === tc.toLowerCase());
+              if (!exists) {
+                let sec: 'Primaire' | 'Général' | 'Technique' = 'Général';
+                const lower = tc.toLowerCase();
+                if (lower.startsWith('cp') || lower.startsWith('ce') || lower.startsWith('cm')) sec = 'Primaire';
+                else if (lower.includes('g') || lower.includes('ab')) sec = 'Technique';
+
+                matched.push({
+                  id: 9000 + idx,
+                  name: tc,
+                  code: tc,
+                  students: 0,
+                  time: '07:30 - 13:30',
+                  color: 'bg-sky-100 text-sky-600',
+                  section: sec
+                });
+              }
+            });
+            return matched;
+        }
+    } else if (currentUser?.section === 'Primaire') {
+        classes = classes.filter(c => c.section === 'Primaire');
+    }
+    return classes;
+  }, [currentUser]);
 
   const stats = useMemo(() => {
     let presentCount = 0;
@@ -265,7 +487,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
                         <button 
                             onClick={() => window.print()}
                             title="Imprimer"
-                            className="hidden md:flex w-10 h-10 rounded-full bg-white/40 items-center justify-center backdrop-blur-md border border-white/50 hover:bg-white/60 transition-colors"
+                            className="btn-print hidden md:flex w-10 h-10 rounded-full bg-white/40 items-center justify-center backdrop-blur-md border border-white/50 hover:bg-white/60 transition-colors"
                         >
                             <FileText className="w-5 h-5 text-slate-900" strokeWidth={2} />
                         </button>
@@ -327,39 +549,92 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
                 </div>
             )}
 
+            {/* Section Tabs */}
+            {!selectedClass && currentUser?.section !== 'Primaire' && (
+                <div className="flex items-center gap-2 px-6 md:px-8 mb-6 overflow-x-auto no-scrollbar shrink-0">
+                    <button 
+                        type="button"
+                        onClick={() => setSelectedSection('Primaire')}
+                        className={`px-4 py-2 rounded-xl font-bold text-sm whitespace-nowrap transition-colors cursor-pointer ${selectedSection === 'Primaire' ? 'bg-white text-sky-700 shadow-sm' : 'bg-white/30 text-white hover:bg-white/40 border border-white/40'}`}
+                    >
+                        Primaire
+                    </button>
+                    <button 
+                        type="button"
+                        onClick={() => setSelectedSection('Général')}
+                        className={`px-4 py-2 rounded-xl font-bold text-sm whitespace-nowrap transition-colors ${selectedSection === 'Général' ? 'bg-white text-sky-700 shadow-sm' : 'bg-white/30 text-white hover:bg-white/40 border border-white/40'}`}
+                    >
+                        Général
+                    </button>
+                    <button 
+                        type="button"
+                        onClick={() => setSelectedSection('Technique')}
+                        className={`px-4 py-2 rounded-xl font-bold text-sm whitespace-nowrap transition-colors ${selectedSection === 'Technique' ? 'bg-white text-sky-700 shadow-sm' : 'bg-white/30 text-white hover:bg-white/40 border border-white/40'}`}
+                    >
+                        Technique (Professionnel)
+                    </button>
+                </div>
+            )}
+
             <div className="flex-1 bg-white rounded-t-[40px] px-6 md:px-8 pt-8 overflow-y-auto pb-32 md:pb-24 shadow-2xl relative border-t border-white/50 md:border-none custom-scrollbar">
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                    {mockClasses.filter(cls => {
-                        if (currentUser?.role === 'teacher' && currentUser.assignedClasses && currentUser.assignedClasses.length > 0) {
-                            if (!currentUser.assignedClasses.includes(cls.name)) return false;
+                {(() => {
+                    const filteredClasses = displayedClasses.filter(cls => {
+                        const isTeacher = currentUser?.role === 'teacher' || currentUser?.accessLevel === 3;
+                        if (!isTeacher) {
+                            const classSection = cls.section || 'Général';
+                            if (classSection !== selectedSection) {
+                                return false;
+                            }
                         }
                         if (!searchTerm.trim()) return true;
                         const term = searchTerm.toLowerCase();
-                        return cls.name.toLowerCase().includes(term) || cls.code.toLowerCase().includes(term);
-                    }).map((cls) => (
-                        <div 
-                            key={cls.id}
-                            onClick={() => setSelectedClass(cls)}
-                            className="bg-white p-6 rounded-[2rem] shadow-sm md:shadow-sm shadow-black/5 hover:shadow-md hover:scale-[1.02] transition-all cursor-pointer group border border-transparent hover:border-sky-100 flex flex-col md:border-gray-100"
-                        >
-                            <div className="flex justify-between items-start mb-4">
-                                <div className={`p-3 rounded-2xl ${cls.color.replace('text-', 'bg-').replace('100', '50')} ${cls.color.split(' ')[1]}`}>
-                                    <Book size={24} />
+                        return cls.name.toLowerCase().includes(term) || (cls.code && cls.code.toLowerCase().includes(term));
+                    });
+
+                    if (filteredClasses.length === 0) {
+                        return (
+                            <div className="flex flex-col items-center justify-center py-20 text-center">
+                                <div className="w-20 h-20 bg-slate-50 text-slate-300 rounded-full flex items-center justify-center mb-4">
+                                    <BookOpen size={32} />
                                 </div>
-                                <div className="flex flex-col items-end">
-                                    <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Effectif</span>
-                                    <span className="text-lg font-bold text-gray-800">{students.filter(s => s.class === cls.name).length}</span>
-                                </div>
+                                <h3 className="text-lg font-bold text-slate-800 mb-2">Aucune classe trouvée</h3>
+                                <p className="text-slate-500 text-sm max-w-xs">
+                                    {selectedSection !== 'Général' 
+                                        ? `Les classes de la section ${selectedSection} ne sont pas encore configurées.`
+                                        : "Aucune classe ne correspond à votre recherche."}
+                                </p>
                             </div>
-                            <h3 className="text-xl font-bold text-gray-800 mb-1">{cls.name}</h3>
-                            <p className="text-sm text-gray-400 font-medium mb-6">Salle principale: {100 + cls.id}</p>
-                            <button className="mt-auto w-full py-3 rounded-xl bg-sky-50 text-sky-600 font-bold text-sm flex items-center justify-center gap-2 group-hover:bg-sky-600 group-hover:text-white transition-all">
-                                {readOnly ? 'Voir l\'appel' : 'Faire l\'appel'}
-                                <ArrowRight size={16} />
-                            </button>
+                        );
+                    }
+
+                    return (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                            {filteredClasses.map((cls) => (
+                                <div 
+                                    key={cls.id}
+                                    onClick={() => setSelectedClass(cls)}
+                                    className="bg-white p-6 rounded-[2rem] shadow-sm md:shadow-sm shadow-black/5 hover:shadow-md hover:scale-[1.02] transition-all cursor-pointer group border border-transparent hover:border-sky-100 flex flex-col md:border-gray-100"
+                                >
+                                    <div className="flex justify-between items-start mb-4">
+                                        <div className={`p-3 rounded-2xl ${cls.color.replace('text-', 'bg-').replace('100', '50')} ${cls.color.split(' ')[1]}`}>
+                                            <Book size={24} />
+                                        </div>
+                                        <div className="flex flex-col items-end">
+                                            <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Effectif</span>
+                                            <span className="text-lg font-bold text-gray-800">{students.filter(s => s.class === cls.name).length}</span>
+                                        </div>
+                                    </div>
+                                    <h3 className="text-xl font-bold text-gray-800 mb-1">{cls.name}</h3>
+                                    <p className="text-sm text-gray-400 font-medium mb-6">Salle principale: {100 + cls.id}</p>
+                                    <button className="mt-auto w-full py-3 rounded-xl bg-sky-50 text-sky-600 font-bold text-sm flex items-center justify-center gap-2 group-hover:bg-sky-600 group-hover:text-white transition-all">
+                                        {readOnly ? 'Voir l\'appel' : 'Faire l\'appel'}
+                                        <ArrowRight size={16} />
+                                    </button>
+                                </div>
+                            ))}
                         </div>
-                    ))}
-                </div>
+                    );
+                })()}
             </div>
         </div>
       );
@@ -413,28 +688,47 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
                 </div>
             </div>
             
-            <div className="flex flex-col gap-6">
-                <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-2">
+                    <label className="text-xs uppercase font-bold text-gray-400">Jour</label>
+                    <CustomSelect 
+                        value={selectedDay}
+                        onChange={handleDayChange}
+                        placeholder="Choisir un jour"
+                        items={DAYS.map(d => ({ label: d, value: d }))}
+                        icon={<Calendar size={20} />}
+                        className="py-3.5 text-base font-bold"
+                    />
+                </div>
+
+                <div className="flex flex-col gap-2">
                     <label className="text-xs uppercase font-bold text-gray-400">Matière</label>
                     <CustomSelect 
                         value={selectedSubject}
-                        onChange={(value) => setSelectedSubject(value)}
+                        onChange={handleSubjectChange}
                         placeholder="Choisir une matière"
-                        items={SUBJECTS.map(sub => ({ label: sub, value: sub, disabled: currentUser?.role === "teacher" && currentUser?.subject && sub !== currentUser.subject }))}
+                        items={getSubjectsForClass(selectedClass ? selectedClass.name : '').map(sub => {
+                            const isScheduled = Object.values(slotScheduleMap).includes(sub);
+                            return { 
+                                label: isScheduled ? `${sub} (Au programme)` : sub, 
+                                value: sub, 
+                                disabled: currentUser?.role === "teacher" && currentUser?.subject && sub !== currentUser.subject 
+                            };
+                        })}
                         icon={<BookOpen size={20} />}
-                        className="py-4 text-base font-bold"
+                        className="py-3.5 text-base font-bold"
                     />
                 </div>
                 
-                <div className="flex flex-col gap-3">
-                    <label className="text-xs uppercase font-bold text-gray-400">Horaire</label>
+                <div className="flex flex-col gap-2">
+                    <label className="text-xs uppercase font-bold text-gray-400">Horaire (Emploi du temps)</label>
                     <CustomSelect 
                         value={selectedTime}
-                        onChange={(value) => setSelectedTime(value)}
+                        onChange={handleTimeChange}
                         placeholder="Choisir un horaire"
-                        items={TIME_SLOTS.map(t => ({ label: t, value: t }))}
+                        items={horaireSelectItems}
                         icon={<Clock size={20} />}
-                        className="py-4 text-base font-bold"
+                        className="py-3.5 text-base font-bold"
                     />
                 </div>
 
@@ -559,30 +853,49 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
                 </div>
             </div>
             
-            {/* Context Selectors (Subject & Time) */}
-            <div className="hidden md:flex flex-col md:flex-row gap-4 bg-white pt-[14px] pl-[70px] pr-[71px] pb-[13px] rounded-2xl shadow-sm border border-gray-100">
-                <div className="flex flex-col gap-1" style={{ marginTop: '0px', marginLeft: '0px', paddingTop: '0px', marginBottom: '0px', marginRight: '-4px' }}>
+            {/* Context Selectors (Jour, Matière & Horaire) */}
+            <div className="hidden md:flex flex-col xl:flex-row gap-3 bg-white p-3 rounded-2xl shadow-sm border border-gray-100 items-center">
+                <div className="flex flex-col gap-1">
+                    <label className="text-[10px] uppercase font-bold text-gray-400 ml-1">Jour</label>
+                    <CustomSelect 
+                        value={selectedDay}
+                        onChange={handleDayChange}
+                        placeholder="Choisir un jour"
+                        disabled={isClosed || readOnly}
+                        items={DAYS.map(d => ({ label: d, value: d }))}
+                        icon={<Calendar size={16} />}
+                        className="py-2.5 min-w-[130px] text-sm font-bold"
+                    />
+                </div>
+                <div className="flex flex-col gap-1">
                     <label className="text-[10px] uppercase font-bold text-gray-400 ml-1">Matière</label>
                     <CustomSelect 
                         value={selectedSubject}
-                        onChange={(value) => setSelectedSubject(value)}
+                        onChange={handleSubjectChange}
                         placeholder="Choisir une matière"
                         disabled={isClosed || readOnly}
-                        items={SUBJECTS.map(sub => ({ label: sub, value: sub, disabled: currentUser?.role === "teacher" && currentUser?.subject && sub !== currentUser.subject }))}
+                        items={getSubjectsForClass(selectedClass ? selectedClass.name : '').map(sub => {
+                            const isScheduled = Object.values(slotScheduleMap).includes(sub);
+                            return { 
+                                label: isScheduled ? `${sub} (Au programme)` : sub, 
+                                value: sub, 
+                                disabled: currentUser?.role === "teacher" && currentUser?.subject && sub !== currentUser.subject 
+                            };
+                        })}
                         icon={<BookOpen size={16} />}
-                        className="py-2.5 min-w-[200px] text-sm"
+                        className="py-2.5 min-w-[190px] text-sm font-bold"
                     />
                 </div>
-                <div className="flex flex-col gap-1 ml-4" style={{ marginBottom: '4px', marginRight: '10px' }}>
-                    <label className="text-[10px] uppercase font-bold text-gray-400 ml-1">Horaire</label>
+                <div className="flex flex-col gap-1">
+                    <label className="text-[10px] uppercase font-bold text-gray-400 ml-1">Horaire (Emploi du temps)</label>
                     <CustomSelect 
                         value={selectedTime}
-                        onChange={(value) => setSelectedTime(value)}
+                        onChange={handleTimeChange}
                         placeholder="Choisir un horaire"
                         disabled={isClosed || readOnly}
-                        items={TIME_SLOTS.map(t => ({ label: t, value: t }))}
+                        items={horaireSelectItems}
                         icon={<Clock size={16} />}
-                        className="py-2.5 min-w-[200px] text-sm"
+                        className="py-2.5 min-w-[210px] text-sm font-bold"
                     />
                 </div>
             </div>
@@ -607,7 +920,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
             </div>
 
             {/* Search */}
-            <div className="flex-1 relative mt-0 mb-[-90px]">
+            <div className="flex-1 relative">
                 <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input 
                     type="text" 

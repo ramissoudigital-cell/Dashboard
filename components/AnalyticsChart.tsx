@@ -2,17 +2,19 @@ import React, { useState } from 'react';
 import { AnalyticsData } from '../types';
 import { ChevronDown, Check } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { getSubjectCoef } from './TransactionList';
 
 interface AnalyticsChartProps {
     data: AnalyticsData[];
     gpa: number;
     totalPoints?: number;
     totalCoef?: number;
+    studentClass?: string;
     selectedTrim?: string;
     onTrimChange?: (trim: string) => void;
 }
 
-export const AnalyticsChart: React.FC<AnalyticsChartProps> = ({ data, gpa, totalPoints, totalCoef, selectedTrim: externalTrim, onTrimChange }) => {
+export const AnalyticsChart: React.FC<AnalyticsChartProps> = ({ data, gpa, totalPoints, totalCoef, studentClass, selectedTrim: externalTrim, onTrimChange }) => {
   const [internalTrim, setInternalTrim] = useState('1er trim');
   const [showTrimDropdown, setShowTrimDropdown] = useState(false);
 
@@ -26,12 +28,27 @@ export const AnalyticsChart: React.FC<AnalyticsChartProps> = ({ data, gpa, total
     setShowTrimDropdown(false);
   };
 
-  // Safe calculation of the overall average
+  // Safe calculation of the overall weighted average
   const overallAverage = React.useMemo(() => {
+    if (totalPoints !== undefined && totalCoef !== undefined && totalCoef > 0) {
+      return totalPoints / totalCoef;
+    }
     if (!data || data.length === 0) return 0;
-    const total = data.reduce((acc, curr) => acc + (curr.average || 0), 0);
-    return total / data.length;
-  }, [data]);
+    let pts = 0;
+    let cfs = 0;
+    data.forEach(sub => {
+      if (!sub || !sub.name) return;
+      const coef = getSubjectCoef(studentClass, sub.name);
+      if (coef === 0 || sub.name.toLowerCase().includes('informatique')) {
+        const g = Number(sub.average || 0);
+        if (g > 10) pts += (g - 10);
+      } else {
+        pts += Number(sub.average || 0) * coef;
+        cfs += coef;
+      }
+    });
+    return cfs > 0 ? pts / cfs : 0;
+  }, [data, totalPoints, totalCoef, studentClass]);
 
   const safeData = data && data.length > 0 ? data : [{ name: 'Aucune donnée', value: 1, average: 0, fill: '#e5e7eb' }];
   

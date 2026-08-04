@@ -1,24 +1,31 @@
 import React, { useState, useEffect } from 'react';
-import { Mail, Phone, MoreVertical, Calendar, X, Clock, ChevronLeft, ChevronRight, Lock, Plus, Edit3, Trash2, Save, MapPin, Search, FileText } from 'lucide-react';
+import { Mail, Phone, MoreVertical, Calendar, X, Clock, ChevronLeft, ChevronRight, Lock, Plus, Edit3, Trash2, Save, MapPin, Search, FileText, Printer } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Teacher, User } from '../types';
+import { Teacher, User, getSubjectsForClass } from '../types';
 import { DailyScheduleMobileView, ScheduleEvent } from './DailyScheduleMobileView';
+import { CustomMultiSelect } from './CustomMultiSelect';
+import { getStoredTimeSlots } from './SchedulePage';
 
 interface TeachersPageProps {
     teachers?: Teacher[];
     currentUser?: User | null;
     restrictedClass?: string;
     allStudents?: any[];
+    onAddTeacher?: (newTeacher: Teacher) => void;
+    onUpdateTeacher?: (updatedTeacher: Teacher) => void;
+    onDeleteTeacher?: (teacherId: string | number) => void;
 }
 
 // Constants for Schedule Editing
 const SUBJECTS = [
     'Mathématiques', 'Français', 'Anglais', 'Hist-Géo', 'SVT', 
     'Physique-Chimie', 'EPS', 'Philosophie', 'Informatique', 'Espagnol', 
-    'Allemand', 'Arts Plastiques', 'Musique', 'Étude'
+    'Allemand', 'Arts Plastiques', 'Musique', 'Étude',
+    'Histoire', 'Géographie', 'EDHC', 'Sciences et Technologies', 'Éducation Musicale', 'Sciences et Technologies (notions de base)'
 ];
 
 const CLASSES = [
+    'CP1', 'CP2', 'CE1', 'CE2', 'CM1', 'CM2',
     '6ème 1', '6ème 2', '5ème 1', '5ème 2', '4ème 1', '4ème 2', '3ème 1', '3ème 2',
     'Seconde C1', 'Seconde C2', 'Seconde A1', 'Seconde A2',
     'Première D1', 'Première D2', 'Première A1', 'Première A2',
@@ -27,22 +34,19 @@ const CLASSES = [
 
 // Helper to generate a consistent fake schedule based on teacher ID
 const getTeacherSchedule = (teacher: Teacher) => {
-    if (teacher.scheduleData) return teacher.scheduleData;
+    const currentSlots = getStoredTimeSlots();
+    if (teacher.scheduleData && Array.isArray(teacher.scheduleData)) {
+        return teacher.scheduleData.map((dayData: any) => ({
+            ...dayData,
+            slots: (dayData.slots || []).map((s: any, timeIndex: number) => ({
+                ...s,
+                time: currentSlots[timeIndex] || s.time
+            }))
+        }));
+    }
     const days = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven'];
     const fullDayNames = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
-    const slots = [
-        '07h30 - 08h25',
-        '08h25 - 09h20',
-        '09h20 - 10h15',
-        '10h15 - 10h30',
-        '10h30 - 11h25',
-        '11h25 - 12h20',
-        '12h20 - 13h15',
-        '13h15 - 14h50',
-        '14h50 - 15h45',
-        '15h45 - 16h40',
-        '16h40 - 17h35'
-    ];
+    const slots = currentSlots;
     
     // Deterministic random based on name length to keep it consistent
     const seed = teacher.name.length;
@@ -107,15 +111,175 @@ const convertToMobileEvents = (desktopScheduleData: any[]): ScheduleEvent[] => {
     return events;
 };
 
-export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], currentUser, restrictedClass, allStudents = [] }) => {
+export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], currentUser, restrictedClass, allStudents = [], onAddTeacher, onUpdateTeacher, onDeleteTeacher }) => {
   const [selectedTeacher, setSelectedTeacher] = useState<Teacher | null>(null);
   const [teacherToCall, setTeacherToCall] = useState<Teacher | null>(null);
   const [teacherToEmail, setTeacherToEmail] = useState<Teacher | null>(null);
   const [scheduleData, setScheduleData] = useState<any[]>([]); // Editable Schedule State
+  const [timeSlots, setTimeSlots] = useState<string[]>(() => getStoredTimeSlots());
+
+  useEffect(() => {
+    const handleSlotsUpdate = () => {
+      const newSlots = getStoredTimeSlots();
+      setTimeSlots(newSlots);
+      setScheduleData(prevData => {
+        if (!prevData || prevData.length === 0) return prevData;
+        return prevData.map(day => ({
+          ...day,
+          slots: (day.slots || []).map((slot: any, index: number) => ({
+            ...slot,
+            time: newSlots[index] || slot.time
+          }))
+        }));
+      });
+    };
+    window.addEventListener('school_time_slots_updated', handleSlotsUpdate);
+    window.addEventListener('storage', handleSlotsUpdate);
+    return () => {
+      window.removeEventListener('school_time_slots_updated', handleSlotsUpdate);
+      window.removeEventListener('storage', handleSlotsUpdate);
+    };
+  }, []);
   const [searchTerm, setSearchTerm] = useState('');
   const [showMobileSearch, setShowMobileSearch] = useState(false);
+  const [viewMode, setViewMode] = useState<'table' | 'cards'>('cards');
+  const [isAddTeacherModalOpen, setIsAddTeacherModalOpen] = useState(false);
+  const [activeMenuTeacherId, setActiveMenuTeacherId] = useState<string | number | null>(null);
+  const [isEditTeacherModalOpen, setIsEditTeacherModalOpen] = useState(false);
+  const [editingTeacher, setEditingTeacher] = useState<Teacher | null>(null);
+  const [editTeacherForm, setEditTeacherForm] = useState({
+      name: '',
+      matricule: '',
+      subject: 'Mathématiques',
+      phone: '',
+      email: '',
+      assignedClasses: [] as string[]
+  });
+
+  const handleOpenEditTeacher = (t: Teacher) => {
+      if (currentUser?.role === 'teacher' || currentUser?.accessLevel === 3) return;
+      setEditingTeacher(t);
+      setEditTeacherForm({
+          name: t.name || '',
+          matricule: t.matricule || '',
+          subject: t.subject || 'Mathématiques',
+          phone: t.phone || '',
+          email: t.email || '',
+          assignedClasses: Array.isArray(t.assignedClasses) ? t.assignedClasses : []
+      });
+      setIsEditTeacherModalOpen(true);
+  };
+
+  const handleSaveEditedTeacher = (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!editingTeacher || !editTeacherForm.name.trim()) return;
+
+      const updated: Teacher = {
+          ...editingTeacher,
+          name: editTeacherForm.name.trim(),
+          matricule: editTeacherForm.matricule.trim() || editingTeacher.matricule,
+          subject: editTeacherForm.subject,
+          phone: editTeacherForm.phone.trim(),
+          email: editTeacherForm.email.trim(),
+          assignedClasses: editTeacherForm.assignedClasses
+      };
+
+      if (onUpdateTeacher) {
+          onUpdateTeacher(updated);
+      } else {
+          const saved = localStorage.getItem('school_db_teachers');
+          const list: Teacher[] = saved ? JSON.parse(saved) : teachers;
+          const newList = list.map(t => String(t.id) === String(updated.id) ? updated : t);
+          localStorage.setItem('school_db_teachers', JSON.stringify(newList));
+          window.dispatchEvent(new Event('storage'));
+      }
+
+      setIsEditTeacherModalOpen(false);
+      setEditingTeacher(null);
+  };
+
+  const [teacherToDelete, setTeacherToDelete] = useState<Teacher | null>(null);
+
+  const handleDeleteTeacherAction = (t: Teacher) => {
+      if (currentUser?.role === 'teacher' || currentUser?.accessLevel === 3) return;
+      setTeacherToDelete(t);
+  };
+
+  const confirmDeleteTeacher = () => {
+      if (!teacherToDelete) return;
+      const t = teacherToDelete;
+      if (onDeleteTeacher) {
+          onDeleteTeacher(t.id);
+      }
+      const saved = localStorage.getItem('school_db_teachers');
+      const list: Teacher[] = saved ? JSON.parse(saved) : teachers;
+      const newList = list.filter(item => String(item.id) !== String(t.id));
+      localStorage.setItem('school_db_teachers', JSON.stringify(newList));
+      window.dispatchEvent(new Event('storage'));
+      setTeacherToDelete(null);
+      setActiveMenuTeacherId(null);
+  };
+  const [newTeacherForm, setNewTeacherForm] = useState({
+      name: '',
+      matricule: '',
+      gender: 'M',
+      dob: '',
+      subject: 'Mathématiques',
+      level: 'Secondaire',
+      assignedClasses: [],
+      phone: '',
+      email: ''
+  });
+
+  const handleRegisterTeacher = (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!newTeacherForm.name.trim()) return;
+
+      const newTeacher: Teacher = {
+          id: `PROF-${Date.now()}`,
+          name: newTeacherForm.name.trim(),
+          matricule: newTeacherForm.matricule.trim() || `MAT-${Date.now()}`,
+          gender: newTeacherForm.gender as 'M' | 'F',
+          dob: newTeacherForm.dob,
+          subject: newTeacherForm.subject,
+          level: newTeacherForm.level,
+          email: newTeacherForm.email.trim() || '',
+          phone: newTeacherForm.phone.trim() || '',
+          photo: `https://images.unsplash.com/photo-${1500000000000 + Math.floor(Math.random() * 80000000000)}?auto=format&fit=crop&q=80&w=200`,
+          assignedClasses: newTeacherForm.assignedClasses,
+          status: 'Inactif',
+          uid: null,
+          accountCreated: false,
+          createdAt: new Date().toISOString()
+      };
+
+      if (onAddTeacher) {
+          onAddTeacher(newTeacher);
+      } else {
+          const saved = localStorage.getItem('school_db_teachers');
+          const list = saved ? JSON.parse(saved) : teachers;
+          const updated = [newTeacher, ...list];
+          localStorage.setItem('school_db_teachers', JSON.stringify(updated));
+          window.dispatchEvent(new Event('storage'));
+      }
+
+      setNewTeacherForm({
+          name: '',
+          subject: 'Mathématiques',
+          phone: '',
+          email: ''
+      });
+      setIsAddTeacherModalOpen(false);
+  };
 
   const isLevel1 = currentUser?.accessLevel === 1 || currentUser?.role === 'student' || currentUser?.role === 'parent';
+  const canManageProfile = !currentUser || (
+    currentUser.role !== 'student' && 
+    currentUser.role !== 'parent' && 
+    currentUser.role !== 'teacher' && 
+    currentUser.accessLevel !== 1 && 
+    currentUser.accessLevel !== 3
+  );
   const studentClass = restrictedClass || currentUser?.assignedClass;
 
   // Find student record if available
@@ -217,25 +381,287 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
       setIsModalOpen(false);
   };
 
+  const effectiveTeachers = React.useMemo(() => {
+    let list = [...teachers];
+    if (currentUser?.role === 'teacher') {
+      const exists = list.some(t => 
+        String(t.id) === String(currentUser.id) ||
+        t.uid === currentUser.id ||
+        t.authUid === currentUser.id ||
+        (currentUser.email && t.email?.toLowerCase() === currentUser.email.toLowerCase()) ||
+        (currentUser.matricule && t.matricule?.toLowerCase() === currentUser.matricule.toLowerCase())
+      );
+
+      if (!exists) {
+        const loggedTeacherProfile: Teacher = {
+          id: currentUser.id || currentUser.matricule || `PROF-${Date.now()}`,
+          name: currentUser.name || 'Enseignant',
+          subject: currentUser.subject || 'Enseignant',
+          email: currentUser.email || '',
+          phone: currentUser.parentPhone || currentUser.studentPhone || '',
+          matricule: currentUser.matricule || `MAT-${currentUser.id}`,
+          assignedClasses: currentUser.assignedClasses || (currentUser.assignedClass ? [currentUser.assignedClass] : []),
+          status: 'Actif',
+          photo: currentUser.photo || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200',
+          accountCreated: true,
+          uid: currentUser.id,
+          authUid: currentUser.id
+        };
+        list = [loggedTeacherProfile, ...list];
+      }
+    }
+    return list;
+  }, [teachers, currentUser]);
+
+  const getFilteredTeachers = () => {
+    return effectiveTeachers.filter(t => {
+      // If current teacher is logged in, ensure their own profile is shown
+      const isSelf = currentUser?.role === 'teacher' && (
+        String(t.id) === String(currentUser.id) ||
+        t.uid === currentUser.id ||
+        t.authUid === currentUser.id ||
+        (currentUser.email && t.email?.toLowerCase() === currentUser.email.toLowerCase())
+      );
+
+      if (isSelf) {
+        if (searchTerm.trim()) {
+          const term = searchTerm.toLowerCase();
+          return t.name.toLowerCase().includes(term) ||
+                 t.subject.toLowerCase().includes(term) ||
+                 (t.email && t.email.toLowerCase().includes(term)) ||
+                 (t.phone && t.phone.toLowerCase().includes(term));
+        }
+        return true;
+      }
+
+      if (isLevel1) {
+        const cleanTeacherClasses: string[] = [];
+        const addCls = (c: any) => {
+          if (typeof c === 'string') {
+            if (c.includes(',')) {
+              c.split(',').forEach(sub => {
+                const tr = sub.trim().toLowerCase();
+                if (tr) cleanTeacherClasses.push(tr);
+              });
+            } else {
+              const tr = c.trim().toLowerCase();
+              if (tr) cleanTeacherClasses.push(tr);
+            }
+          }
+        };
+
+        if (Array.isArray(t.assignedClasses)) {
+          t.assignedClasses.forEach(c => addCls(c));
+        } else if (typeof t.assignedClasses === 'string') {
+          addCls(t.assignedClasses);
+        }
+
+        const cleanStudentClass = (studentClass || '').trim().toLowerCase();
+
+        if (cleanTeacherClasses.length > 0) {
+          if (cleanStudentClass && !cleanTeacherClasses.some(tc => tc === cleanStudentClass || tc.includes(cleanStudentClass) || cleanStudentClass.includes(tc))) {
+            return false;
+          }
+        } else if (matchedStudent && matchedStudent.subjects && matchedStudent.subjects.length > 0) {
+          const studentSubjectNames = matchedStudent.subjects.map((sub: any) => sub.name.toLowerCase());
+          const tSubLower = t.subject.toLowerCase();
+          
+          const matchesSubject = studentSubjectNames.some((subName: string) => {
+            if (subName.includes(tSubLower) || tSubLower.includes(subName)) return true;
+            if (tSubLower.includes('hist') && subName.includes('hist')) return true;
+            if (tSubLower.includes('math') && subName.includes('math')) return true;
+            if (tSubLower.includes('physique') && subName.includes('physique')) return true;
+            if (tSubLower.includes('fran') && subName.includes('fran')) return true;
+            if (tSubLower.includes('eps') && subName.includes('eps')) return true;
+            if (tSubLower.includes('svt') && subName.includes('svt')) return true;
+            if (tSubLower.includes('anglais') && subName.includes('anglais')) return true;
+            if (tSubLower.includes('philo') && subName.includes('philo')) return true;
+            return false;
+          });
+
+          if (!matchesSubject) return false;
+        }
+      }
+
+      if (currentUser?.section === 'Primaire') {
+        const hasPrimaryClass = Array.isArray(t.assignedClasses) 
+          ? t.assignedClasses.some(c => /^(CP1|CP2|CE1|CE2|CM1|CM2)/i.test(c))
+          : (t.assignedClasses && /^(CP1|CP2|CE1|CE2|CM1|CM2)/i.test(t.assignedClasses as string));
+        
+        if (!hasPrimaryClass && t.assignedClasses?.length > 0) return false;
+      }
+
+      if (!searchTerm.trim()) return true;
+      const term = searchTerm.toLowerCase();
+      return t.name.toLowerCase().includes(term) ||
+             t.subject.toLowerCase().includes(term) ||
+             (t.email && t.email.toLowerCase().includes(term)) ||
+             (t.phone && t.phone.toLowerCase().includes(term));
+    });
+  };
+
+  const handlePrint = () => {
+    const list = getFilteredTeachers();
+    const title = "LISTE DES ENSEIGNANTS ET DISCIPLINES";
+    const subtitle = isLevel1 ? `Professeurs de la classe : ${studentClass || "Classe de l'élève"}` : `Corps Enseignant — Année Scolaire 2025 - 2026 (${list.length} professeur(s))`;
+    try {
+      const win = window.open('', '_blank');
+      if (win) {
+        win.document.write(`
+          <!DOCTYPE html>
+          <html lang="fr">
+            <head>
+              <meta charset="utf-8">
+              <title>${title}</title>
+              <script src="https://cdn.tailwindcss.com"></script>
+              <style>
+                @media print {
+                  @page { size: A4 landscape; margin: 10mm; }
+                  .no-print { display: none !important; }
+                  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                }
+                body { background-color: white; color: #0f172a; font-family: system-ui, -apple-system, sans-serif; padding: 20px; }
+              </style>
+            </head>
+            <body>
+              <!-- Action bar -->
+              <div class="no-print" style="margin-bottom: 20px; padding: 14px 20px; background-color: #f8fafc; border: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; border-radius: 14px;">
+                <div>
+                  <strong style="font-size: 15px;">Impression</strong>
+                  <p style="font-size: 12px; margin: 2px 0 0 0; color: #64748b;">${subtitle}</p>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                  <button onclick="window.print()" style="padding: 9px 18px; background-color: #0ea5e9; color: white; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; font-size: 13px;">
+                    Imprimer
+                  </button>
+                  <button onclick="window.close()" style="padding: 9px 14px; background-color: #cbd5e1; color: #334155; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; font-size: 13px;">
+                    Fermer
+                  </button>
+                </div>
+              </div>
+
+              <!-- Header -->
+              <div class="mb-6 pb-4 border-b-2 border-slate-900 flex justify-between items-center">
+                <div class="flex items-center gap-3">
+                  <div class="w-12 h-12 flex items-center justify-center shrink-0">
+                    <img src="/logo.png" alt="Logo" class="w-12 h-12 object-contain" />
+                  </div>
+                  <div class="text-left">
+                    <h1 class="text-xl font-black uppercase text-slate-900">${title}</h1>
+                    <p class="text-xs font-bold text-slate-600">${subtitle}</p>
+                  </div>
+                </div>
+                <div class="text-right text-[11px] text-slate-700 space-y-0.5">
+                  <p class="font-black uppercase text-slate-900 text-xs">COLLEGE FATOUMABA</p>
+                  <p>Yopougon Niangon Sud Carrefour</p>
+                  <p>Tél : 27 23 45 61 11 / 05 05 96 70 80</p>
+                </div>
+              </div>
+
+              <!-- Table identically styled -->
+              <div class="overflow-visible rounded-2xl border border-slate-200 shadow-sm">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-slate-100 border-b border-slate-200 text-slate-600 text-xs font-bold uppercase tracking-wider">
+                      <th class="py-4 px-4 w-14 text-center">N°</th>
+                      <th class="py-4 px-6">Nom et Prénom</th>
+                      <th class="py-4 px-6">Discipline</th>
+                      <th class="py-4 px-6">Contact</th>
+                      <th class="py-4 px-6">Email</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 text-sm font-medium text-slate-700">
+                    ${list.map((t, idx) => {
+                        let colorClass = "bg-gray-50 text-gray-700 border-gray-200";
+                        if (t.subject.toLowerCase().includes('math')) colorClass = "bg-blue-50 text-blue-700 border-blue-200";
+                        else if (t.subject.toLowerCase().includes('fran')) colorClass = "bg-rose-50 text-rose-700 border-rose-200";
+                        else if (t.subject.toLowerCase().includes('phys')) colorClass = "bg-emerald-50 text-emerald-700 border-emerald-200";
+                        else if (t.subject.toLowerCase().includes('svt') || t.subject.toLowerCase().includes('science')) colorClass = "bg-green-50 text-green-700 border-green-200";
+                        else if (t.subject.toLowerCase().includes('angl')) colorClass = "bg-purple-50 text-purple-700 border-purple-200";
+                        else if (t.subject.toLowerCase().includes('hist')) colorClass = "bg-amber-50 text-amber-700 border-amber-200";
+                        
+                        return `
+                        <tr class="hover:bg-slate-50 transition-colors">
+                          <td class="py-4 px-4 text-center text-slate-500 font-bold">
+                            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">${idx + 1}</span>
+                          </td>
+                          <td class="py-4 px-6">
+                            <div class="flex items-center gap-3">
+                              <div class="w-9 h-9 rounded-full overflow-hidden bg-slate-200 shrink-0">
+                                <img src="${t.photo || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200'}" alt="${t.name}" class="w-full h-full object-cover" />
+                              </div>
+                              <div>
+                                <p class="font-bold text-slate-900">${t.name}</p>
+                                <p class="text-xs text-slate-400">ID: ${t.id}</p>
+                              </div>
+                            </div>
+                          </td>
+                          <td class="py-4 px-6">
+                            <span class="inline-block px-3 py-1 rounded-lg text-xs font-bold border ${colorClass}">${t.subject}</span>
+                          </td>
+                          <td class="py-4 px-6 text-slate-600 font-medium">${t.phone || '<span class="text-slate-400 italic">Non renseigné</span>'}</td>
+                          <td class="py-4 px-6 text-slate-600 font-medium">${t.email || '<span class="text-slate-400 italic">Non renseigné</span>'}</td>
+                        </tr>
+                        `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Footer Stamp -->
+              <div class="mt-8 pt-4 border-t border-slate-300 flex justify-between items-center text-xs">
+                <p class="italic text-slate-500">Document officiel édité par la Direction des Études du Collège Fatoumaba.</p>
+                <div class="text-right">
+                  <p class="font-bold text-slate-900">Le Directeur des Études</p>
+                  <p class="font-black text-slate-900 uppercase">M. SEIDOU OUATTARA</p>
+                </div>
+              </div>
+
+              <script>
+                setTimeout(() => window.print(), 1000);
+              </script>
+            </body>
+          </html>
+        `);
+        win.document.close();
+      }
+    } catch (e) {
+      console.error(e);
+      window.print();
+    }
+  };
+
   return (
-    <div className="flex flex-col h-full animate-in fade-in duration-300 relative z-10 bg-[#BFDBFE] pt-12 md:pt-8">
+    
+    <div className="flex flex-col h-full print:h-auto print:block animate-in fade-in duration-300 relative z-10 bg-[#BFDBFE] pt-12 md:pt-8">
+      <style>{"@media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }"}</style>
         {/* Unified Header */}
-        <div className="hidden md:flex justify-between items-center mt-5 mb-8 px-8 shrink-0">
+        <div className="hidden md:flex justify-between items-center mt-5 mb-8 px-8 shrink-0 print:hidden">
             <div>
-                <h1 className="text-white text-[28px] font-bold tracking-tight">Professeurs</h1>
+                <h1 className="text-white text-[28px] font-bold tracking-tight">Liste des enseignants</h1>
                 <p className="text-white/70 text-sm mt-1">
-                    {isLevel1 ? `Professeurs de la classe (${studentClass || "de l'élève"})` : 'Gérez le corps enseignant et leurs emplois du temps.'}
+                    {isLevel1 ? `Professeurs de la classe (${studentClass || "de l'élève"})` : 'Gérez le corps enseignant, consultez les disciplines et imprimez la liste.'}
                 </p>
             </div>
             <div className="flex items-center space-x-3">
-                <div className="flex items-center gap-3 bg-white/20 px-4 py-2 rounded-xl border border-white/30 w-full md:w-96 text-white">
-                  <Search className="text-white shrink-0" size={20} />
+                {currentUser?.role !== 'student' && currentUser?.accessLevel !== 1 && currentUser?.role !== 'teacher' && currentUser?.accessLevel !== 3 && (
+                  <button
+                      onClick={handlePrint}
+                      className="hidden md:flex items-center gap-2 bg-white/20 px-4 py-2 rounded-xl border border-white/30 text-white hover:bg-white/30 transition-colors font-bold text-sm shadow-sm"
+                      title="Imprimer la liste"
+                  >
+                      <Printer size={18} />
+                      Imprimer
+                  </button>
+                )}
+                <div className="flex items-center gap-3 bg-white/20 px-4 py-2 rounded-xl border border-white/30 w-full md:w-64 text-white">
+                  <Search className="text-white shrink-0" size={18} />
                   <input 
                     type="text" 
-                    placeholder="Rechercher un professeur..." 
+                    placeholder="Rechercher..." 
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="bg-transparent border-none outline-none text-white placeholder-white/70 font-medium w-full"
+                    className="bg-transparent border-none outline-none text-white placeholder-white/70 font-medium w-full text-sm"
                   />
                   {searchTerm && (
                     <button onClick={() => setSearchTerm('')} className="p-1 text-white/80 hover:text-white">
@@ -243,17 +669,32 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
                     </button>
                   )}
                 </div>
-                {currentUser?.role === 'admin' && (
-                    <button className="w-10 h-10 rounded-full bg-white/40 flex items-center justify-center backdrop-blur-md border border-white/50 hover:bg-white/60 transition-colors">
-                        <Plus className="w-5 h-5 text-slate-900" strokeWidth={2} />
+
+                {/* View Mode Toggle */}
+                <div className="flex bg-white/20 p-1 rounded-xl border border-white/30">
+                    <button
+                        onClick={() => setViewMode('table')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                            viewMode === 'table' ? 'bg-white text-slate-900 shadow-sm' : 'text-white/80 hover:text-white'
+                        }`}
+                    >
+                        Tableau
                     </button>
-                )}
+                    <button
+                        onClick={() => setViewMode('cards')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                            viewMode === 'cards' ? 'bg-white text-slate-900 shadow-sm' : 'text-white/80 hover:text-white'
+                        }`}
+                    >
+                        Cartes
+                    </button>
+                </div>
             </div>
         </div>
 
         {/* Mobile App Bar */}
         {showMobileSearch ? (
-            <div className="md:hidden flex items-center gap-2 mb-8 px-6 shrink-0 w-full animate-in fade-in duration-200">
+            <div className="md:hidden flex items-center gap-2 mb-8 px-6 shrink-0 w-full animate-in fade-in duration-200 print:hidden">
                 <div className="flex-1 flex items-center gap-2 bg-white/20 backdrop-blur-md border border-white/40 px-4 py-2 rounded-2xl text-white">
                     <Search className="text-white shrink-0" size={18} />
                     <input
@@ -278,142 +719,339 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
                 </button>
             </div>
         ) : (
-            <div className="md:hidden flex justify-between items-center mb-8 px-6 shrink-0">
+            <div className="md:hidden flex justify-between items-center mb-8 px-6 shrink-0 print:hidden">
                 <div>
-                    <h1 className="text-white text-[28px] font-bold tracking-tight">Professeurs</h1>
+                    <h1 className="text-white text-[24px] font-bold tracking-tight">Liste des enseignants</h1>
                     {isLevel1 && <p className="text-white/80 text-xs font-semibold">Classe : {studentClass || 'Non spécifiée'}</p>}
                 </div>
-                <div className="flex space-x-3">
+                <div className="flex space-x-2">
                     <button 
                         onClick={() => setShowMobileSearch(true)}
-                        className="w-10 h-10 rounded-full bg-white/40 flex items-center justify-center backdrop-blur-md border border-white/50 hover:bg-white/60 transition-colors"
+                        className="w-9 h-9 rounded-full bg-white/40 flex items-center justify-center backdrop-blur-md border border-white/50 hover:bg-white/60 transition-colors"
                     >
-                        <Search className="w-5 h-5 text-slate-900" strokeWidth={2} />
+                        <Search className="w-4 h-4 text-slate-900" strokeWidth={2} />
                     </button>
-                    {currentUser?.role === 'admin' && (
-                        <button className="w-10 h-10 rounded-full bg-white/40 flex items-center justify-center backdrop-blur-md border border-white/50 hover:bg-white/60 transition-colors">
-                            <Plus className="w-5 h-5 text-slate-900" strokeWidth={2} />
-                        </button>
-                    )}
                 </div>
             </div>
         )}
 
-      <div className="flex-1 bg-white rounded-t-[40px] px-6 md:px-8 pt-8 overflow-y-auto pb-32 md:pb-24 shadow-2xl relative border-t border-white/50 md:border-none custom-scrollbar">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {teachers.filter(t => {
-          if (isLevel1) {
-            if (t.assignedClasses && t.assignedClasses.length > 0) {
-              if (studentClass && !t.assignedClasses.includes(studentClass)) {
-                return false;
-              }
-            } else if (matchedStudent && matchedStudent.subjects && matchedStudent.subjects.length > 0) {
-              const studentSubjectNames = matchedStudent.subjects.map((sub: any) => sub.name.toLowerCase());
-              const tSubLower = t.subject.toLowerCase();
-              
-              const matchesSubject = studentSubjectNames.some((subName: string) => {
-                if (subName.includes(tSubLower) || tSubLower.includes(subName)) return true;
-                if (tSubLower.includes('hist') && subName.includes('hist')) return true;
-                if (tSubLower.includes('math') && subName.includes('math')) return true;
-                if (tSubLower.includes('physique') && subName.includes('physique')) return true;
-                if (tSubLower.includes('fran') && subName.includes('fran')) return true;
-                if (tSubLower.includes('eps') && subName.includes('eps')) return true;
-                if (tSubLower.includes('svt') && subName.includes('svt')) return true;
-                if (tSubLower.includes('anglais') && subName.includes('anglais')) return true;
-                if (tSubLower.includes('philo') && subName.includes('philo')) return true;
-                return false;
-              });
-
-              if (!matchesSubject) return false;
-            }
-          }
-
-          if (!searchTerm.trim()) return true;
-          const term = searchTerm.toLowerCase();
-          return t.name.toLowerCase().includes(term) ||
-                 t.subject.toLowerCase().includes(term) ||
-                 (t.email && t.email.toLowerCase().includes(term)) ||
-                 (t.phone && t.phone.toLowerCase().includes(term));
-        }).map((teacher) => {
-          // Check role and identity
-          const isTeacherRole = currentUser?.role === 'teacher' || currentUser?.accessLevel === 3;
-          const isMe = String(teacher.id) === String(currentUser?.id) || 
-                       (currentUser?.name && teacher.name.toLowerCase() === currentUser.name.toLowerCase());
-          
-          // Hide schedule button for other teachers when logged in as a teacher
-          const isOtherTeacher = isTeacherRole && !isMe;
-          const showScheduleBtn = !isLevel1 && !isOtherTeacher;
+      <div className="flex-1 bg-white rounded-t-[40px] px-6 md:px-8 pt-8 overflow-y-auto pb-32 md:pb-24 shadow-2xl relative border-t border-white/50 md:border-none custom-scrollbar print:rounded-none print:shadow-none print:p-0 print:overflow-visible">
+        {(() => {
+          const filteredTeachers = getFilteredTeachers();
 
           return (
-            <div 
-                key={teacher.id} 
-                className={`
-                    bg-white p-6 rounded-3xl shadow-sm transition-all group flex flex-col h-full relative
-                    hover:shadow-md border border-transparent hover:border-sky-50
-                    ${isMe ? 'ring-2 ring-sky-100 bg-sky-50/10' : ''}
-                `}
-                onClick={() => {
-                    if (showScheduleBtn) handleOpenSchedule(teacher);
-                }}
-            >
-              <div className="flex justify-between items-start mb-4">
-                <div className="w-16 h-16 rounded-2xl overflow-hidden bg-gray-100 relative">
-                  <img src={teacher.photo} alt={teacher.name} className="w-full h-full object-cover" />
-                  {isMe && <div className="absolute bottom-0 left-0 right-0 bg-sky-600 text-white text-[8px] font-bold text-center py-0.5">MOI</div>}
+            <>
+              {/* Printable Header - Only visible when printing */}
+              <div className="hidden print:block mb-6 pb-4 border-b-2 border-slate-900">
+                <div className="flex justify-between items-center">
+                    <div className="flex items-center gap-3">
+                        <div className="w-12 h-12 flex items-center justify-center shrink-0">
+                            <img src="/logo.png" alt="Logo" className="w-12 h-12 object-contain" />
+                        </div>
+                        <div className="text-left">
+                            <h1 className="text-xl font-black uppercase text-slate-900">LISTE DES ENSEIGNANTS ET DISCIPLINES</h1>
+                            <p className="text-xs font-bold text-slate-600">
+                                {isLevel1 ? `Professeurs de la classe : ${studentClass || "Classe de l'élève"}` : `Corps Enseignant — Année Scolaire 2025 - 2026 (${filteredTeachers.length} professeur(s))`}
+                            </p>
+                        </div>
+                    </div>
+                    <div className="text-right text-[11px] text-slate-700 space-y-0.5">
+                        <p className="font-black uppercase text-slate-900 text-xs">COLLEGE FATOUMABA</p>
+                        <p>Yopougon Niangon Sud Carrefour</p>
+                        <p>Tél : 27 23 45 61 11 / 05 05 96 70 80</p>
+                    </div>
                 </div>
-                {!isLevel1 && (
-                    <button className="text-gray-400 hover:text-gray-600">
-                        <MoreVertical size={20} />
-                    </button>
-                )}
               </div>
-              
-              <h3 className="text-lg font-bold text-gray-800">{teacher.name}</h3>
-              <p className="text-sm text-sky-500 font-medium mb-4">{teacher.subject}</p>
-              
-              <div className="mt-auto space-y-3">
-                   {/* Contact Buttons */}
-                  <div className="flex gap-2">
-                      <button 
-                          onClick={(e) => {
-                              e.stopPropagation();
-                              setTeacherToEmail(teacher);
-                          }}
-                          className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold transition-colors bg-gray-50 text-gray-600 hover:bg-sky-50 hover:text-sky-600"
-                      >
-                          <Mail size={16} />
-                          Email
-                      </button>
-                      <button 
-                          onClick={(e) => {
-                              e.stopPropagation();
-                              setTeacherToCall(teacher);
-                          }}
-                          className="flex items-center justify-center w-12 rounded-xl transition-colors bg-gray-50 text-gray-600 hover:bg-sky-50 hover:text-sky-600"
-                          title="Appeler le professeur"
-                      >
-                          <Phone size={16} />
-                      </button>
+
+              {/* TABLE VIEW (6 columns: N°, Nom et Prénom, Discipline, Contact, Email, Statut) */}
+              <div className={`${viewMode === 'table' ? 'block' : 'hidden'} print:block`}>
+                <div className="overflow-x-auto rounded-2xl border border-slate-200 shadow-sm print:border-none print:shadow-none print:overflow-visible print:w-full">
+                  <table className="w-full text-left border-collapse print:text-xs print:w-full">
+                    <thead>
+                      <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-600 text-xs font-bold uppercase tracking-wider print:bg-gray-100">
+                        <th className="py-4 px-3 w-10 text-center print:py-2 print:px-2">N°</th>
+                        <th className="py-4 px-4 print:py-2 print:px-2">Nom et Prénom</th>
+                        <th className="py-4 px-4 print:py-2 print:px-2">Discipline</th>
+                        <th className="py-4 px-4 print:py-2 print:px-2">Contact</th>
+                        <th className="py-4 px-4 print:py-2 print:px-2">Email</th>
+                        <th className="py-4 px-4 print:py-2 print:px-2">Statut</th>
+                        <th className="py-4 px-4 text-right print:hidden">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-sm font-medium text-slate-700 print:text-xs">
+                      {filteredTeachers.length === 0 ? (
+                        <tr>
+                          <td colSpan={7} className="py-12 text-center text-slate-400 font-semibold">
+                            Aucun professeur pour le moment pour cette classe.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredTeachers.map((teacher, idx) => {
+                      const isTeacherRole = currentUser?.role === 'teacher' || currentUser?.accessLevel === 3;
+                      const isMe = Boolean(
+                        currentUser && (
+                          String(teacher.id) === String(currentUser.id) ||
+                          teacher.uid === currentUser.id ||
+                          teacher.authUid === currentUser.id ||
+                          (currentUser.email && teacher.email?.toLowerCase() === currentUser.email.toLowerCase()) ||
+                          (currentUser.matricule && teacher.matricule?.toLowerCase() === currentUser.matricule.toLowerCase()) ||
+                          (currentUser.name && teacher.name?.toLowerCase() === currentUser.name.toLowerCase())
+                        )
+                      );
+                      const isOtherTeacher = isTeacherRole && !isMe;
+                      const showScheduleBtn = !isLevel1 && !isOtherTeacher;
+
+                      return (
+                          <tr key={teacher.id || idx} className="hover:bg-slate-50/80 transition-colors group print:hover:bg-transparent">
+                            <td className="py-4 px-3 text-center text-slate-500 font-bold print:py-2 print:px-2">
+                              <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-slate-700 text-xs font-bold print:bg-transparent">
+                                {idx + 1}
+                              </span>
+                            </td>
+                            <td className="py-4 px-4 print:py-2 print:px-2">
+                              <div className="flex items-center gap-3">
+                                <div className="w-8 h-8 rounded-full overflow-hidden bg-slate-200 shrink-0 print:hidden">
+                                  <img src={teacher.photo || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200"} alt={teacher.name} className="w-full h-full object-cover" />
+                                </div>
+                                <div>
+                                  <p className="font-bold text-slate-900 group-hover:text-indigo-600 transition-colors print:text-slate-900">
+                                    {teacher.name}
+                                    {isMe && <span className="ml-2 px-1.5 py-0.5 text-[9px] font-bold bg-sky-100 text-sky-700 rounded-md print:hidden">MOI</span>}
+                                  </p>
+                                  <p className="text-xs text-slate-400 print:text-slate-600">ID: {teacher.matricule || teacher.id}</p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-4 px-4 print:py-2 print:px-2">
+                              <span className={`inline-block px-3 py-1 rounded-lg text-xs font-bold border print:border-none print:p-0 ${getSubjectColor(teacher.subject)}`}>
+                                {teacher.subject}
+                              </span>
+                            </td>
+                            <td className="py-4 px-4 text-slate-600 font-medium print:py-2 print:px-2">
+                              {teacher.phone ? (
+                                <a href={`tel:${teacher.phone.replace(/\s+/g, '')}`} className="hover:text-indigo-600 hover:underline whitespace-nowrap block print:no-underline print:text-slate-900">
+                                  {teacher.phone}
+                                </a>
+                              ) : (
+                                <span className="text-slate-400 italic text-xs print:not-italic print:text-slate-500">Non renseigné</span>
+                              )}
+                            </td>
+                            <td className="py-4 px-4 text-slate-600 font-medium print:py-2 print:px-2">
+                              {teacher.email ? (
+                                <a href={`mailto:${teacher.email}`} className="text-xs text-slate-600 hover:text-indigo-600 hover:underline block break-all print:no-underline print:text-slate-900" title={teacher.email}>
+                                  {teacher.email}
+                                </a>
+                              ) : (
+                                <span className="text-slate-400 italic text-xs print:not-italic print:text-slate-500">Non renseigné</span>
+                              )}
+                            </td>
+                            <td className="py-4 px-4 print:py-2 print:px-2">
+                              <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border whitespace-nowrap ${teacher.authUid || teacher.status === 'Actif' ? 'bg-emerald-50 text-emerald-600 border-emerald-200 print:bg-transparent print:border-none print:text-emerald-700' : 'bg-amber-50 text-amber-600 border-amber-200 print:bg-transparent print:border-none print:text-amber-700'}`}>
+                                {teacher.authUid || teacher.status === 'Actif' ? 'Compte Activé' : 'Non Activé'}
+                              </span>
+                            </td>
+                            <td className="py-4 px-4 text-right print:hidden">
+                              <div className="flex items-center justify-end gap-1">
+                                {canManageProfile && (
+                                  <>
+                                    <button
+                                      onClick={() => handleOpenEditTeacher(teacher)}
+                                      title="Modifier"
+                                      className="p-2 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors"
+                                    >
+                                      <Edit3 size={16} />
+                                    </button>
+                                    <button
+                                      onClick={() => handleDeleteTeacherAction(teacher)}
+                                      title="Supprimer"
+                                      className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                                    >
+                                      <Trash2 size={16} />
+                                    </button>
+                                  </>
+                                )}
+                                <button
+                                  onClick={() => setTeacherToCall(teacher)}
+                                  title="Appeler"
+                                  className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                                >
+                                  <Phone size={16} />
+                                </button>
+                                <button
+                                  onClick={() => setTeacherToEmail(teacher)}
+                                  title="Envoyer un email"
+                                  className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                                >
+                                  <Mail size={16} />
+                                </button>
+                                {showScheduleBtn && (
+                                  <button
+                                    onClick={() => handleOpenSchedule(teacher)}
+                                    title="Voir Emploi du temps"
+                                    className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                                  >
+                                    <Calendar size={16} />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                      );
+                    })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                
+                {/* FOOTER STAMP - Only visible when printing */}
+                <div className="hidden print:flex mt-8 pt-4 border-t border-slate-300 justify-between items-center text-xs">
+                  <p className="italic text-slate-500">Document officiel édité par la Direction des Études du Collège Fatoumaba.</p>
+                  <div className="text-right">
+                    <p className="font-bold text-slate-900">Le Directeur des Études</p>
+                    <p className="font-black text-slate-900 uppercase">M. SEIDOU OUATTARA</p>
                   </div>
-                  
-                  {/* Schedule Button */}
-                  {showScheduleBtn && (
-                      <button 
-                          onClick={(e) => {
-                              e.stopPropagation(); // Prevent double trigger
-                              handleOpenSchedule(teacher);
-                          }}
-                          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl transition-all text-xs font-bold bg-sky-500 text-white shadow-md shadow-sky-200 hover:bg-sky-600"
-                      >
-                          <Calendar size={16} />
-                          Voir Emploi du temps
-                      </button>
-                  )}
+                </div>
               </div>
-            </div>
+
+              {/* CARDS VIEW */}
+              <div className={`${viewMode === 'cards' ? 'block' : 'hidden'} print:hidden`}>
+                {activeMenuTeacherId !== null && (
+                  <div className="fixed inset-0 z-20" onClick={() => setActiveMenuTeacherId(null)} />
+                )}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {filteredTeachers.length === 0 ? (
+                    <div className="col-span-full py-12 text-center text-slate-400 font-semibold bg-white rounded-3xl shadow-sm border border-slate-100">
+                      Aucun professeur pour le moment pour cette classe.
+                    </div>
+                  ) : (
+                    filteredTeachers.map((teacher) => {
+                      const isTeacherRole = currentUser?.role === 'teacher' || currentUser?.accessLevel === 3;
+                      const isMe = Boolean(
+                        currentUser && (
+                          String(teacher.id) === String(currentUser.id) ||
+                          teacher.uid === currentUser.id ||
+                          teacher.authUid === currentUser.id ||
+                          (currentUser.email && teacher.email?.toLowerCase() === currentUser.email.toLowerCase()) ||
+                          (currentUser.matricule && teacher.matricule?.toLowerCase() === currentUser.matricule.toLowerCase()) ||
+                          (currentUser.name && teacher.name?.toLowerCase() === currentUser.name.toLowerCase())
+                        )
+                      );
+                      
+                      const isOtherTeacher = isTeacherRole && !isMe;
+                      const showScheduleBtn = !isLevel1 && !isOtherTeacher;
+
+                      return (
+                      <div 
+                          key={teacher.id} 
+                          className={`
+                              bg-white p-6 rounded-3xl shadow-sm transition-all group flex flex-col h-full relative
+                              hover:shadow-md border border-transparent hover:border-sky-50
+                              ${isMe ? 'ring-2 ring-sky-100 bg-sky-50/10' : ''}
+                          `}
+                          onClick={() => {
+                              if (showScheduleBtn) handleOpenSchedule(teacher);
+                          }}
+                      >
+                        <div className="flex justify-between items-start mb-4">
+                          <div className="w-16 h-16 rounded-2xl overflow-hidden bg-gray-100 relative">
+                            <img src={teacher.photo} alt={teacher.name} className="w-full h-full object-cover" />
+                            {isMe && <div className="absolute bottom-0 left-0 right-0 bg-sky-600 text-white text-[8px] font-bold text-center py-0.5">MOI</div>}
+                          </div>
+                          {canManageProfile && (
+                              <div className="relative z-30">
+                                  <button 
+                                      type="button"
+                                      onClick={(e) => {
+                                          e.stopPropagation();
+                                          setActiveMenuTeacherId(activeMenuTeacherId === teacher.id ? null : teacher.id);
+                                      }}
+                                      className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                                      title="Options"
+                                  >
+                                      <MoreVertical size={20} />
+                                  </button>
+
+                                  {activeMenuTeacherId === teacher.id && (
+                                      <div 
+                                          onClick={(e) => e.stopPropagation()}
+                                          className="absolute right-0 top-10 z-40 w-44 bg-white rounded-2xl shadow-xl border border-slate-100 p-1.5 space-y-1 animate-in fade-in zoom-in-95"
+                                      >
+                                          <button
+                                              type="button"
+                                              onClick={() => {
+                                                  setActiveMenuTeacherId(null);
+                                                  handleOpenEditTeacher(teacher);
+                                              }}
+                                              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-sky-50 hover:text-sky-600 transition-colors"
+                                          >
+                                              <Edit3 size={16} className="text-sky-500" />
+                                              <span>Modifier</span>
+                                          </button>
+                                          <button
+                                              type="button"
+                                              onClick={() => {
+                                                  setActiveMenuTeacherId(null);
+                                                  handleDeleteTeacherAction(teacher);
+                                              }}
+                                              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors"
+                                          >
+                                              <Trash2 size={16} className="text-rose-500" />
+                                              <span>Supprimer</span>
+                                          </button>
+                                      </div>
+                                  )}
+                              </div>
+                          )}
+                        </div>
+                        
+                        <h3 className="text-lg font-bold text-gray-800">{teacher.name}</h3>
+                        <p className="text-sm text-sky-500 font-medium mb-4">{teacher.subject}</p>
+                        
+                        <div className="mt-auto space-y-3">
+                            <div className="flex gap-2">
+                                <button 
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setTeacherToEmail(teacher);
+                                    }}
+                                    className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold transition-colors bg-gray-50 text-gray-600 hover:bg-sky-50 hover:text-sky-600"
+                                >
+                                    <Mail size={16} />
+                                    Email
+                                </button>
+                                <button 
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setTeacherToCall(teacher);
+                                    }}
+                                    className="flex items-center justify-center w-12 rounded-xl transition-colors bg-gray-50 text-gray-600 hover:bg-sky-50 hover:text-sky-600"
+                                    title="Appeler le professeur"
+                                >
+                                    <Phone size={16} />
+                                </button>
+                            </div>
+                            
+                            {showScheduleBtn && (
+                                <button 
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleOpenSchedule(teacher);
+                                    }}
+                                    className="w-full flex items-center justify-center gap-2 py-3 rounded-xl transition-all text-xs font-bold bg-sky-500 text-white shadow-md shadow-sky-200 hover:bg-sky-600"
+                                >
+                                    <Calendar size={16} />
+                                    Voir Emploi du temps
+                                </button>
+                            )}
+                        </div>
+                      </div>
+                    );
+                  }))}
+                </div>
+              </div>
+            </>
           );
-        })}
-        </div>
+        })()}
       </div>
 
       {/* Schedule Modal */}
@@ -458,7 +1096,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
                                             onChange={e => setFormData({...formData, subject: e.target.value})}
                                             className="w-full bg-gray-50 border border-transparent focus:bg-white focus:border-sky-500 rounded-xl px-3 py-2 outline-none font-medium text-gray-800 transition-all"
                                         >
-                                            {SUBJECTS.map(s => <option key={s} value={s} disabled={currentUser?.role === "teacher" && currentUser?.subject && s !== currentUser.subject}>{s}</option>)}
+                                            {getSubjectsForClass(formData.room || '').map(s => <option key={s} value={s} disabled={currentUser?.role === "teacher" && currentUser?.subject && s !== currentUser.subject}>{s}</option>)}
                                         </select>
                                     </div>
                                     <div>
@@ -659,7 +1297,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
                                         onChange={e => setFormData({...formData, subject: e.target.value})}
                                         className="w-full bg-gray-50 border border-transparent focus:bg-white focus:border-sky-500 rounded-xl px-3 py-2 outline-none font-medium text-gray-800 transition-all"
                                     >
-                                        {SUBJECTS.map(s => <option key={s} value={s} disabled={currentUser?.role === "teacher" && currentUser?.subject && s !== currentUser.subject}>{s}</option>)}
+                                        {getSubjectsForClass(formData.room || '').map(s => <option key={s} value={s} disabled={currentUser?.role === "teacher" && currentUser?.subject && s !== currentUser.subject}>{s}</option>)}
                                     </select>
                                 </div>
                                 <div>
@@ -818,6 +1456,331 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
                 <Mail size={20} />
                 <span>Envoyer un e-mail</span>
               </a>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Add Teacher Modal */}
+      <AnimatePresence>
+        {isAddTeacherModalOpen && (
+          <div className="fixed inset-0 z-[600] flex items-start justify-center p-4 pt-6 md:pt-10 pb-16 overflow-y-auto print:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsAddTeacherModalOpen(false)}
+              className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="relative z-10 bg-white rounded-3xl p-6 md:p-8 w-full max-w-lg shadow-2xl border border-slate-100 my-auto max-h-[85vh] overflow-y-auto"
+            >
+              <div className="flex justify-between items-center mb-6">
+                <div>
+                  <h3 className="text-xl font-bold text-slate-900">Enregistrer un Professeur</h3>
+                  <p className="text-xs text-slate-500 mt-1">Ajoute automatiquement une nouvelle ligne dans le tableau</p>
+                </div>
+                <button
+                  onClick={() => setIsAddTeacherModalOpen(false)}
+                  className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 transition-colors"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <form onSubmit={handleRegisterTeacher} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Nom et Prénom *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="ex: M. KOFFI Jean-Baptiste"
+                      value={newTeacherForm.name}
+                      onChange={(e) => setNewTeacherForm({ ...newTeacherForm, name: e.target.value })}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Numéro Matricule</label>
+                    <input
+                      type="text"
+                      placeholder="ex: MAT-2024-001"
+                      value={newTeacherForm.matricule}
+                      onChange={(e) => setNewTeacherForm({ ...newTeacherForm, matricule: e.target.value })}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Sexe</label>
+                    <select
+                      value={newTeacherForm.gender}
+                      onChange={(e) => setNewTeacherForm({ ...newTeacherForm, gender: e.target.value })}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium bg-white"
+                    >
+                      <option value="M">Masculin</option>
+                      <option value="F">Féminin</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Date de naissance</label>
+                    <input
+                      type="date"
+                      value={newTeacherForm.dob}
+                      onChange={(e) => setNewTeacherForm({ ...newTeacherForm, dob: e.target.value })}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Discipline *</label>
+                    <select
+                      value={newTeacherForm.subject}
+                      onChange={(e) => setNewTeacherForm({ ...newTeacherForm, subject: e.target.value })}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium bg-white"
+                    >
+                      {SUBJECTS.map(subj => (
+                        <option key={subj} value={subj}>{subj}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Niveau</label>
+                    <select
+                      value={newTeacherForm.level}
+                      onChange={(e) => setNewTeacherForm({ ...newTeacherForm, level: e.target.value })}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium bg-white"
+                    >
+                      <option value="Primaire">Primaire</option>
+                      <option value="Secondaire">Secondaire</option>
+                      <option value="Supérieur">Supérieur</option>
+                    </select>
+                  </div>
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Contact (Téléphone)</label>
+                    <input
+                      type="text"
+                      placeholder="ex: +229 97 00 00 00"
+                      value={newTeacherForm.phone}
+                      onChange={(e) => setNewTeacherForm({ ...newTeacherForm, phone: e.target.value })}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Email</label>
+                    <input
+                      type="email"
+                      placeholder="ex: jean.koffi@ecole.com"
+                      value={newTeacherForm.email}
+                      onChange={(e) => setNewTeacherForm({ ...newTeacherForm, email: e.target.value })}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium"
+                    />
+                  </div>
+                </div>
+                
+                <div className="grid grid-cols-1 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Classes assignées</label>
+                    <CustomMultiSelect
+                      values={newTeacherForm.assignedClasses}
+                      onChange={(values) => setNewTeacherForm({ ...newTeacherForm, assignedClasses: values })}
+                      placeholder="Sélectionner des classes"
+                      items={CLASSES.map(c => ({ label: c, value: c }))}
+                      className="py-3 text-sm font-medium"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setIsAddTeacherModalOpen(false)}
+                    className="px-5 py-3 rounded-xl text-slate-600 font-bold hover:bg-slate-100 transition-colors text-sm"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-lg shadow-indigo-200 transition-all text-sm flex items-center gap-2"
+                  >
+                    <Plus size={16} strokeWidth={2.5} />
+                    <span>Enregistrer</span>
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Edit Teacher Modal */}
+      <AnimatePresence>
+        {isEditTeacherModalOpen && editingTeacher && (
+          <div className="fixed inset-0 z-[600] flex items-start justify-center p-4 pt-6 md:pt-10 pb-16 overflow-y-auto print:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsEditTeacherModalOpen(false)}
+              className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="relative z-10 bg-white rounded-3xl p-6 md:p-8 w-full max-w-lg shadow-2xl border border-slate-100 my-auto max-h-[85vh] overflow-y-auto"
+            >
+              <div className="flex justify-between items-center mb-6">
+                <div>
+                  <h3 className="text-xl font-bold text-slate-900">Modifier le Professeur</h3>
+                  <p className="text-xs text-slate-500 mt-1">{editingTeacher.name}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsEditTeacherModalOpen(false)}
+                  className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 transition-colors"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveEditedTeacher} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Nom et Prénom *</label>
+                    <input
+                      type="text"
+                      required
+                      value={editTeacherForm.name}
+                      onChange={(e) => setEditTeacherForm({ ...editTeacherForm, name: e.target.value })}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Matricule</label>
+                    <input
+                      type="text"
+                      value={editTeacherForm.matricule}
+                      onChange={(e) => setEditTeacherForm({ ...editTeacherForm, matricule: e.target.value })}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-medium"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Discipline *</label>
+                    <select
+                      value={editTeacherForm.subject}
+                      onChange={(e) => setEditTeacherForm({ ...editTeacherForm, subject: e.target.value })}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-medium bg-white"
+                    >
+                      {SUBJECTS.map(subj => (
+                        <option key={subj} value={subj}>{subj}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Téléphone</label>
+                    <input
+                      type="text"
+                      value={editTeacherForm.phone}
+                      onChange={(e) => setEditTeacherForm({ ...editTeacherForm, phone: e.target.value })}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-medium"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Email</label>
+                  <input
+                    type="email"
+                    value={editTeacherForm.email}
+                    onChange={(e) => setEditTeacherForm({ ...editTeacherForm, email: e.target.value })}
+                    className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-medium"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Classes assignées</label>
+                  <CustomMultiSelect
+                    values={editTeacherForm.assignedClasses}
+                    onChange={(values) => setEditTeacherForm({ ...editTeacherForm, assignedClasses: values })}
+                    placeholder="Sélectionner des classes"
+                    items={CLASSES.map(c => ({ label: c, value: c }))}
+                    className="py-3 text-sm font-medium"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setIsEditTeacherModalOpen(false)}
+                    className="px-5 py-3 rounded-xl text-slate-600 font-bold hover:bg-slate-100 transition-colors text-sm"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-6 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold shadow-lg shadow-sky-200 transition-all text-sm flex items-center gap-2"
+                  >
+                    <Save size={16} />
+                    <span>Enregistrer</span>
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL CONFIRMATION SUPPRESSION ENSEIGNANT */}
+      <AnimatePresence>
+        {teacherToDelete && (
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-2">
+                <Trash2 size={24} />
+              </div>
+              <div className="text-center">
+                <h3 className="text-lg font-bold text-slate-800">Supprimer le professeur</h3>
+                <p className="text-sm text-slate-500 mt-1">
+                  Êtes-vous sûr de vouloir supprimer <strong className="text-slate-800">{teacherToDelete.name}</strong> ({teacherToDelete.subject}) ? Cette action est irréversible.
+                </p>
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setTeacherToDelete(null)}
+                  className="flex-1 py-3 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-50 transition-colors text-sm"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmDeleteTeacher}
+                  className="flex-1 py-3 rounded-xl bg-rose-600 text-white font-bold hover:bg-rose-700 shadow-lg shadow-rose-200 transition-all text-sm flex items-center justify-center gap-2"
+                >
+                  <Trash2 size={16} />
+                  <span>Supprimer</span>
+                </button>
+              </div>
             </motion.div>
           </div>
         )}

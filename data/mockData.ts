@@ -1,48 +1,71 @@
-import { Student, Teacher, ClassItem } from '../types';
+import { Student, Teacher, ClassItem, getSubjectsForClass } from '../types';
 
-export const mockTeachers: Teacher[] = [
-  { id: 1, name: 'Sarah Dubois', subject: 'Mathématiques', photo: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=150&q=80', email: 's.dubois@ecole.edu', isPrincipal: true, principalClasses: ['6ème 1', '6ème 2'] },
-  { id: 2, name: 'Julien Roux', subject: 'Physique-Chimie', photo: 'https://images.unsplash.com/photo-1568602471122-7832951cc4c5?auto=format&fit=crop&w=150&q=80', email: 'j.roux@ecole.edu', isPrincipal: true, principalClasses: ['3ème 1'] },
-  { id: 3, name: 'Émilie Petit', subject: 'Histoire-Géo', photo: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=150&q=80', email: 'e.petit@ecole.edu' },
-  { id: 4, name: 'Michel Brun', subject: 'EPS', photo: 'https://images.unsplash.com/photo-1531427186611-ecfd6d936c79?auto=format&fit=crop&w=150&q=80', email: 'm.brun@ecole.edu' },
-  { id: 5, name: 'Jessica Tessier', subject: 'Français', photo: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=150&q=80', email: 'j.tessier@ecole.edu' },
-  { id: 6, name: 'David Legrand', subject: 'Informatique', photo: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=150&q=80', email: 'd.legrand@ecole.edu' },
-];
+const SUBJECT_HEX_COLORS: Record<string, string> = {
+  'Mathématiques': '#3b82f6',
+  'Français': '#a855f7',
+  'Anglais': '#f43f5e',
+  'Histoire-Geo': '#22d3ee',
+  'Hist-Géo': '#22d3ee',
+  'Histoire': '#22d3ee',
+  'Géographie': '#06b6d4',
+  'SVT': '#4ade80',
+  'Physique-Chimie': '#fbbf24',
+  'EPS': '#f472b6',
+  'Philosophie': '#7c3aed',
+  'Informatique': '#475569',
+  'Espagnol': '#e11d48',
+  'Allemand': '#4b5563',
+  'Arts Plastiques': '#ec4899',
+  'Musique': '#6366f1',
+  'Éducation Musicale': '#6366f1',
+  'Étude': '#14b8a6',
+  'EDHC': '#f97316',
+  'Sciences et Technologies': '#10b981',
+  'Sciences et Technologies (notions de base)': '#10b981'
+};
+
+export const mockTeachers: Teacher[] = [];
 
 export const mockClasses: ClassItem[] = [
-  // Collège - 6ème
-  { id: 1, name: '6ème 1', code: '6ème 1', students: 45, time: '07:30 - 13:30', color: 'bg-sky-100 text-sky-600' },
-  { id: 2, name: '6ème 2', code: '6ème 2', students: 42, time: '07:30 - 13:30', color: 'bg-sky-100 text-sky-600' },
-  
-  // Collège - 5ème
-  { id: 3, name: '5ème 1', code: '5ème 1', students: 40, time: '07:30 - 13:30', color: 'bg-yellow-100 text-yellow-600' },
-  { id: 4, name: '5ème 2', code: '5ème 2', students: 43, time: '07:30 - 13:30', color: 'bg-yellow-100 text-yellow-600' },
+  // Primaire
+  { id: 101, name: 'CP1', code: 'CP1', students: 40, time: '08:00 - 12:00', color: 'bg-emerald-100 text-emerald-600', section: 'Primaire' },
+  { id: 102, name: 'CP2', code: 'CP2', students: 42, time: '08:00 - 12:00', color: 'bg-emerald-100 text-emerald-600', section: 'Primaire' },
+  { id: 103, name: 'CE1', code: 'CE1', students: 38, time: '08:00 - 15:30', color: 'bg-teal-100 text-teal-600', section: 'Primaire' },
+  { id: 104, name: 'CE2', code: 'CE2', students: 39, time: '08:00 - 15:30', color: 'bg-teal-100 text-teal-600', section: 'Primaire' },
+  { id: 105, name: 'CM1', code: 'CM1', students: 45, time: '08:00 - 15:30', color: 'bg-cyan-100 text-cyan-600', section: 'Primaire' },
+  { id: 106, name: 'CM2', code: 'CM2', students: 41, time: '08:00 - 15:30', color: 'bg-cyan-100 text-cyan-600', section: 'Primaire' },
 
-  // Collège - 4ème
-  { id: 5, name: '4ème 1', code: '4ème 1', students: 38, time: '07:30 - 13:30', color: 'bg-cyan-100 text-cyan-600' },
-  { id: 6, name: '4ème 2', code: '4ème 2', students: 39, time: '07:30 - 13:30', color: 'bg-cyan-100 text-cyan-600' },
+  // Général - Collège
+  { id: 1, name: '6ème 1', code: '6ème 1', students: 45, time: '07:30 - 13:30', color: 'bg-sky-100 text-sky-600', section: 'Général' },
+  { id: 2, name: '6ème 2', code: '6ème 2', students: 42, time: '07:30 - 13:30', color: 'bg-sky-100 text-sky-600', section: 'Général' },
+  { id: 3, name: '5ème 1', code: '5ème 1', students: 40, time: '07:30 - 13:30', color: 'bg-yellow-100 text-yellow-600', section: 'Général' },
+  { id: 4, name: '5ème 2', code: '5ème 2', students: 43, time: '07:30 - 13:30', color: 'bg-yellow-100 text-yellow-600', section: 'Général' },
+  { id: 5, name: '4ème 1', code: '4ème 1', students: 38, time: '07:30 - 13:30', color: 'bg-cyan-100 text-cyan-600', section: 'Général' },
+  { id: 6, name: '4ème 2', code: '4ème 2', students: 39, time: '07:30 - 13:30', color: 'bg-cyan-100 text-cyan-600', section: 'Général' },
+  { id: 7, name: '3ème 1', code: '3ème 1', students: 35, time: '07:30 - 13:30', color: 'bg-purple-100 text-purple-600', section: 'Général' },
+  { id: 8, name: '3ème 2', code: '3ème 2', students: 36, time: '07:30 - 13:30', color: 'bg-purple-100 text-purple-600', section: 'Général' },
 
-  // Collège - 3ème
-  { id: 7, name: '3ème 1', code: '3ème 1', students: 35, time: '07:30 - 13:30', color: 'bg-purple-100 text-purple-600' },
-  { id: 8, name: '3ème 2', code: '3ème 2', students: 36, time: '07:30 - 13:30', color: 'bg-purple-100 text-purple-600' },
+  // Général - Lycée
+  { id: 9, name: 'Seconde C1', code: '2nde C1', students: 34, time: '07:30 - 17:00', color: 'bg-pink-100 text-pink-600', section: 'Général' },
+  { id: 10, name: 'Seconde C2', code: '2nde C2', students: 32, time: '07:30 - 17:00', color: 'bg-pink-100 text-pink-600', section: 'Général' },
+  { id: 11, name: 'Seconde A1', code: '2nde A1', students: 38, time: '07:30 - 17:00', color: 'bg-orange-100 text-orange-600', section: 'Général' },
+  { id: 12, name: 'Seconde A2', code: '2nde A2', students: 37, time: '07:30 - 17:00', color: 'bg-orange-100 text-orange-600', section: 'Général' },
+  { id: 13, name: 'Première D1', code: '1ère D1', students: 30, time: '07:30 - 18:00', color: 'bg-indigo-100 text-indigo-600', section: 'Général' },
+  { id: 14, name: 'Première D2', code: '1ère D2', students: 31, time: '07:30 - 18:00', color: 'bg-indigo-100 text-indigo-600', section: 'Général' },
+  { id: 15, name: 'Première A1', code: '1ère A1', students: 33, time: '07:30 - 18:00', color: 'bg-teal-100 text-teal-600', section: 'Général' },
+  { id: 16, name: 'Première A2', code: '1ère A2', students: 32, time: '07:30 - 18:00', color: 'bg-teal-100 text-teal-600', section: 'Général' },
+  { id: 17, name: 'Terminale D1', code: 'Tle D1', students: 28, time: '07:30 - 18:00', color: 'bg-rose-100 text-rose-600', section: 'Général' },
+  { id: 18, name: 'Terminale D2', code: 'Tle D2', students: 29, time: '07:30 - 18:00', color: 'bg-rose-100 text-rose-600', section: 'Général' },
+  { id: 19, name: 'Terminale A1', code: 'Tle A1', students: 30, time: '07:30 - 18:00', color: 'bg-emerald-100 text-emerald-600', section: 'Général' },
+  { id: 20, name: 'Terminale A2', code: 'Tle A2', students: 31, time: '07:30 - 18:00', color: 'bg-emerald-100 text-emerald-600', section: 'Général' },
 
-  // Lycée - Seconde
-  { id: 9, name: 'Seconde C1', code: '2nde C1', students: 34, time: '07:30 - 17:00', color: 'bg-pink-100 text-pink-600' },
-  { id: 10, name: 'Seconde C2', code: '2nde C2', students: 32, time: '07:30 - 17:00', color: 'bg-pink-100 text-pink-600' },
-  { id: 11, name: 'Seconde A1', code: '2nde A1', students: 38, time: '07:30 - 17:00', color: 'bg-orange-100 text-orange-600' },
-  { id: 12, name: 'Seconde A2', code: '2nde A2', students: 37, time: '07:30 - 17:00', color: 'bg-orange-100 text-orange-600' },
-
-  // Lycée - Première
-  { id: 13, name: 'Première D1', code: '1ère D1', students: 30, time: '07:30 - 18:00', color: 'bg-indigo-100 text-indigo-600' },
-  { id: 14, name: 'Première D2', code: '1ère D2', students: 31, time: '07:30 - 18:00', color: 'bg-indigo-100 text-indigo-600' },
-  { id: 15, name: 'Première A1', code: '1ère A1', students: 33, time: '07:30 - 18:00', color: 'bg-teal-100 text-teal-600' },
-  { id: 16, name: 'Première A2', code: '1ère A2', students: 32, time: '07:30 - 18:00', color: 'bg-teal-100 text-teal-600' },
-
-  // Lycée - Terminale
-  { id: 17, name: 'Terminale D1', code: 'Tle D1', students: 28, time: '07:30 - 18:00', color: 'bg-rose-100 text-rose-600' },
-  { id: 18, name: 'Terminale D2', code: 'Tle D2', students: 29, time: '07:30 - 18:00', color: 'bg-rose-100 text-rose-600' },
-  { id: 19, name: 'Terminale A1', code: 'Tle A1', students: 30, time: '07:30 - 18:00', color: 'bg-emerald-100 text-emerald-600' },
-  { id: 20, name: 'Terminale A2', code: 'Tle A2', students: 31, time: '07:30 - 18:00', color: 'bg-emerald-100 text-emerald-600' },
+  // Technique
+  { id: 201, name: 'Seconde G1', code: '2nde G1', students: 30, time: '07:30 - 18:00', color: 'bg-amber-100 text-amber-600', section: 'Technique' },
+  { id: 202, name: 'Seconde G2', code: '2nde G2', students: 28, time: '07:30 - 18:00', color: 'bg-amber-100 text-amber-600', section: 'Technique' },
+  { id: 204, name: 'Première G1', code: '1ère G1', students: 28, time: '07:30 - 18:00', color: 'bg-amber-100 text-amber-600', section: 'Technique' },
+  { id: 205, name: 'Première G2', code: '1ère G2', students: 26, time: '07:30 - 18:00', color: 'bg-amber-100 text-amber-600', section: 'Technique' },
+  { id: 207, name: 'Terminale G1', code: 'Tle G1', students: 25, time: '07:30 - 18:00', color: 'bg-amber-100 text-amber-600', section: 'Technique' },
+  { id: 208, name: 'Terminale G2', code: 'Tle G2', students: 24, time: '07:30 - 18:00', color: 'bg-amber-100 text-amber-600', section: 'Technique' },
 ];
 
 // Helper to generate a large list of students to simulate a real database
@@ -64,19 +87,33 @@ const generateBulkStudents = (count: number): Student[] => {
       const classNameLower = className.toLowerCase();
       const isSeniorClass = classNameLower.includes('première') || classNameLower.includes('premiere') || classNameLower.includes('terminal');
       
-      const baseSubjects = [
-        { name: 'Mathématiques', value: 20, average: 0, fill: '#3b82f6' },
-        { name: 'Physique-Chimie', value: 15, average: 0, fill: '#fbbf24' },
-        { name: 'SVT', value: 15, average: 0, fill: '#4ade80' },
-        { name: 'Français', value: 15, average: 0, fill: '#a855f7' },
-        { name: 'Histoire-Geo', value: 10, average: 0, fill: '#22d3ee' },
-        { name: 'Anglais', value: 10, average: 0, fill: '#f43f5e' },
-        { name: 'EDHC', value: 5, average: 0, fill: '#f97316' },
-        { name: 'EPS', value: 10, average: 0, fill: '#f472b6' }
-      ];
+      const classNameUpper = className.trim().toUpperCase();
+      const isPrimary = classNameUpper.startsWith('CP') || classNameUpper.startsWith('CE') || classNameUpper.startsWith('CM');
+      
+      let baseSubjects: any[] = [];
+      if (isPrimary) {
+          const subjectsList = getSubjectsForClass(className);
+          baseSubjects = subjectsList.map(name => ({
+              name,
+              value: 20,
+              average: 0,
+              fill: SUBJECT_HEX_COLORS[name] || '#3b82f6'
+          }));
+      } else {
+          baseSubjects = [
+            { name: 'Mathématiques', value: 20, average: 0, fill: '#3b82f6' },
+            { name: 'Physique-Chimie', value: 15, average: 0, fill: '#fbbf24' },
+            { name: 'SVT', value: 15, average: 0, fill: '#4ade80' },
+            { name: 'Français', value: 15, average: 0, fill: '#a855f7' },
+            { name: 'Histoire-Geo', value: 10, average: 0, fill: '#22d3ee' },
+            { name: 'Anglais', value: 10, average: 0, fill: '#f43f5e' },
+            { name: 'EDHC', value: 5, average: 0, fill: '#f97316' },
+            { name: 'EPS', value: 10, average: 0, fill: '#f472b6' }
+          ];
 
-      if (isSeniorClass) {
-          baseSubjects.push({ name: 'Philosophie', value: 15, average: 0, fill: '#7c3aed' });
+          if (isSeniorClass) {
+              baseSubjects.push({ name: 'Philosophie', value: 15, average: 0, fill: '#7c3aed' });
+          }
       }
 
     students.push({
@@ -110,6 +147,37 @@ const generateBulkStudents = (count: number): Student[] => {
 
 // Base manual students (High detail)
 const manualStudents: Student[] = [
+  {
+    id: 'p1',
+    name: 'Kouassi Daniel',
+    class: 'CM2',
+    photoUrl: 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=150&q=80',
+    studentId: '2024-CM2-1001',
+    parentPhone: '07 01 02 03 04',
+    birthDate: '12 Mars 2013',
+    absences: 1,
+    assignedStatus: 'affecte',
+    attendanceHistory: [],
+    performance: [
+      { name: 'Sep', studentScore: 15, classAverage: 0 },
+      { name: 'Oct', studentScore: 16, classAverage: 0 },
+      { name: 'Nov', studentScore: 17, classAverage: 0 },
+      { name: 'Dec', studentScore: 16.5, classAverage: 0 },
+    ],
+    subjects: [
+      { name: 'Français', value: 20, average: 0, fill: '#a855f7' },
+      { name: 'Mathématiques', value: 20, average: 0, fill: '#3b82f6' },
+      { name: 'Histoire', value: 15, average: 0, fill: '#22d3ee' },
+      { name: 'Géographie', value: 15, average: 0, fill: '#06b6d4' },
+      { name: 'EDHC', value: 10, average: 0, fill: '#f97316' },
+      { name: 'Sciences et Technologies', value: 15, average: 0, fill: '#10b981' },
+      { name: 'Arts Plastiques', value: 10, average: 0, fill: '#ec4899' },
+      { name: 'Éducation Musicale', value: 10, average: 0, fill: '#6366f1' }
+    ],
+    activities: [
+      { id: '1', name: 'Lecture', date: "Aujourd'hui, 09:00", amount: '17/20', type: 'positive', icon: 'grade', categoryColor: 'bg-indigo-50 text-indigo-600' }
+    ]
+  },
   {
     id: '1',
     name: 'Alice Martin',
@@ -170,6 +238,7 @@ const manualStudents: Student[] = [
     ],
     subjects: [
       { name: 'Mathématiques', value: 20, average: 0, fill: '#3b82f6' }, 
+      { name: 'Physique-Chimie', value: 15, average: 0, fill: '#fbbf24' },
       { name: 'Français', value: 20, average: 0, fill: '#a855f7' }, 
       { name: 'Histoire-Geo', value: 15, average: 0, fill: '#22d3ee' }, 
       { name: 'Anglais', value: 15, average: 0, fill: '#f43f5e' },
@@ -222,5 +291,6 @@ const manualStudents: Student[] = [
 
 // Base students
 export const mockStudents: Student[] = [
-    ...manualStudents
+    ...manualStudents,
+    ...generateBulkStudents(120)
 ];

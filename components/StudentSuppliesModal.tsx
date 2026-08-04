@@ -53,13 +53,18 @@ export const StudentSuppliesModal: React.FC<StudentSuppliesModalProps> = ({
     loadSupplies();
 
     const handleUpdate = (e: any) => {
-      if (e?.detail?.className === className || !e?.detail?.className) {
+      const updatedClass = e?.detail?.className;
+      if (!updatedClass || (className && updatedClass.trim().toLowerCase() === className.trim().toLowerCase())) {
         loadSupplies();
       }
     };
 
     window.addEventListener('supplies-updated', handleUpdate);
-    return () => window.removeEventListener('supplies-updated', handleUpdate);
+    window.addEventListener('storage', loadSupplies);
+    return () => {
+      window.removeEventListener('supplies-updated', handleUpdate);
+      window.removeEventListener('storage', loadSupplies);
+    };
   }, [className]);
 
   useEffect(() => {
@@ -117,40 +122,24 @@ export const StudentSuppliesModal: React.FC<StudentSuppliesModalProps> = ({
           <div className="w-12 h-1.5 bg-gray-200 rounded-full mx-auto mt-3 mb-1 md:hidden shrink-0" />
 
           {/* Header */}
-          <div className="p-6 pb-4 border-b border-gray-100 flex justify-between items-start shrink-0 bg-white text-slate-800">
-            <div>
-              <h2 className="text-xl md:text-2xl font-black text-slate-900 flex items-center gap-2.5">
-                <ShoppingBag className="w-6 h-6 text-sky-600" />
-                Liste des Fournitures Scolaires
+          <div className="p-4 sm:p-6 pb-4 border-b border-gray-100 flex justify-between items-center shrink-0 bg-white text-slate-800">
+            <div className="min-w-0 flex-1 mr-3">
+              <h2 className="text-base sm:text-xl md:text-2xl font-black text-slate-900 flex items-center gap-2">
+                <ShoppingBag className="w-5 h-5 sm:w-6 sm:h-6 text-sky-600 shrink-0" />
+                <span className="truncate">Liste des Fournitures Scolaires</span>
               </h2>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-[10px] sm:text-xs text-gray-500 mt-0.5 sm:mt-1 truncate">
                 Matériel et manuels exigés pour l'année scolaire ({className})
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 onClick={onClose}
                 className="p-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-full transition-colors"
               >
-                <X size={20} />
+                <X size={18} className="sm:w-5 sm:h-5" />
               </button>
-            </div>
-          </div>
-
-          {/* Progress Banner */}
-          <div className="px-6 py-3 bg-sky-50 border-b border-sky-100 flex items-center justify-between gap-4 shrink-0">
-            <div className="flex-1">
-              <div className="flex justify-between items-center text-xs font-bold text-sky-900 mb-1">
-                <span>Progression des achats</span>
-                <span>{acquiredCount} / {totalCount} fournis ({progressPercent}%)</span>
-              </div>
-              <div className="w-full bg-sky-200 h-2 rounded-full overflow-hidden">
-                <div
-                  className="bg-sky-600 h-full transition-all duration-500 rounded-full"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
             </div>
           </div>
 
@@ -168,13 +157,13 @@ export const StudentSuppliesModal: React.FC<StudentSuppliesModalProps> = ({
               </div>
             ) : (
               Object.entries(suppliesBySubject).map(([subject, items]) => (
-                <div key={subject} className="bg-gray-50/80 rounded-2xl p-4 border border-gray-100">
-                  <div className="flex items-center justify-between mb-3 border-b border-gray-200/60 pb-2">
+                <div key={subject} className="mb-8 last:mb-0">
+                  <div className="flex items-center justify-between mb-4">
                     <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
                       <BookOpen size={16} className="text-sky-600" />
                       {subject}
                     </h3>
-                    <span className="text-[11px] font-semibold text-gray-500 bg-white px-2 py-0.5 rounded-full border border-gray-200">
+                    <span className="text-[11px] font-semibold text-gray-500 bg-gray-50 px-2 py-0.5 rounded-full border border-gray-200">
                       {items.length} article{items.length > 1 ? 's' : ''}
                     </span>
                   </div>
@@ -186,16 +175,16 @@ export const StudentSuppliesModal: React.FC<StudentSuppliesModalProps> = ({
                         <div
                           key={supply.id}
                           onClick={() => togglePurchased(supply.id)}
-                          className={`p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
+                          className={`py-2.5 transition-all cursor-pointer flex items-start gap-3 group ${
                             isAcquired
-                              ? 'bg-emerald-50/60 border-emerald-200 text-slate-700 line-through opacity-80'
-                              : 'bg-white border-gray-200 hover:border-sky-300 hover:shadow-sm text-slate-900'
+                              ? 'text-slate-500 line-through opacity-70'
+                              : 'text-slate-900'
                           }`}
                         >
                           <button
                             type="button"
                             className={`mt-0.5 shrink-0 transition-colors ${
-                              isAcquired ? 'text-emerald-600' : 'text-gray-300 hover:text-sky-500'
+                              isAcquired ? 'text-emerald-500' : 'text-gray-300 group-hover:text-sky-500'
                             }`}
                           >
                             {isAcquired ? <CheckCircle2 size={20} /> : <Circle size={20} />}
@@ -240,15 +229,20 @@ export const StudentSuppliesModal: React.FC<StudentSuppliesModalProps> = ({
             )}
           </div>
 
-          {/* Footer Note */}
-          <div className="p-4 border-t border-gray-100 bg-gray-50 flex items-center justify-between text-xs text-gray-500 shrink-0">
-            <span className="italic">Cochez les fournitures au fur et à mesure de vos achats.</span>
-            <button
-              onClick={onClose}
-              className="bg-sky-600 text-white font-bold px-4 py-2 rounded-xl hover:bg-sky-700 transition-colors"
-            >
-              Fermer
-            </button>
+          {/* Progress Banner (Bottom) */}
+          <div className="p-6 bg-white border-t border-gray-100 flex items-center justify-between gap-4 shrink-0">
+            <div className="flex-1">
+              <div className="flex justify-between items-center text-xs font-bold text-slate-700 mb-2">
+                <span>Progression des achats</span>
+                <span className="text-sky-600">{acquiredCount} / {totalCount} fournis ({progressPercent}%)</span>
+              </div>
+              <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+                <div
+                  className="bg-sky-600 h-full transition-all duration-500 rounded-full"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+            </div>
           </div>
         </motion.div>
       </div>

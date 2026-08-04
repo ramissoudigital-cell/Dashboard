@@ -5,21 +5,79 @@ interface ClassResultsCardProps {
     maxAverage: number;
     classAverage: number;
     canEditDirectorSection?: boolean;
+    faitA?: string;
+    onFaitAChange?: (val: string) => void;
+    faitLe?: string;
+    onFaitLeChange?: (val: string) => void;
+    directorName?: string;
+    onDirectorNameChange?: (val: string) => void;
+    signatureText?: string;
+    onSignatureTextChange?: (val: string) => void;
+    stampImage?: string | null;
+    onStampImageChange?: (val: string | null) => void;
 }
 
-export const ClassResultsCard: React.FC<ClassResultsCardProps> = ({ minAverage, maxAverage, classAverage, canEditDirectorSection = true }) => {
-    const [faitA, setFaitA] = useState('');
-    const [faitLe, setFaitLe] = useState('');
-    const [directorName, setDirectorName] = useState('');
-    const [signatureText, setSignatureText] = useState('');
-    const [stampImage, setStampImage] = useState<string | null>(null);
+export const ClassResultsCard: React.FC<ClassResultsCardProps> = ({ 
+    minAverage, 
+    maxAverage, 
+    classAverage, 
+    canEditDirectorSection = true,
+    faitA: propFaitA,
+    onFaitAChange,
+    faitLe: propFaitLe,
+    onFaitLeChange,
+    directorName: propDirectorName,
+    onDirectorNameChange,
+    signatureText: propSignatureText,
+    onSignatureTextChange,
+    stampImage: propStampImage,
+    onStampImageChange
+}) => {
+    const [localFaitA, setLocalFaitA] = useState('');
+    const [localFaitLe, setLocalFaitLe] = useState('');
+    const [localDirectorName, setLocalDirectorName] = useState('');
+    const [localSignatureText, setLocalSignatureText] = useState('');
+    const [localStampImage, setLocalStampImage] = useState<string | null>(null);
+
+    const [isEditingSignature, setIsEditingSignature] = useState(false);
+
+    const faitA = propFaitA !== undefined ? propFaitA : localFaitA;
+    const faitLe = propFaitLe !== undefined ? propFaitLe : localFaitLe;
+    const directorName = propDirectorName !== undefined ? propDirectorName : localDirectorName;
+    const signatureText = propSignatureText !== undefined ? propSignatureText : localSignatureText;
+    const stampImage = propStampImage !== undefined ? propStampImage : localStampImage;
+
+    const handleFaitAChange = (val: string) => {
+        if (onFaitAChange) onFaitAChange(val);
+        else setLocalFaitA(val);
+    };
+
+    const handleFaitLeChange = (val: string) => {
+        if (onFaitLeChange) onFaitLeChange(val);
+        else setLocalFaitLe(val);
+    };
+
+    const handleDirectorNameChange = (val: string) => {
+        if (onDirectorNameChange) onDirectorNameChange(val);
+        else setLocalDirectorName(val);
+    };
+
+    const handleSignatureTextChange = (val: string) => {
+        if (onSignatureTextChange) onSignatureTextChange(val);
+        else setLocalSignatureText(val);
+    };
+
+    const handleStampImageChange = (val: string | null) => {
+        if (onStampImageChange) onStampImageChange(val);
+        else setLocalStampImage(val);
+    };
 
     const handleStampUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (file) {
             const reader = new FileReader();
             reader.onloadend = () => {
-                setStampImage(reader.result as string);
+                handleStampImageChange(reader.result as string);
             };
             reader.readAsDataURL(file);
         }
@@ -65,7 +123,7 @@ export const ClassResultsCard: React.FC<ClassResultsCardProps> = ({ minAverage, 
                     <input 
                         type="text"
                         value={faitA}
-                        onChange={(e) => setFaitA(e.target.value)}
+                        onChange={(e) => handleFaitAChange(e.target.value)}
                         disabled={!canEditDirectorSection}
                         placeholder="......................................."
                         className="bg-transparent text-center outline-none focus:border-b focus:border-sky-500 font-medium text-slate-700 max-w-[130px] px-1 py-0 placeholder:text-slate-400 disabled:cursor-not-allowed"
@@ -74,7 +132,7 @@ export const ClassResultsCard: React.FC<ClassResultsCardProps> = ({ minAverage, 
                     <input 
                         type="text"
                         value={faitLe}
-                        onChange={(e) => setFaitLe(e.target.value)}
+                        onChange={(e) => handleFaitLeChange(e.target.value)}
                         disabled={!canEditDirectorSection}
                         placeholder="........................."
                         className="bg-transparent text-center outline-none focus:border-b focus:border-sky-500 font-medium text-slate-700 max-w-[100px] px-1 py-0 placeholder:text-slate-400 disabled:cursor-not-allowed"
@@ -91,7 +149,7 @@ export const ClassResultsCard: React.FC<ClassResultsCardProps> = ({ minAverage, 
                             <img src={stampImage} alt="Cachet / Signature" className="max-h-full max-w-full object-contain" />
                             {canEditDirectorSection && (
                                 <button 
-                                    onClick={() => setStampImage(null)}
+                                    onClick={() => handleStampImageChange(null)}
                                     className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-0.5 text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"
                                     title="Supprimer l'image"
                                 >
@@ -99,11 +157,37 @@ export const ClassResultsCard: React.FC<ClassResultsCardProps> = ({ minAverage, 
                                 </button>
                             )}
                         </div>
+                    ) : signatureText && signatureText.trim() !== '' && !isEditingSignature ? (
+                        <div 
+                            onClick={() => canEditDirectorSection && setIsEditingSignature(true)}
+                            className={`w-full h-full flex flex-col items-center justify-center p-1 cursor-pointer group ${canEditDirectorSection ? 'hover:bg-sky-50/60' : ''}`}
+                            title={canEditDirectorSection ? "Cliquer pour modifier la signature" : undefined}
+                        >
+                            <span 
+                                style={{ fontFamily: "'Brush Script MT', 'Caveat', 'Cedarville Cursive', cursive" }} 
+                                className="text-2xl font-bold text-blue-900 -rotate-2 select-none"
+                            >
+                                {signatureText}
+                            </span>
+                            {canEditDirectorSection && (
+                                <span className="text-[9px] text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    (Cliquer pour modifier)
+                                </span>
+                            )}
+                        </div>
                     ) : (
                         <div className="w-full h-full relative flex items-center justify-center">
                             <textarea
                                 value={signatureText}
-                                onChange={(e) => setSignatureText(e.target.value)}
+                                onChange={(e) => handleSignatureTextChange(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        setIsEditingSignature(false);
+                                    }
+                                }}
+                                onBlur={() => setIsEditingSignature(false)}
+                                autoFocus={isEditingSignature}
                                 disabled={!canEditDirectorSection}
                                 placeholder="(Emplacement signature & cachet)"
                                 className="w-full h-full bg-transparent resize-none p-2 text-center text-[12px] font-serif italic text-slate-800 outline-none placeholder:text-slate-400 placeholder:italic placeholder:text-[11px] disabled:cursor-not-allowed"
@@ -123,7 +207,7 @@ export const ClassResultsCard: React.FC<ClassResultsCardProps> = ({ minAverage, 
                     <input 
                         type="text"
                         value={directorName}
-                        onChange={(e) => setDirectorName(e.target.value)}
+                        onChange={(e) => handleDirectorNameChange(e.target.value)}
                         disabled={!canEditDirectorSection}
                         placeholder="..........................................."
                         className="bg-transparent text-center outline-none focus:border-b focus:border-sky-500 font-semibold text-slate-800 max-w-[150px] px-1 py-0 placeholder:text-slate-400 disabled:cursor-not-allowed"

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { PenLine, Trash2, Shield, Globe, Award, Sparkles, PhoneCall, Phone, AlertTriangle, UserCheck, Wifi, Eye } from 'lucide-react';
+import { PenLine, Trash2, Shield, Globe, Award, Sparkles, PhoneCall, Phone, AlertTriangle, UserCheck, Wifi, Eye, CheckCircle2, CreditCard, Clock, ArrowRight, MessageSquare, Send } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Student } from '../types';
 import { getCountryConfig } from '../data/countries';
@@ -10,6 +10,8 @@ interface StudentCardSliderProps {
   onDelete?: () => void;
   readOnly?: boolean;
   schoolName?: string;
+  onNavigate?: (page: string) => void;
+  hideTuitionCard?: boolean;
 }
 
 export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
@@ -17,21 +19,97 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
   onEdit,
   onDelete,
   readOnly = false,
-  schoolName = 'Collège Fatoumata'
+  schoolName = 'Collège Fatoumata',
+  onNavigate,
+  hideTuitionCard = false
 }) => {
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
 
+  const totalCards = hideTuitionCard ? 3 : 4;
+
   const countryConfig = getCountryConfig(student.country || student.nationality || "Côte d'Ivoire");
   const nationalityLabel = student.nationality || countryConfig.nationality;
 
+  const goToCroissancePage = (e?: React.MouseEvent) => {
+    if (e) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+    if (student) {
+      if (student.id) {
+        localStorage.setItem('insights_target_student', String(student.id));
+      }
+      if (student.class) {
+        localStorage.setItem('insights_target_class', String(student.class));
+      }
+    }
+    if (onNavigate) {
+      onNavigate('insights');
+    }
+    window.dispatchEvent(new CustomEvent('navigate-to-page', { detail: 'insights' }));
+    window.dispatchEvent(new CustomEvent('navigate', { detail: 'insights' }));
+  };
+
   const nextCard = () => {
-    setActiveIndex((prev) => (prev + 1) % 3);
+    setActiveIndex((prev) => (prev + 1) % totalCards);
   };
 
   const prevCard = () => {
-    setActiveIndex((prev) => (prev - 1 + 3) % 3);
+    setActiveIndex((prev) => (prev - 1 + totalCards) % totalCards);
   };
+
+  const getTuitionInfo = (std: Student) => {
+    let customRates: Record<string, number> = {};
+    try {
+      const savedRates = localStorage.getItem('school_db_tuition_rates');
+      if (savedRates) customRates = JSON.parse(savedRates);
+    } catch (e) {}
+
+    const cls = (std.class || '').toLowerCase().trim();
+    let defaultTotal = 90000;
+    if (cls.includes('3ème') || cls.includes('3eme') || cls.includes('3e')) {
+      defaultTotal = 100000;
+    } else if (
+      cls.includes('2nde') || cls.includes('seconde') ||
+      cls.includes('1ère') || cls.includes('1ere') || cls.includes('1e') ||
+      cls.includes('tle') || cls.includes('terminale')
+    ) {
+      defaultTotal = 110000;
+    }
+
+    let total = defaultTotal;
+    if (cls.includes('6ème') || cls.includes('6eme') || cls.includes('6e')) total = customRates['6ème'] ?? defaultTotal;
+    else if (cls.includes('5ème') || cls.includes('5eme') || cls.includes('5e')) total = customRates['5ème'] ?? defaultTotal;
+    else if (cls.includes('4ème') || cls.includes('4eme') || cls.includes('4e')) total = customRates['4ème'] ?? defaultTotal;
+    else if (cls.includes('3ème') || cls.includes('3eme') || cls.includes('3e')) total = customRates['3ème'] ?? defaultTotal;
+    else if (cls.includes('2nde') || cls.includes('seconde')) total = customRates['2nde'] ?? defaultTotal;
+    else if (cls.includes('1ère') || cls.includes('1ere') || cls.includes('1e')) total = customRates['1ère'] ?? defaultTotal;
+    else if (cls.includes('tle') || cls.includes('terminale')) total = customRates['Tle'] ?? defaultTotal;
+
+    let paid = (std as any).tuitionPaid ?? 0;
+    try {
+      const savedPayments = localStorage.getItem('school_db_financials');
+      if (savedPayments) {
+        const payments = JSON.parse(savedPayments);
+        if (payments[std.id] !== undefined) {
+          paid = payments[std.id];
+        }
+      }
+    } catch (e) {}
+
+    if ((std as any).tuitionTotal) {
+      total = (std as any).tuitionTotal;
+    }
+
+    const remainder = Math.max(0, total - paid);
+    const isSolde = paid >= total;
+    const percentage = Math.min(100, Math.round((paid / (total || 1)) * 100));
+
+    return { total, paid, remainder, isSolde, percentage };
+  };
+
+  const tuitionInfo = getTuitionInfo(student);
 
   const getCardTheme = (className: string) => {
     const c = (className || '').toLowerCase();
@@ -60,16 +138,16 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
         genderBg: 'bg-slate-100 border-slate-200 text-slate-700'
       };
     }
-    if (c.includes('2nde') || c.includes('seconde') || c.includes('1ère') || c.includes('première')) {
+    if (c.includes('2nde') || c.includes('seconde') || c.includes('1ère') || c.includes('première') || c.includes('1ere')) {
       return {
         bgMain: 'bg-sky-400',
         bgAccent: 'bg-white',
         border1: 'border-sky-50',
         border2: 'border-sky-50/50',
-        textRight: 'text-[#38BDF8]',
-        pillBg: 'bg-sky-100 text-sky-800 border-sky-200',
-        photoBorder: 'border-slate-200',
-        genderBg: 'bg-slate-100 border-slate-200 text-slate-700'
+        textRight: 'text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]',
+        pillBg: 'bg-white/20 text-white border-white/40 backdrop-blur-md drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)]',
+        photoBorder: 'border-white/50',
+        genderBg: 'bg-white/20 text-white border-white/40 backdrop-blur-md'
       };
     }
     if (c.includes('tle') || c.includes('terminale')) {
@@ -106,6 +184,8 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
         return 'Carte de Nationalité';
       case 2:
         return 'Carte d\'Urgence';
+      case 3:
+        return 'Situation Scolarité';
       default:
         return 'Carte Étudiant';
     }
@@ -120,7 +200,7 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
             {getCardTitle()}
           </h2>
           <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700">
-            {activeIndex + 1} / 3
+            {activeIndex + 1} / 4
           </span>
         </div>
 
@@ -173,6 +253,7 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
               >
                 {(() => {
                   const isTerminale = (student.class || '').toLowerCase().includes('tle') || (student.class || '').toLowerCase().includes('terminale');
+                  const isSecondeOrPremiere = (student.class || '').toLowerCase().includes('2nde') || (student.class || '').toLowerCase().includes('seconde') || (student.class || '').toLowerCase().includes('1ère') || (student.class || '').toLowerCase().includes('1ere') || (student.class || '').toLowerCase().includes('première') || (student.class || '').toLowerCase().includes('premiere');
                   
                   return (
                     <>
@@ -186,6 +267,57 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
                           }}
                         >
                           <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none"></div>
+                        </div>
+                      ) : isSecondeOrPremiere ? (
+                        <div className="absolute inset-0 bg-[#2563eb]">
+                          <svg className="absolute inset-0 w-full h-full" viewBox="0 0 440 277" preserveAspectRatio="none">
+                            <defs>
+                              <linearGradient id="base-bg-blue" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stopColor="#2563eb" /> 
+                                <stop offset="40%" stopColor="#3b82f6" />
+                                <stop offset="70%" stopColor="#60a5fa" />
+                                <stop offset="100%" stopColor="#bfdbfe" />
+                              </linearGradient>
+
+                              <linearGradient id="beam1-blue" x1="0" y1="180" x2="220" y2="0" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stopColor="#dbeafe" stopOpacity="0.9" />
+                                <stop offset="100%" stopColor="#ffffff" stopOpacity="0.1" />
+                              </linearGradient>
+
+                              <linearGradient id="beam2-blue" x1="0" y1="277" x2="300" y2="0" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stopColor="#1e3a8a" stopOpacity="1" />
+                                <stop offset="50%" stopColor="#2563eb" stopOpacity="0.7" />
+                                <stop offset="100%" stopColor="#60a5fa" stopOpacity="0" />
+                              </linearGradient>
+
+                              <radialGradient id="top-left-texture-blue" cx="20%" cy="20%" r="40%">
+                                <stop offset="0%" stopColor="#dbeafe" stopOpacity="0.7" />
+                                <stop offset="100%" stopColor="#dbeafe" stopOpacity="0" />
+                              </radialGradient>
+
+                              <pattern id="halftone-dots-blue" x="0" y="0" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                                <circle cx="2" cy="2" r="1.5" fill="#1e3a8a" opacity="0.4" />
+                              </pattern>
+
+                              <linearGradient id="dot-mask-blue" x1="0%" y1="0%" x2="100%" y2="0%">
+                                <stop offset="60%" stopColor="transparent" />
+                                <stop offset="100%" stopColor="black" />
+                              </linearGradient>
+                            </defs>
+
+                            <rect width="440" height="277" fill="url(#base-bg-blue)" />
+                            <rect width="440" height="277" fill="url(#halftone-dots-blue)" mask="url(#dot-mask-blue)" />
+                            <rect width="440" height="277" fill="url(#top-left-texture-blue)" style={{ mixBlendMode: 'screen' }} />
+                            <path d="M 0,180 L 300,277 L 0,277 Z" fill="#1e3a8a" opacity="0.85" style={{ mixBlendMode: 'multiply' }} />
+                            <polygon points="0,170 230,0 300,0 0,220" fill="url(#beam1-blue)" style={{ mixBlendMode: 'overlay' }} />
+                            <polygon points="0,180 230,0 240,0 0,190" fill="#60a5fa" opacity="0.7" />
+                            <path d="M 0,277 L 280,0 L 360,0 L 150,277 Z" fill="url(#beam2-blue)" style={{ mixBlendMode: 'hard-light' }} opacity="0.8" />
+                            <path d="M 120,277 C 220,200 240,100 180,-10 C 130,80 90,180 -20,240 Z" fill="#93c5fd" opacity="0.4" style={{ mixBlendMode: 'screen' }} />
+                            <path d="M 0,220 Q 100,210 200,240 T 440,230" fill="none" stroke="#bfdbfe" strokeWidth="2" opacity="0.4" style={{ mixBlendMode: 'overlay' }} />
+                            <path d="M 0,240 Q 120,230 220,260 T 440,250" fill="none" stroke="#dbeafe" strokeWidth="1.5" opacity="0.3" style={{ mixBlendMode: 'overlay' }} />
+                            <rect width="440" height="2" fill="white" opacity="0.2" />
+                          </svg>
+                          <div className="absolute inset-0 shadow-[inset_0_0_15px_rgba(255,255,255,0.15)] rounded-3xl pointer-events-none border border-white/20"></div>
                         </div>
                       ) : (
                         <>
@@ -201,12 +333,12 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
                       )}
 
                       {/* Content Layer */}
-                      <div className={`relative z-10 w-full h-full p-5 flex flex-col justify-between ${isTerminale ? 'text-white' : 'text-white'}`}>
+                      <div className={`relative z-10 w-full h-full p-5 flex flex-col justify-between ${isTerminale || isSecondeOrPremiere ? 'text-white' : 'text-white'}`}>
 
                   {/* Top Row */}
                   <div className="flex justify-between items-start">
                     <div>
-                      <h3 className={`${isTerminale ? 'text-white' : 'text-slate-800 md:text-white'} font-bold text-xs md:text-sm tracking-wider pt-1 uppercase drop-shadow-sm`}>
+                      <h3 className={`${isTerminale || isSecondeOrPremiere ? 'text-white' : 'text-slate-800 md:text-white'} font-bold text-xs md:text-sm tracking-wider pt-1 uppercase drop-shadow-sm`}>
                         {schoolName}
                       </h3>
                       <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-600/90 text-white border border-white/20 mt-1 shadow-sm">
@@ -233,17 +365,17 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
                   <div className="flex justify-between items-end">
                     <div>
                       <div className="mb-2">
-                        <p className={`${isTerminale ? 'text-white/80' : 'text-slate-800 md:text-white/75'} text-[9px] font-bold tracking-widest uppercase mb-0.5`}>MATRICULE</p>
-                        <p className={`${isTerminale ? 'text-white' : 'text-slate-800 md:text-white'} font-mono font-bold text-sm md:text-base tracking-wider drop-shadow-sm`}>
+                        <p className={`${isTerminale || isSecondeOrPremiere ? 'text-white/80' : 'text-slate-800 md:text-white/75'} text-[9px] font-bold tracking-widest uppercase mb-0.5`}>MATRICULE</p>
+                        <p className={`${isTerminale || isSecondeOrPremiere ? 'text-white' : 'text-slate-800 md:text-white'} font-mono font-bold text-sm md:text-base tracking-wider drop-shadow-sm`}>
                           {student.studentId}
                         </p>
                       </div>
                       <div className="flex gap-4">
                         <div>
-                          <p className={`${isTerminale ? 'text-white/80' : 'text-slate-800 md:text-white/75'} text-[9px] font-bold tracking-widest uppercase mb-0.5`}>NÉ(E) LE</p>
-                          <p className={`${isTerminale ? 'text-white' : 'text-slate-800 md:text-white'} font-bold text-xs md:text-sm drop-shadow-sm leading-tight`}>{student.birthDate}</p>
-                          <p className={`${isTerminale ? 'text-white/80' : 'text-slate-800 md:text-white/75'} text-[9px] font-bold tracking-widest uppercase mt-1.5 mb-0.5`}>LIEU DE NAISSANCE</p>
-                          <p className={`${isTerminale ? 'text-white' : 'text-slate-800 md:text-white'} font-bold text-[11px] md:text-xs drop-shadow-sm leading-tight truncate max-w-[130px]`}>
+                          <p className={`${isTerminale || isSecondeOrPremiere ? 'text-white/80' : 'text-slate-800 md:text-white/75'} text-[9px] font-bold tracking-widest uppercase mb-0.5`}>NÉ(E) LE</p>
+                          <p className={`${isTerminale || isSecondeOrPremiere ? 'text-white' : 'text-slate-800 md:text-white'} font-bold text-xs md:text-sm drop-shadow-sm leading-tight`}>{student.birthDate}</p>
+                          <p className={`${isTerminale || isSecondeOrPremiere ? 'text-white/80' : 'text-slate-800 md:text-white/75'} text-[9px] font-bold tracking-widest uppercase mt-1.5 mb-0.5`}>LIEU DE NAISSANCE</p>
+                          <p className={`${isTerminale || isSecondeOrPremiere ? 'text-white' : 'text-slate-800 md:text-white'} font-bold text-[11px] md:text-xs drop-shadow-sm leading-tight truncate max-w-[130px]`}>
                             {student.birthPlace || 'Abidjan'}
                           </p>
                         </div>
@@ -518,6 +650,152 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
                 </div>
               </motion.div>
             )}
+
+            {activeIndex === 3 && !hideTuitionCard && (
+              /* CARD 4: SITUATION SCOLARITÉ / FRAIS D'ÉTUDES */
+              <motion.div
+                key="card-tuition"
+                initial={{ opacity: 0, x: 60 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -60 }}
+                transition={{ duration: 0.3, ease: 'easeOut' }}
+                drag="x"
+                dragConstraints={{ left: 0, right: 0 }}
+                dragElastic={0.2}
+                onDragEnd={(_, info) => {
+                  if (info.offset.x < -30) nextCard();
+                  if (info.offset.x > 30) prevCard();
+                }}
+                className="absolute inset-0 w-full h-full rounded-3xl overflow-hidden shadow-2xl bg-[#BFDBFE] text-slate-900 border-2 border-blue-300"
+              >
+                {/* Background decorative gradients */}
+                <div className="absolute top-0 right-0 w-48 h-48 bg-blue-400/20 rounded-full filter blur-2xl pointer-events-none"></div>
+                <div className="absolute bottom-0 left-0 w-40 h-40 bg-indigo-400/20 rounded-full filter blur-xl pointer-events-none"></div>
+
+                {/* Content Layer */}
+                <div className="relative z-10 w-full h-full p-3.5 md:p-4 flex flex-col justify-between">
+                  {/* Header */}
+                  <div className="flex justify-between items-center border-b border-blue-300/80 pb-1.5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-full bg-blue-700 text-white flex items-center justify-center shrink-0 shadow-sm">
+                        {tuitionInfo.isSolde ? <CheckCircle2 size={16} /> : <CreditCard size={16} />}
+                      </div>
+                      <div>
+                        <h3 className="text-blue-950 font-black text-xs md:text-sm tracking-wider uppercase">
+                          SITUATION SCOLARITÉ
+                        </h3>
+                        <p className="text-blue-800 font-bold text-[8px] md:text-[9px] uppercase">
+                          ANNÉE SCOLAIRE 2025-2026
+                        </p>
+                      </div>
+                    </div>
+
+                    <span className={`inline-flex items-center gap-1 text-[9px] font-black uppercase px-2.5 py-0.5 rounded-full shadow-sm text-white ${
+                      tuitionInfo.isSolde 
+                        ? 'bg-emerald-600' 
+                        : 'bg-rose-600 animate-pulse'
+                    }`}>
+                      {tuitionInfo.isSolde ? (
+                        <>
+                          <CheckCircle2 size={10} />
+                          <span>SOLDÉ</span>
+                        </>
+                      ) : (
+                        <>
+                          <Clock size={10} />
+                          <span>RESTE SCOLARITÉ</span>
+                        </>
+                      )}
+                    </span>
+                  </div>
+
+                  {/* Middle Section: Financial Amounts & Progress Box */}
+                  <div className="my-1 bg-white/95 backdrop-blur-sm rounded-2xl p-2.5 md:p-3 border border-blue-200 shadow-sm">
+                    <div className="flex justify-between items-end mb-1.5">
+                      <div>
+                        <p className="text-slate-500 text-[8px] md:text-[9px] font-black uppercase tracking-wider">
+                          TOTALE
+                        </p>
+                        <p className="text-slate-900 font-mono font-bold text-xs md:text-sm">
+                          {tuitionInfo.total.toLocaleString()} FCFA
+                        </p>
+                      </div>
+
+                      <div className="text-center">
+                        <p className="text-emerald-700 text-[8px] md:text-[9px] font-black uppercase tracking-wider">
+                          DÉJÀ PAYÉ
+                        </p>
+                        <p className="text-emerald-700 font-mono font-black text-xs md:text-sm">
+                          {tuitionInfo.paid.toLocaleString()} FCFA
+                        </p>
+                      </div>
+
+                      <div className="text-right">
+                        <p className={`${tuitionInfo.isSolde ? 'text-emerald-700' : 'text-rose-700'} text-[8px] md:text-[9px] font-black uppercase tracking-wider`}>
+                          RESTE
+                        </p>
+                        <p className={`${tuitionInfo.isSolde ? 'text-emerald-700' : 'text-rose-700'} font-mono font-black text-xs md:text-sm`}>
+                          {tuitionInfo.remainder.toLocaleString()} FCFA
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Progress Bar */}
+                    <div className="w-full bg-slate-200 rounded-full h-2 p-0.5 border border-slate-300/60 overflow-hidden">
+                      <div 
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          tuitionInfo.isSolde 
+                            ? 'bg-gradient-to-r from-emerald-500 to-teal-500' 
+                            : 'bg-gradient-to-r from-blue-600 to-emerald-500'
+                        }`}
+                        style={{ width: `${tuitionInfo.percentage}%` }}
+                      />
+                    </div>
+
+                    <div className="flex justify-between items-center mt-1 text-[9px] font-bold">
+                      <span className="text-slate-600">Payé : {tuitionInfo.percentage}%</span>
+                      <span className={`uppercase ${tuitionInfo.isSolde ? 'text-emerald-700' : 'text-rose-700'}`}>
+                        {tuitionInfo.isSolde ? '✓ Situation régularisée' : `Reste : ${tuitionInfo.remainder.toLocaleString()} FCFA`}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Student Info & Action Button */}
+                  <div className="border-t border-blue-300/80 pt-1.5 flex flex-col gap-1.5">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <p className="text-blue-800 text-[8px] font-black tracking-widest uppercase">
+                          ÉLÈVE
+                        </p>
+                        <p className="text-blue-950 font-black text-xs truncate max-w-[170px]">
+                          {student.name}
+                        </p>
+                      </div>
+
+                      <div className="text-right">
+                        <p className="text-blue-800 text-[8px] font-black tracking-widest uppercase">
+                          MATRICULE & CLASSE
+                        </p>
+                        <p className="text-blue-950 font-mono font-bold text-xs">
+                          {student.studentId} • <span className="font-sans font-extrabold text-blue-900">{student.class}</span>
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Interactive Button to go to Croissance (Insights) */}
+                    <button
+                      onClick={goToCroissancePage}
+                      className="w-full py-1.5 px-3 bg-blue-700 hover:bg-blue-800 active:scale-98 text-white font-black text-xs rounded-xl shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer group"
+                      title="Ouvrir la gestion des paiements et relances dans Croissance"
+                    >
+                      <MessageSquare size={14} className="shrink-0" />
+                      <span>Ouvrir dans Croissance (Encaissement & Relance)</span>
+                      <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform shrink-0" />
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
           </AnimatePresence>
         </div>
       </div>
@@ -545,6 +823,15 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
           }`}
           title="Carte d'Urgence"
         />
+        {!hideTuitionCard && (
+          <button
+            onClick={() => setActiveIndex(3)}
+            className={`h-2 rounded-full transition-all duration-300 ${
+              activeIndex === 3 ? 'w-7 bg-emerald-500 shadow-sm' : 'w-2 bg-slate-300 hover:bg-slate-400'
+            }`}
+            title="Situation Scolarité"
+          />
+        )}
       </div>
 
       {/* Delete Confirmation Modal */}

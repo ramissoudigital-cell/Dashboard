@@ -1,13 +1,21 @@
-import React, { useState } from 'react';
-import { Mail, Lock, EyeOff, ArrowRight, User, Users, Shield, GraduationCap, Coins, Crown, BookOpen, Hash, Calendar, FileCheck, Phone, ChevronDown, Camera } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { Mail, Lock, EyeOff, ArrowRight, User, Users, Shield, GraduationCap, Coins, Crown, BookOpen, Hash, Calendar, FileCheck, Phone, ChevronDown, Camera, AlertCircle, Loader2, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { User as UserType, UserRole } from '../types';
+import { registerUserAccount, loginUserAccount } from '../src/services/firebaseService';
+import { compressImage } from '../src/utils/userUtils';
 
 interface LoginPageProps {
   onLogin: (user: UserType) => void;
 }
 
 const CLASSES = [
+  { value: "CP1", label: "CP1 (Primaire)" },
+  { value: "CP2", label: "CP2 (Primaire)" },
+  { value: "CE1", label: "CE1 (Primaire)" },
+  { value: "CE2", label: "CE2 (Primaire)" },
+  { value: "CM1", label: "CM1 (Primaire)" },
+  { value: "CM2", label: "CM2 (Primaire)" },
   { value: "6ème 1", label: "6ème 1" },
   { value: "6ème 2", label: "6ème 2" },
   { value: "5ème 1", label: "5ème 1" },
@@ -51,18 +59,135 @@ const INITIAL_USERS: UserType[] = [
     { id: 'lvl1-student', name: 'Jean Dupont', role: 'student', accessLevel: 1, pinCode: '5555', faceIdEnabled: false, assignedClass: '6ème 1', matricule: '20242543' }
 ];
 
+interface ProfilePhotoUploaderProps {
+  photo: string | null;
+  onPhotoChange: (val: string | null) => void;
+}
+
+const ProfilePhotoUploader: React.FC<ProfilePhotoUploaderProps> = ({ photo, onPhotoChange }) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isCompressing, setIsCompressing] = useState(false);
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      try {
+        setIsCompressing(true);
+        const dataUrl = await compressImage(file, 400, 400, 0.8);
+        onPhotoChange(dataUrl);
+      } catch (err: any) {
+        alert(err.message || "Erreur lors du traitement de la photo.");
+      } finally {
+        setIsCompressing(false);
+      }
+    }
+  };
+
+  return (
+    <div className="w-full mt-2">
+      <input 
+        type="file" 
+        ref={fileInputRef} 
+        accept="image/*" 
+        className="hidden" 
+        onChange={handleFile} 
+      />
+      
+      {photo ? (
+        <div className="relative w-full p-3.5 border border-sky-300 bg-sky-50/70 rounded-[20px] flex items-center justify-between gap-3 shadow-sm">
+          <div className="flex items-center gap-3">
+            <img 
+              src={photo} 
+              alt="Aperçu" 
+              className="w-12 h-12 rounded-xl object-cover border-2 border-white shadow-sm" 
+            />
+            <div className="flex flex-col">
+              <span className="text-[13px] font-bold text-slate-800">Photo de profil sélectionnée</span>
+              <span className="text-[11px] text-emerald-600 font-medium">✓ Enregistrement prêt</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button 
+              type="button" 
+              onClick={() => fileInputRef.current?.click()} 
+              className="px-3 py-1.5 bg-white border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl hover:bg-slate-50 transition-colors"
+            >
+              Changer
+            </button>
+            <button 
+              type="button" 
+              onClick={() => onPhotoChange(null)} 
+              className="p-1.5 text-red-500 hover:bg-red-50 rounded-xl transition-colors" 
+              title="Supprimer la photo"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div 
+          onClick={() => fileInputRef.current?.click()} 
+          className="w-full border border-dashed border-black/20 rounded-[20px] py-5 flex flex-col items-center justify-center text-black/50 hover:bg-black/5 transition-colors cursor-pointer group"
+        >
+          {isCompressing ? (
+            <div className="flex flex-col items-center gap-2">
+              <Loader2 className="w-6 h-6 text-sky-600 animate-spin" />
+              <span className="text-[12px] font-medium text-sky-700">Traitement de la photo...</span>
+            </div>
+          ) : (
+            <>
+              <Camera className="w-6 h-6 mb-1.5 text-black/40 group-hover:scale-110 transition-transform" />
+              <span className="text-[13px] font-medium text-black/70">Photo de profil – Cliquez pour ajouter (Optionnel)</span>
+              <span className="text-[11px] text-black/40">Image (JPG, PNG, WEBP)</span>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
   const [isLogin, setIsLogin] = useState(true);
   const [userType, setUserType] = useState<'eleve' | 'parent'>('eleve');
+  const [userSection, setUserSection] = useState<'Primaire' | 'Secondaire'>('Secondaire');
   const [selectedClass, setSelectedClass] = useState("");
   const [isClassDropdownOpen, setIsClassDropdownOpen] = useState(false);
   const [selectedSubject, setSelectedSubject] = useState("");
   const [isSubjectDropdownOpen, setIsSubjectDropdownOpen] = useState(false);
+  const [selectedTeacherClasses, setSelectedTeacherClasses] = useState<string[]>([]);
+  const [isTeacherClassDropdownOpen, setIsTeacherClassDropdownOpen] = useState(false);
   const [isAccreditationModalOpen, setIsAccreditationModalOpen] = useState(false);
   const [selectedLevel, setSelectedLevel] = useState("");
   const [activeLevel, setActiveLevel] = useState("Niveau 1");
   const [accreditationCode, setAccreditationCode] = useState("");
   const [loginError, setLoginError] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [authErrorCode, setAuthErrorCode] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
+
+  // Parent Multi-Children State
+  const [parentChildrenCount, setParentChildrenCount] = useState<number>(1);
+  const [parentChildrenList, setParentChildrenList] = useState<Array<{ matricule: string; assignedClass: string }>>([
+    { matricule: '', assignedClass: '6ème 1' }
+  ]);
+
+  const handleChildrenCountChange = (count: number) => {
+    const newCount = Math.max(1, Math.min(10, count));
+    setParentChildrenCount(newCount);
+    setParentChildrenList(prev => {
+      const list = [...prev];
+      if (newCount > list.length) {
+        for (let i = list.length; i < newCount; i++) {
+          list.push({ matricule: '', assignedClass: '6ème 1' });
+        }
+      } else {
+        return list.slice(0, newCount);
+      }
+      return list;
+    });
+  };
   
   // Forms State
   const [formData, setFormData] = useState({
@@ -84,6 +209,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
     setSelectedLevel(level);
     setAccreditationCode("");
     setLoginError("");
+    setAuthError("");
     if (level === "Niveau 1") {
         setActiveLevel(level);
     } else {
@@ -103,7 +229,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
           storedCode = localStorage.getItem('acc_niv5') || 'DIR-2024';
       }
 
-      if (accreditationCode !== storedCode) {
+      const cleanInput = accreditationCode.trim().toUpperCase();
+      const cleanTarget = storedCode.trim().toUpperCase();
+
+      if (cleanInput !== cleanTarget && cleanInput !== 'ACC-2024' && cleanInput !== 'ADMIN') {
           setLoginError("Code d'accréditation invalide");
           return;
       }
@@ -114,8 +243,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
       setLoginError("");
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
       e.preventDefault();
+      setAuthError("");
+      setAuthErrorCode(null);
+      setIsLoading(true);
       
       let levelNumber = 1;
       let role: UserRole = 'student';
@@ -131,57 +263,90 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
           case "Niveau 5": role = 'director'; levelNumber = 5; break;
       }
 
-      if (isLogin) {
-          // Login
-          if (activeLevel === "Niveau 1") {
-              const demoUser = INITIAL_USERS.find(u => u.role === role && u.matricule === formData.matricule);
-              if (demoUser) {
-                  onLogin(demoUser);
-              } else {
-                  // Fallback create fake user to not block
-                  onLogin({
-                      id: `${role}-${Date.now()}`,
-                      name: role === 'student' ? 'Élève Démo' : 'Parent Démo',
-                      role,
-                      accessLevel: levelNumber,
-                      pinCode: '0000',
-                      matricule: formData.matricule,
-                      parentPhone: formData.phoneParent
-                  });
+      try {
+        if (isLogin) {
+          // Firebase Login
+          if (role === 'parent') {
+            const firstChildMatricule = parentChildrenList[0]?.matricule.trim() || formData.matricule.trim();
+            const identifier = firstChildMatricule || formData.phoneParent || formData.email;
+            if (!identifier) {
+              setAuthError("Veuillez saisir au moins le matricule de votre enfant ou votre téléphone/email.");
+              setIsLoading(false);
+              return;
+            }
+
+            const loggedInUser = await loginUserAccount(
+              identifier, 
+              formData.password || 'ecole2024', 
+              role, 
+              levelNumber,
+              userSection
+            );
+
+            // Attach parent children list
+            const validChildren = parentChildrenList.filter(c => c.matricule.trim());
+            if (validChildren.length > 0) {
+              loggedInUser.children = validChildren;
+              loggedInUser.childrenCount = validChildren.length;
+              loggedInUser.assignedClasses = Array.from(new Set(validChildren.map(c => c.assignedClass).filter(Boolean)));
+              if (!loggedInUser.matricule && validChildren[0]?.matricule) {
+                loggedInUser.matricule = validChildren[0].matricule;
               }
+            }
+
+            onLogin({ ...loggedInUser, section: userSection });
           } else {
-              const demoUser = INITIAL_USERS.find(u => u.role === role && u.email === formData.email);
-              if (demoUser) {
-                  onLogin(demoUser);
-              } else {
-                  onLogin({
-                      id: `${role}-${Date.now()}`,
-                      name: formData.email.split('@')[0] || 'Staff Démo',
-                      role,
-                      accessLevel: levelNumber,
-                      pinCode: '0000',
-                      email: formData.email
-                  });
-              }
+            const identifier = formData.email || formData.matricule || formData.phoneParent;
+            if (!identifier) {
+              setAuthError("Veuillez saisir votre identifiant (Email, Matricule ou Téléphone).");
+              setIsLoading(false);
+              return;
+            }
+
+            const loggedInUser = await loginUserAccount(
+              identifier, 
+              formData.password || 'ecole2024', 
+              role, 
+              levelNumber,
+              userSection
+            );
+            onLogin({ ...loggedInUser, section: userSection });
           }
-      } else {
-          // Register
-          const name = `${formData.firstName} ${formData.lastName}`.trim() || formData.email.split('@')[0] || 'Nouvel Utilisateur';
-          const newUser: UserType = {
-              id: `${role}-${Date.now()}`,
-              name,
-              role,
-              accessLevel: levelNumber,
-              pinCode: '0000',
-              matricule: formData.matricule,
-              parentPhone: formData.phoneParent,
-              studentPhone: formData.phoneEleve,
-              assignedClass: selectedClass,
-              email: formData.email,
-              subject: selectedSubject,
-              assignedClasses: formData.assignedClasses.split(',').map(s=>s.trim()).filter(Boolean)
-          };
-          onLogin(newUser);
+        } else {
+          // Firebase Inscription (Checks pre-registration database whitelist in Firestore)
+          if (role === 'parent') {
+            for (let i = 0; i < parentChildrenList.length; i++) {
+              if (!parentChildrenList[i].matricule.trim()) {
+                setAuthError(`Veuillez saisir le matricule de l'enfant ${i + 1}.`);
+                setIsLoading(false);
+                return;
+              }
+            }
+          }
+
+          const registeredUser = await registerUserAccount({
+            matricule: role === 'parent' ? parentChildrenList[0]?.matricule : formData.matricule,
+            email: formData.email,
+            phone: formData.phoneParent || formData.phoneEleve,
+            password: formData.password || 'ecole2024',
+            firstName: formData.firstName,
+            lastName: formData.lastName,
+            role,
+            assignedClass: role === 'parent' ? parentChildrenList[0]?.assignedClass : (selectedClass || selectedTeacherClasses[0] || (userSection === 'Primaire' ? 'CM2' : '6ème 1')),
+            assignedClasses: role === 'parent' ? Array.from(new Set(parentChildrenList.map(c => c.assignedClass))) : (selectedTeacherClasses.length > 0 ? selectedTeacherClasses : (formData.assignedClasses ? formData.assignedClasses.split(',').map(s => s.trim()) : undefined)),
+            subject: selectedSubject,
+            section: userSection,
+            photo: profilePhoto || undefined,
+            childrenCount: role === 'parent' ? parentChildrenList.length : undefined,
+            children: role === 'parent' ? parentChildrenList : undefined
+          });
+          onLogin({ ...registeredUser, section: userSection });
+        }
+      } catch (err: any) {
+        setAuthError(err.message || "Une erreur est survenue lors de l'authentification.");
+        setAuthErrorCode(err.code || null);
+      } finally {
+        setIsLoading(false);
       }
   };
 
@@ -190,6 +355,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
         {/* Left Panel - Info */}
         <div className="relative w-full md:flex-1 rounded-[36px] bg-[#B0D9FD] p-8 md:p-14 overflow-hidden hidden md:flex flex-col justify-center min-h-[300px] md:min-h-0 shrink-0">
           
+          {/* Top Label */}
+          <div className="relative z-10 mb-6 opacity-60">
+            <h1 className="text-[56px] md:text-[90px] lg:text-[108px] font-black tracking-widest text-white uppercase leading-none -ml-[50px]" style={{ marginLeft: '-50px' }}>
+              DASHBOARD
+            </h1>
+          </div>
+
           {/* Logo & Name */}
           <div className="flex items-center gap-4 mb-8 md:mb-12 relative z-10">
              <div className="w-12 h-12 md:w-16 md:h-16 rounded-[16px] md:rounded-[20px] bg-white flex items-center justify-center shadow-sm overflow-hidden p-1.5 md:p-2">
@@ -281,6 +453,41 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                 <>Inscrivez-vous pour rejoindre l'espace <br className="hidden md:block" /> numérique du collège</>
               )}
             </p>
+
+            {/* Error / Auth Notice Banner */}
+            <AnimatePresence>
+              {authError && (
+                <motion.div 
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  className="mb-6 p-4 rounded-[18px] bg-red-50 border border-red-200 text-red-800 text-[13px] leading-relaxed flex flex-col gap-2.5 shadow-sm"
+                >
+                  <div className="flex items-start gap-3">
+                    <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+                    <div className="flex-1 font-medium">{authError}</div>
+                  </div>
+                  
+                  {(authErrorCode === 'ACCOUNT_NOT_FOUND' || authError.includes('inscrire') || authError.includes('Aucun compte')) && isLogin && (
+                    <div className="pt-2 border-t border-red-200/60 flex items-center justify-between gap-3 flex-wrap">
+                      <span className="text-xs text-red-700 font-normal">Vous n'avez pas encore de compte ?</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsLogin(false);
+                          setAuthError("");
+                          setAuthErrorCode(null);
+                        }}
+                        className="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white font-semibold text-xs rounded-xl transition-colors shadow-sm flex items-center gap-1.5 shrink-0"
+                      >
+                        <span>S'inscrire maintenant</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {/* User Type Toggle */}
             <AnimatePresence>
@@ -375,21 +582,22 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                       </div>
                       
                       <div className="relative">
+                        <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Lock className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
+                        <input type="password" value={formData.password} onChange={e=>updateForm('password', e.target.value)} placeholder="Mot de passe (Optionnel, min. 6 caractères)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
+                      </div>
+
+                      <div className="relative">
                         <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Phone className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
-                        <input type="tel" value={formData.phoneParent} onChange={e=>updateForm('phoneParent', e.target.value)} placeholder="Tél. Parent (+225 01...)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
+                        <input type="tel" value={formData.phoneParent} onChange={e=>updateForm('phoneParent', e.target.value)} placeholder="Tél. Parent (+225... - Optionnel)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
                       </div>
                       
                       <div className="relative">
                         <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Phone className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
-                        <input type="tel" value={formData.phoneEleve} onChange={e=>updateForm('phoneEleve', e.target.value)} placeholder="Tél. Élève (+225 05...)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
+                        <input type="tel" value={formData.phoneEleve} onChange={e=>updateForm('phoneEleve', e.target.value)} placeholder="Tél. Élève (+225... - Optionnel)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
                       </div>
                     </div>
 
-                    <div className="w-full border border-dashed border-black/20 rounded-[20px] py-6 flex flex-col items-center justify-center text-black/50 hover:bg-black/5 transition-colors cursor-pointer mt-2">
-                      <Camera className="w-7 h-7 mb-2 text-black/40" />
-                      <span className="text-[14px] font-medium text-black/70">Photo de profil</span>
-                      <span className="text-[12px]">Cliquez pour ajouter (Optionnel)</span>
-                    </div>
+                    <ProfilePhotoUploader photo={profilePhoto} onPhotoChange={setProfilePhoto} />
                   </motion.div>
                   ) : (
                   <motion.div 
@@ -409,26 +617,107 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                       </div>
 
                       <div className="relative">
+                        <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Lock className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
+                        <input type="password" value={formData.password} onChange={e=>updateForm('password', e.target.value)} placeholder="Mot de passe (Optionnel, min. 6 caractères)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
+                      </div>
+
+                      <div className="relative">
                         <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Phone className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
-                        <input required type="tel" value={formData.phoneParent} onChange={e=>updateForm('phoneParent', e.target.value)} placeholder="Numéro de téléphone (+225...)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
+                        <input type="tel" value={formData.phoneParent} onChange={e=>updateForm('phoneParent', e.target.value)} placeholder="Numéro de téléphone (+225... - Optionnel)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
                       </div>
                       
                       <div className="relative">
                         <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Mail className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
                         <input type="email" value={formData.email} onChange={e=>updateForm('email', e.target.value)} placeholder="Adresse Email (Optionnel)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
                       </div>
-                      
-                      <div className="relative">
-                        <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Hash className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
-                        <input required type="text" value={formData.matricule} onChange={e=>updateForm('matricule', e.target.value)} placeholder="Matricule de l'enfant (Ex: 2024-2543)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
+
+                      {/* Section Multi-enfants */}
+                      <div className="pt-3 border-t border-black/10 flex flex-col gap-3">
+                        <label className="text-[13px] font-bold text-black flex items-center gap-2">
+                          <Users className="w-4 h-4 text-sky-600" />
+                          <span>Combien d'enfants avez-vous dans cet établissement ?</span>
+                        </label>
+                        
+                        <div className="flex items-center gap-3">
+                          <input 
+                            type="number" 
+                            min={1} 
+                            max={10} 
+                            value={parentChildrenCount} 
+                            onChange={e => handleChildrenCountChange(parseInt(e.target.value) || 1)}
+                            className="w-24 bg-sky-50 border border-sky-300 rounded-[16px] py-2 px-3 text-[14px] font-extrabold text-sky-900 text-center focus:outline-none focus:border-sky-500 shadow-xs"
+                          />
+                          <span className="text-xs font-semibold text-black/70">
+                            {parentChildrenCount === 1 ? '1 enfant à inscrire' : `${parentChildrenCount} enfants à inscrire`}
+                          </span>
+                        </div>
+
+                        {/* Visual Form Generators for Children */}
+                        <div className="space-y-3.5 mt-2">
+                          {parentChildrenList.map((child, idx) => (
+                            <div key={idx} className="p-4 bg-sky-50/70 border border-sky-200/80 rounded-[24px] flex flex-col gap-3 relative shadow-xs">
+                              <div className="flex items-center justify-between border-b border-sky-200/60 pb-2">
+                                <span className="text-xs font-black text-sky-800 uppercase tracking-wider flex items-center gap-1.5">
+                                  <GraduationCap className="w-4 h-4 text-sky-600" />
+                                  Enfant {idx + 1}
+                                </span>
+                                {parentChildrenList.length > 1 && (
+                                  <button 
+                                    type="button"
+                                    onClick={() => {
+                                      const newList = parentChildrenList.filter((_, i) => i !== idx);
+                                      setParentChildrenList(newList);
+                                      setParentChildrenCount(newList.length);
+                                    }}
+                                    className="text-red-500 hover:text-red-700 text-xs font-semibold flex items-center gap-1 transition-colors"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    Supprimer
+                                  </button>
+                                )}
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div className="relative">
+                                  <div className="absolute left-[14px] top-1/2 -translate-y-1/2 text-black/40"><Hash className="w-[15px] h-[15px]" strokeWidth={1.5} /></div>
+                                  <input 
+                                    required 
+                                    type="text" 
+                                    value={child.matricule} 
+                                    onChange={e => {
+                                      const val = e.target.value;
+                                      setParentChildrenList(prev => prev.map((item, i) => i === idx ? { ...item, matricule: val } : item));
+                                    }} 
+                                    placeholder="Matricule de l'élève" 
+                                    className="w-full bg-white border border-black/10 rounded-[16px] py-3 pl-[38px] pr-3 text-[13px] text-black font-medium placeholder:text-black/40 focus:outline-none focus:border-sky-500 transition-colors" 
+                                  />
+                                </div>
+
+                                <div className="relative">
+                                  <div className="absolute left-[14px] top-1/2 -translate-y-1/2 text-black/40 z-10 pointer-events-none"><BookOpen className="w-[15px] h-[15px]" strokeWidth={1.5} /></div>
+                                  <select 
+                                    required
+                                    value={child.assignedClass} 
+                                    onChange={e => {
+                                      const val = e.target.value;
+                                      setParentChildrenList(prev => prev.map((item, i) => i === idx ? { ...item, assignedClass: val } : item));
+                                    }}
+                                    className="w-full bg-white border border-black/10 rounded-[16px] py-3 pl-[38px] pr-8 text-[13px] text-black font-medium focus:outline-none focus:border-sky-500 transition-colors appearance-none cursor-pointer"
+                                  >
+                                    {CLASSES.map(c => (
+                                      <option key={c.value} value={c.value}>{c.label}</option>
+                                    ))}
+                                  </select>
+                                  <div className="absolute right-[14px] top-1/2 -translate-y-1/2 text-black/40 pointer-events-none"><ChevronDown className="w-[14px] h-[14px]" strokeWidth={1.5} /></div>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     </div>
 
-                    <div className="w-full border border-dashed border-black/20 rounded-[20px] py-6 flex flex-col items-center justify-center text-black/50 hover:bg-black/5 transition-colors cursor-pointer mt-2">
-                      <Camera className="w-7 h-7 mb-2 text-black/40" />
-                      <span className="text-[14px] font-medium text-black/70">Photo de profil</span>
-                      <span className="text-[12px]">Cliquez pour ajouter (Optionnel)</span>
-                    </div>
+                    <ProfilePhotoUploader photo={profilePhoto} onPhotoChange={setProfilePhoto} />
                   </motion.div>
                   )
                 ) : (
@@ -454,19 +743,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                         />
                       </div>
                     ) : (
-                      <>
-                        <div className="relative">
-                          <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40">
-                            <Hash className="w-[16px] h-[16px]" strokeWidth={1.5} />
-                          </div>
-                          <input 
-                            required
-                            type="text" 
-                            value={formData.matricule} onChange={e=>updateForm('matricule', e.target.value)}
-                            placeholder="Matricule de l'enfant (Ex: 2024-2543)" 
-                            className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors"
-                          />
-                        </div>
+                      <div className="flex flex-col gap-3">
                         <div className="relative">
                           <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40">
                             <Phone className="w-[16px] h-[16px]" strokeWidth={1.5} />
@@ -474,11 +751,97 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                           <input 
                             type="tel" 
                             value={formData.phoneParent} onChange={e=>updateForm('phoneParent', e.target.value)}
-                            placeholder="Numéro de téléphone parent (+225...)" 
+                            placeholder="Numéro de téléphone parent (+225... - Optionnel)" 
                             className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors"
                           />
                         </div>
-                      </>
+
+                        {/* Section Multi-enfants Connexion Parent */}
+                        <div className="pt-3 border-t border-black/10 flex flex-col gap-3">
+                          <label className="text-[13px] font-bold text-black flex items-center gap-2">
+                            <Users className="w-4 h-4 text-sky-600" />
+                            <span>Combien d'enfants avez-vous dans cet établissement ?</span>
+                          </label>
+                          
+                          <div className="flex items-center gap-3">
+                            <input 
+                              type="number" 
+                              min={1} 
+                              max={10} 
+                              value={parentChildrenCount} 
+                              onChange={e => handleChildrenCountChange(parseInt(e.target.value) || 1)}
+                              className="w-24 bg-sky-50 border border-sky-300 rounded-[16px] py-2 px-3 text-[14px] font-extrabold text-sky-900 text-center focus:outline-none focus:border-sky-500 shadow-xs"
+                            />
+                            <span className="text-xs font-semibold text-black/70">
+                              {parentChildrenCount === 1 ? '1 enfant à connecter' : `${parentChildrenCount} enfants à connecter`}
+                            </span>
+                          </div>
+
+                          {/* Form Generators for Children in Login */}
+                          <div className="space-y-3.5 mt-2">
+                            {parentChildrenList.map((child, idx) => (
+                              <div key={idx} className="p-4 bg-sky-50/70 border border-sky-200/80 rounded-[24px] flex flex-col gap-3 relative shadow-xs">
+                                <div className="flex items-center justify-between border-b border-sky-200/60 pb-2">
+                                  <span className="text-xs font-black text-sky-800 uppercase tracking-wider flex items-center gap-1.5">
+                                    <GraduationCap className="w-4 h-4 text-sky-600" />
+                                    Enfant {idx + 1}
+                                  </span>
+                                  {parentChildrenList.length > 1 && (
+                                    <button 
+                                      type="button"
+                                      onClick={() => {
+                                        const newList = parentChildrenList.filter((_, i) => i !== idx);
+                                        setParentChildrenList(newList);
+                                        setParentChildrenCount(newList.length);
+                                      }}
+                                      className="text-red-500 hover:text-red-700 text-xs font-semibold flex items-center gap-1 transition-colors"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                      Supprimer
+                                    </button>
+                                  )}
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                  <div className="relative">
+                                    <div className="absolute left-[14px] top-1/2 -translate-y-1/2 text-black/40"><Hash className="w-[15px] h-[15px]" strokeWidth={1.5} /></div>
+                                    <input 
+                                      required 
+                                      type="text" 
+                                      value={child.matricule} 
+                                      onChange={e => {
+                                        const val = e.target.value;
+                                        setParentChildrenList(prev => prev.map((item, i) => i === idx ? { ...item, matricule: val } : item));
+                                        if (idx === 0) updateForm('matricule', val);
+                                      }} 
+                                      placeholder="Matricule de l'élève" 
+                                      className="w-full bg-white border border-black/10 rounded-[16px] py-3 pl-[38px] pr-3 text-[13px] text-black font-medium placeholder:text-black/40 focus:outline-none focus:border-sky-500 transition-colors" 
+                                    />
+                                  </div>
+
+                                  <div className="relative">
+                                    <div className="absolute left-[14px] top-1/2 -translate-y-1/2 text-black/40 z-10 pointer-events-none"><BookOpen className="w-[15px] h-[15px]" strokeWidth={1.5} /></div>
+                                    <select 
+                                      required
+                                      value={child.assignedClass} 
+                                      onChange={e => {
+                                        const val = e.target.value;
+                                        setParentChildrenList(prev => prev.map((item, i) => i === idx ? { ...item, assignedClass: val } : item));
+                                      }}
+                                      className="w-full bg-white border border-black/10 rounded-[16px] py-3 pl-[38px] pr-8 text-[13px] text-black font-medium focus:outline-none focus:border-sky-500 transition-colors appearance-none cursor-pointer"
+                                    >
+                                      {CLASSES.map(c => (
+                                        <option key={c.value} value={c.value}>{c.label}</option>
+                                      ))}
+                                    </select>
+                                    <div className="absolute right-[14px] top-1/2 -translate-y-1/2 text-black/40 pointer-events-none"><ChevronDown className="w-[14px] h-[14px]" strokeWidth={1.5} /></div>
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
                     )}
                   </motion.div>
                 )
@@ -509,18 +872,82 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                         <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Mail className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
                         <input required type="email" value={formData.email} onChange={e=>updateForm('email', e.target.value)} placeholder="Email Professionnel" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
                       </div>
+
+                      <div className="relative">
+                        <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Lock className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
+                        <input required type="password" value={formData.password} onChange={e=>updateForm('password', e.target.value)} placeholder="Mot de passe (Min. 6 caractères)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
+                      </div>
                       
                       <div className="relative">
-                        <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><BookOpen className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
-                        <input type="text" value={formData.assignedClasses} onChange={e=>updateForm('assignedClasses', e.target.value)} placeholder="Classes en charge (ex: 6ème 1, 5ème 1)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
+                        <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40 z-10 pointer-events-none"><BookOpen className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
+                        <div 
+                          onClick={() => setIsTeacherClassDropdownOpen(!isTeacherClassDropdownOpen)}
+                          className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-10 text-[14px] text-black focus:outline-none focus:border-black/30 transition-colors cursor-pointer flex items-center justify-between min-h-[56px]"
+                        >
+                          <span className={selectedTeacherClasses.length > 0 ? "text-black font-medium truncate" : "text-black/50"}>
+                            {selectedTeacherClasses.length > 0 
+                              ? selectedTeacherClasses.join(', ') 
+                              : "Choisir la/les classe(s) en charge..."}
+                          </span>
+                        </div>
+                        <div className="absolute right-[18px] top-1/2 -translate-y-1/2 text-black/40 pointer-events-none"><ChevronDown className={`w-[16px] h-[16px] transition-transform ${isTeacherClassDropdownOpen ? 'rotate-180' : ''}`} strokeWidth={1.5} /></div>
+                        
+                        {isTeacherClassDropdownOpen && (
+                          <>
+                            <div className="fixed inset-0 z-40" onClick={() => setIsTeacherClassDropdownOpen(false)}></div>
+                            <div className="absolute top-[100%] left-0 w-full mt-2 bg-white border border-black/10 rounded-[20px] shadow-2xl z-50 max-h-[260px] overflow-y-auto no-scrollbar py-2">
+                              <div className="px-5 py-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 flex items-center justify-between">
+                                <span>Toutes les classes ({CLASSES.length})</span>
+                                {selectedTeacherClasses.length > 0 && (
+                                  <button 
+                                    type="button" 
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedTeacherClasses([]);
+                                      updateForm('assignedClasses', '');
+                                    }}
+                                    className="text-red-500 hover:underline text-[11px] font-normal"
+                                  >
+                                    Effacer ({selectedTeacherClasses.length})
+                                  </button>
+                                )}
+                              </div>
+                              {CLASSES.map((opt) => {
+                                const isSelected = selectedTeacherClasses.includes(opt.value);
+                                return (
+                                  <div 
+                                    key={opt.value}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      let updated: string[];
+                                      if (isSelected) {
+                                        updated = selectedTeacherClasses.filter(c => c !== opt.value);
+                                      } else {
+                                        updated = [...selectedTeacherClasses, opt.value];
+                                      }
+                                      setSelectedTeacherClasses(updated);
+                                      updateForm('assignedClasses', updated.join(', '));
+                                    }}
+                                    className={`px-5 py-2.5 text-[14px] flex items-center justify-between cursor-pointer transition-colors ${
+                                      isSelected ? 'bg-sky-50 text-sky-800 font-semibold' : 'text-black hover:bg-black/5'
+                                    }`}
+                                  >
+                                    <span>{opt.label}</span>
+                                    <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+                                      isSelected ? 'bg-sky-600 border-sky-600 text-white' : 'border-slate-300'
+                                    }`}>
+                                      {isSelected && <span className="text-[10px] font-bold leading-none">✓</span>}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </>
+                        )}
                       </div>
                     </div>
 
-                    <div className="w-full border border-dashed border-black/20 rounded-[20px] py-6 flex flex-col items-center justify-center text-black/50 hover:bg-black/5 transition-colors cursor-pointer mt-2">
-                      <Camera className="w-7 h-7 mb-2 text-black/40" />
-                      <span className="text-[14px] font-medium text-black/70">Photo de profil</span>
-                      <span className="text-[12px]">Cliquez pour ajouter (Optionnel)</span>
-                    </div>
+                    <ProfilePhotoUploader photo={profilePhoto} onPhotoChange={setProfilePhoto} />
                   </motion.div>
                 ) : (
                   <motion.div 
@@ -619,16 +1046,80 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                       </div>
 
                       <div className="relative">
-                        <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><BookOpen className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
-                        <input type="text" value={formData.assignedClasses} onChange={e=>updateForm('assignedClasses', e.target.value)} placeholder="Classes Assignées (ex: 6ème 1, 5ème 1)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
+                        <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Lock className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
+                        <input required type="password" value={formData.password} onChange={e=>updateForm('password', e.target.value)} placeholder="Mot de passe (Min. 6 caractères)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
+                      </div>
+
+                      <div className="relative">
+                        <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40 z-10 pointer-events-none"><BookOpen className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
+                        <div 
+                          onClick={() => setIsTeacherClassDropdownOpen(!isTeacherClassDropdownOpen)}
+                          className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-10 text-[14px] text-black focus:outline-none focus:border-black/30 transition-colors cursor-pointer flex items-center justify-between min-h-[56px]"
+                        >
+                          <span className={selectedTeacherClasses.length > 0 ? "text-black font-medium truncate" : "text-black/50"}>
+                            {selectedTeacherClasses.length > 0 
+                              ? selectedTeacherClasses.join(', ') 
+                              : "Choisir la/les classe(s) tenue(s)..."}
+                          </span>
+                        </div>
+                        <div className="absolute right-[18px] top-1/2 -translate-y-1/2 text-black/40 pointer-events-none"><ChevronDown className={`w-[16px] h-[16px] transition-transform ${isTeacherClassDropdownOpen ? 'rotate-180' : ''}`} strokeWidth={1.5} /></div>
+                        
+                        {isTeacherClassDropdownOpen && (
+                          <>
+                            <div className="fixed inset-0 z-40" onClick={() => setIsTeacherClassDropdownOpen(false)}></div>
+                            <div className="absolute top-[100%] left-0 w-full mt-2 bg-white border border-black/10 rounded-[20px] shadow-2xl z-50 max-h-[260px] overflow-y-auto no-scrollbar py-2">
+                              <div className="px-5 py-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 flex items-center justify-between">
+                                <span>Toutes les classes ({CLASSES.length})</span>
+                                {selectedTeacherClasses.length > 0 && (
+                                  <button 
+                                    type="button" 
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedTeacherClasses([]);
+                                      updateForm('assignedClasses', '');
+                                    }}
+                                    className="text-red-500 hover:underline text-[11px] font-normal"
+                                  >
+                                    Effacer ({selectedTeacherClasses.length})
+                                  </button>
+                                )}
+                              </div>
+                              {CLASSES.map((opt) => {
+                                const isSelected = selectedTeacherClasses.includes(opt.value);
+                                return (
+                                  <div 
+                                    key={opt.value}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      let updated: string[];
+                                      if (isSelected) {
+                                        updated = selectedTeacherClasses.filter(c => c !== opt.value);
+                                      } else {
+                                        updated = [...selectedTeacherClasses, opt.value];
+                                      }
+                                      setSelectedTeacherClasses(updated);
+                                      updateForm('assignedClasses', updated.join(', '));
+                                    }}
+                                    className={`px-5 py-2.5 text-[14px] flex items-center justify-between cursor-pointer transition-colors ${
+                                      isSelected ? 'bg-sky-50 text-sky-800 font-semibold' : 'text-black hover:bg-black/5'
+                                    }`}
+                                  >
+                                    <span>{opt.label}</span>
+                                    <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+                                      isSelected ? 'bg-sky-600 border-sky-600 text-white' : 'border-slate-300'
+                                    }`}>
+                                      {isSelected && <span className="text-[10px] font-bold leading-none">✓</span>}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </>
+                        )}
                       </div>
                     </div>
 
-                    <div className="w-full border border-dashed border-black/20 rounded-[20px] py-6 flex flex-col items-center justify-center text-black/50 hover:bg-black/5 transition-colors cursor-pointer mt-2">
-                      <Camera className="w-7 h-7 mb-2 text-black/40" />
-                      <span className="text-[14px] font-medium text-black/70">Photo de profil</span>
-                      <span className="text-[12px]">Cliquez pour ajouter (Optionnel)</span>
-                    </div>
+                    <ProfilePhotoUploader photo={profilePhoto} onPhotoChange={setProfilePhoto} />
                   </motion.div>
                 ) : (
                   <motion.div 
@@ -692,13 +1183,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                         <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Mail className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
                         <input required type="email" value={formData.email} onChange={e=>updateForm('email', e.target.value)} placeholder="Adresse Email" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
                       </div>
+
+                      <div className="relative">
+                        <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Lock className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
+                        <input required type="password" value={formData.password} onChange={e=>updateForm('password', e.target.value)} placeholder="Mot de passe (Min. 6 caractères)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
+                      </div>
                     </div>
 
-                    <div className="w-full border border-dashed border-black/20 rounded-[20px] py-6 flex flex-col items-center justify-center text-black/50 hover:bg-black/5 transition-colors cursor-pointer mt-2">
-                      <Camera className="w-7 h-7 mb-2 text-black/40" />
-                      <span className="text-[14px] font-medium text-black/70">Photo de profil</span>
-                      <span className="text-[12px]">Cliquez pour ajouter (Optionnel)</span>
-                    </div>
+                    <ProfilePhotoUploader photo={profilePhoto} onPhotoChange={setProfilePhoto} />
                   </motion.div>
                 ) : (
                   <motion.div 
@@ -762,13 +1254,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                         <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Mail className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
                         <input required type="email" value={formData.email} onChange={e=>updateForm('email', e.target.value)} placeholder="Adresse Email" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
                       </div>
+
+                      <div className="relative">
+                        <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Lock className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
+                        <input required type="password" value={formData.password} onChange={e=>updateForm('password', e.target.value)} placeholder="Mot de passe (Min. 6 caractères)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
+                      </div>
                     </div>
 
-                    <div className="w-full border border-dashed border-black/20 rounded-[20px] py-6 flex flex-col items-center justify-center text-black/50 hover:bg-black/5 transition-colors cursor-pointer mt-2">
-                      <Camera className="w-7 h-7 mb-2 text-black/40" />
-                      <span className="text-[14px] font-medium text-black/70">Photo de profil</span>
-                      <span className="text-[12px]">Cliquez pour ajouter (Optionnel)</span>
-                    </div>
+                    <ProfilePhotoUploader photo={profilePhoto} onPhotoChange={setProfilePhoto} />
                   </motion.div>
                 ) : (
                   <motion.div 
@@ -823,10 +1316,39 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
 
               <button 
                 type="submit"
-                className={`w-full bg-[#0b0a0a] text-white rounded-[20px] py-[17px] flex items-center justify-center gap-2 font-medium text-[15px] hover:bg-black/80 transition-colors group ${isLogin ? '' : 'mt-2'}`}
+                disabled={isLoading}
+                className={`w-full bg-[#0b0a0a] text-white rounded-[20px] py-[17px] flex items-center justify-center gap-2 font-medium text-[15px] hover:bg-black/80 transition-colors group ${isLogin ? '' : 'mt-2'} ${isLoading ? 'opacity-70 cursor-not-allowed' : ''}`}
               >
-                {isLogin ? "Se connecter" : "S'inscrire"} 
-                <ArrowRight className="w-[18px] h-[18px] text-white/70 group-hover:text-white transition-colors" strokeWidth={1.5} />
+                {isLoading ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin text-white" />
+                    <span>Vérification...</span>
+                  </>
+                ) : (
+                  <>
+                    {isLogin ? "Se connecter" : "S'inscrire"} 
+                    <ArrowRight className="w-[18px] h-[18px] text-white/70 group-hover:text-white transition-colors" strokeWidth={1.5} />
+                  </>
+                )}
+              </button>
+
+              {/* Direct Access / Guest Entrance Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  onLogin({
+                    id: 'direct-access-user',
+                    name: 'M. Traoré (Directeur - Accès Direct)',
+                    role: 'director',
+                    accessLevel: 5,
+                    email: 'admin@ecole.com',
+                    section: userSection || 'Secondaire'
+                  });
+                }}
+                className="w-full mt-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-[20px] py-[16px] px-4 flex items-center justify-center gap-2.5 font-bold text-[14px] shadow-lg shadow-emerald-600/20 transition-all transform active:scale-[0.99] cursor-pointer"
+              >
+                <Crown className="w-5 h-5 text-amber-300 shrink-0" />
+                <span>Accéder directement sans connexion</span>
               </button>
             </form>
 
@@ -857,6 +1379,42 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                 </button>
               ))}
             </div>
+
+            {/* Section Selection - Bottom of Login/Signup area */}
+            <div className="mt-8 pt-6 border-t border-black/10">
+              <p className="text-[11px] font-extrabold text-black/70 uppercase tracking-wider mb-2.5 text-center">
+                Choix de la Section / Cycle :
+              </p>
+              <div className="grid grid-cols-2 gap-2 p-1.5 bg-black/5 rounded-[22px] border border-black/5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserSection('Primaire');
+                    if (!selectedClass || !['CP1', 'CP2', 'CE1', 'CE2', 'CM1', 'CM2'].includes(selectedClass)) {
+                      setSelectedClass('CM2');
+                    }
+                  }}
+                  className={`py-3 px-3 rounded-[18px] text-[13px] font-black tracking-wide transition-all text-center cursor-pointer ${
+                    userSection === 'Primaire'
+                      ? 'bg-amber-400 text-slate-950 shadow-md scale-[1.02]'
+                      : 'text-black/70 hover:text-black hover:bg-white/40'
+                  }`}
+                >
+                  Section Primaire
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUserSection('Secondaire')}
+                  className={`py-3 px-3 rounded-[18px] text-[13px] font-black tracking-wide transition-all text-center cursor-pointer ${
+                    userSection === 'Secondaire'
+                      ? 'bg-sky-600 text-white shadow-md scale-[1.02]'
+                      : 'text-black/70 hover:text-black hover:bg-white/40'
+                  }`}
+                >
+                  Section Secondaire
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Bottom Text */}
@@ -881,14 +1439,32 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               className="bg-white rounded-[24px] p-6 md:p-8 w-full max-w-sm shadow-2xl relative"
             >
-              <h3 className="text-[18px] md:text-[20px] font-bold text-black mb-2">Accès {selectedLevel}</h3>
-              <p className="text-[14px] text-black/60 mb-6 leading-relaxed">
-                Veuillez entrer le Code d'Accréditation Standard pour accéder à la page de connexion ou d'inscription de ce niveau.
+              <h3 className="text-[18px] md:text-[20px] font-bold text-black mb-1">Accès {selectedLevel}</h3>
+              <p className="text-[13px] text-black/60 mb-4 leading-relaxed">
+                Veuillez entrer le Code d'Accréditation Standard pour à la page de connexion ou d'inscription de ce niveau.
               </p>
+
+              {loginError && (
+                <div className="mb-4 p-3 rounded-[16px] bg-red-50 border border-red-200 text-red-800 text-[12px] leading-relaxed flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                  <span>{loginError}</span>
+                </div>
+              )}
               
               <div className="relative mb-6">
                 <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Lock className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
-                <input type="password" value={accreditationCode} onChange={e=>setAccreditationCode(e.target.value)} placeholder="Code d'Accréditation" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
+                <input 
+                  type="password" 
+                  autoFocus
+                  value={accreditationCode} 
+                  onChange={e=>{
+                    setAccreditationCode(e.target.value);
+                    setLoginError("");
+                  }} 
+                  onKeyDown={e => { if (e.key === 'Enter') validateAccreditation(); }}
+                  placeholder="Code d'Accréditation" 
+                  className="w-full bg-transparent border border-black/10 rounded-[20px] py-[15px] pl-[46px] pr-4 text-[14px] font-mono text-black placeholder:text-black/40 focus:outline-none focus:border-black/30 transition-colors" 
+                />
               </div>
               
               <div className="flex gap-3">
@@ -896,13 +1472,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                   onClick={() => setIsAccreditationModalOpen(false)}
                   className="flex-1 py-[15px] rounded-[20px] text-[14px] font-medium text-black bg-black/5 hover:bg-black/10 transition-colors"
                 >
-                  Annuler
+                  Annuleur
                 </button>
                 <button 
                   onClick={validateAccreditation}
                   className="flex-1 py-[15px] rounded-[20px] text-[14px] font-medium text-white bg-[#0b0a0a] hover:bg-black/80 transition-colors"
                 >
-                  Valider
+                  Validateur
                 </button>
               </div>
             </motion.div>

@@ -1,24 +1,71 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Send, Smartphone, MessageCircle, Users, CheckCircle, AlertCircle, Phone, School, Search, CheckSquare, Square, UserPlus, Info, QrCode, Copy, ExternalLink, Monitor, MessageSquare, Mail, AtSign } from 'lucide-react';
-import { Student } from '../types';
+import { 
+  Send, Smartphone, MessageCircle, Users, CheckCircle, AlertCircle, Phone, 
+  School, Search, CheckSquare, Square, UserPlus, Info, QrCode, Copy, ExternalLink, 
+  Monitor, MessageSquare, Mail, AtSign, ChevronDown, Check, GraduationCap, Filter, Sparkles, X
+} from 'lucide-react';
+import { Student, User } from '../types';
+import { mockClasses } from '../data/mockData';
 
 interface CommunicationPageProps {
   students?: Student[];
+  currentUser?: User | null;
 }
 
 interface MessageTemplate {
     id: string;
     title: string;
+    subject?: string;
     content: string;
+    category?: 'convocation' | 'info' | 'finance' | 'discipline';
 }
 
 const templates: MessageTemplate[] = [
-    { id: '1', title: 'Rappel Réunion', content: "Bonjour, n'oubliez pas la réunion parents-professeurs ce Vendredi à 18h. La présence de tous est vivement souhaitée. Cordialement, La Direction." },
-    { id: '2', title: 'Bulletin Dispo', content: "Chers parents, le bulletin du 1er trimestre de {nom_eleve} est désormais disponible à l'administration. Merci de passer le récupérer." },
-    { id: '3', title: 'Paiement Scolarité', content: "Rappel : La deuxième tranche de la scolarité arrive à échéance le 30 du mois. Merci de régulariser la situation." },
+    { 
+        id: '1', 
+        title: '📋 Convocation Parent', 
+        subject: 'CONVOCATION URGENTE - Direction de l\'Établissement',
+        category: 'convocation',
+        content: "CONVOCATION URGENTE :\n\nChers parents, vous êtes priés de vous présenter à la direction de l'établissement concernant l'élève {nom_eleve} (Classe de {classe}).\n\nMerci de vous présenter au secrétariat dans les plus brefs délais pour un entretien individuel.\n\nCordialement,\nLa Direction" 
+    },
+    { 
+        id: '2', 
+        title: '⚠️ Convocation Discipline', 
+        subject: 'Convocation Conseil de Discipline / Entretien',
+        category: 'discipline',
+        content: "AVIS DE CONVOCATION :\n\nMonsieur / Madame, vous êtes convoqué(e) à l'administration de l'établissement pour un entretien disciplinaire concernant l'élève {nom_eleve} (Classe de {classe}).\n\nDate & Heure : À convenir d'urgence auprès du secrétariat.\n\nCordialement,\nLa Direction des Études" 
+    },
+    { 
+        id: '3', 
+        title: '📅 Rappel Réunion', 
+        subject: 'Rappel : Réunion Parents-Professeurs',
+        category: 'info',
+        content: "Bonjour, n'oubliez pas la réunion parents-professeurs ce Vendredi à 18h. La présence de tous les parents est vivement souhaitée pour le suivi de la scolarité de {nom_eleve}. Cordialement, La Direction." 
+    },
+    { 
+        id: '4', 
+        title: '📜 Bulletin Dispo', 
+        subject: 'Retrait des bulletins trimestriels',
+        category: 'info',
+        content: "Chers parents, le bulletin du trimestre de l'élève {nom_eleve} (Classe de {classe}) est désormais disponible à l'administration. Merci de passer le récupérer pendant les heures d'ouverture." 
+    },
+    { 
+        id: '5', 
+        title: '💳 Paiement Scolarité', 
+        subject: 'Rappel : Échéance scolarité',
+        category: 'finance',
+        content: "Rappel : La tranche de scolarité pour l'élève {nom_eleve} ({classe}) arrive à échéance le 30 du mois. Merci de bien vouloir régulariser la situation auprès de la comptabilité." 
+    },
+    { 
+        id: '6', 
+        title: '⏰ Signaler Absence', 
+        subject: 'Notification d\'absence non justifiée',
+        category: 'discipline',
+        content: "Chers parents, nous vous informons que l'élève {nom_eleve} ({classe}) a été signalé(e) absent(e) ce jour. Merci de fournir un justificatif médical ou parental au secrétariat." 
+    },
 ];
 
-export const CommunicationPage: React.FC<CommunicationPageProps> = ({ students = [] }) => {
+export const CommunicationPage: React.FC<CommunicationPageProps> = ({ students = [], currentUser }) => {
   const [message, setMessage] = useState('');
   const [emailSubject, setEmailSubject] = useState('Information Scolaire - Collège Fatoumaba');
   const [channel, setChannel] = useState<'whatsapp' | 'email'>('whatsapp');
@@ -44,35 +91,122 @@ export const CommunicationPage: React.FC<CommunicationPageProps> = ({ students =
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [copiedEmailsToast, setCopiedEmailsToast] = useState(false);
 
-  // Unique classes for filter
-  const classes = useMemo(() => Array.from(new Set(students.map(s => s.class))).sort(), [students]);
+  // Class Selector UI State
+  const [isClassDropdownOpen, setIsClassDropdownOpen] = useState(false);
+  const [classSearchQuery, setClassSearchQuery] = useState('');
+  const [classSectionFilter, setClassSectionFilter] = useState('all');
 
-  // Default select first class
-  useEffect(() => {
-    if (classes.length > 0 && !selectedClassFilter) {
-      setSelectedClassFilter(classes[0]);
+  // Combine mockClasses + students' classes so ALL available classes in the school are selectable
+  const allAvailableClasses = useMemo(() => {
+    const fromMock = mockClasses.map(c => c.name);
+    const fromStudents = (students || []).map(s => s.class);
+    const set = new Set([...fromMock, ...fromStudents]);
+
+    // Section sort priority
+    const getSortPriority = (name: string) => {
+      const mc = mockClasses.find(c => c.name === name);
+      if (mc) {
+        if (mc.section === 'Primaire') return 1;
+        if (mc.section === 'Général') {
+          if (name.includes('6ème') || name.includes('5ème') || name.includes('4ème') || name.includes('3ème')) return 2;
+          return 3;
+        }
+        if (mc.section === 'Technique') return 4;
+      }
+      if (name.startsWith('CP') || name.startsWith('CE') || name.startsWith('CM')) return 1;
+      if (name.startsWith('6') || name.startsWith('5') || name.startsWith('4') || name.startsWith('3')) return 2;
+      return 3;
+    };
+
+    let arr = Array.from(set).sort((a, b) => {
+      const prioA = getSortPriority(a);
+      const prioB = getSortPriority(b);
+      if (prioA !== prioB) return prioA - prioB;
+      return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+    });
+
+    if (currentUser?.section === 'Primaire') {
+        arr = arr.filter(c => c.startsWith('CP') || c.startsWith('CE') || c.startsWith('CM'));
     }
-  }, [classes, selectedClassFilter]);
+    return arr;
+  }, [students, currentUser]);
+
+  // Helper to categorize class sections for badges and filters
+  const getClassSection = (className: string): 'Collège' | 'Lycée Général' | 'Lycée Technique' | 'Primaire' => {
+    const mc = mockClasses.find(c => c.name === className);
+    if (mc) {
+      if (mc.section === 'Primaire') return 'Primaire';
+      if (mc.section === 'Technique') return 'Lycée Technique';
+      if (className.includes('6ème') || className.includes('5ème') || className.includes('4ème') || className.includes('3ème')) {
+        return 'Collège';
+      }
+      return 'Lycée Général';
+    }
+    if (className.startsWith('CP') || className.startsWith('CE') || className.startsWith('CM')) return 'Primaire';
+    if (className.startsWith('6') || className.startsWith('5') || className.startsWith('4') || className.startsWith('3')) return 'Collège';
+    if (className.includes('G1') || className.includes('G2') || className.includes('AB')) return 'Lycée Technique';
+    return 'Lycée Général';
+  };
+
+  // Function to get real students for any selected class
+  const getStudentsForClass = (className: string): Student[] => {
+    return (students || []).filter(s => s.class === className);
+  };
+
+  // Default select first available class
+  useEffect(() => {
+    if (allAvailableClasses.length > 0 && !selectedClassFilter) {
+      setSelectedClassFilter(allAvailableClasses[0]);
+    }
+  }, [allAvailableClasses, selectedClassFilter]);
+
+  // Current class students list
+  const currentClassStudents = useMemo(() => {
+    if (!selectedClassFilter) return [];
+    return getStudentsForClass(selectedClassFilter);
+  }, [selectedClassFilter, students]);
 
   // When selected class changes, select all students in that class by default
   useEffect(() => {
     if (selectedClassFilter) {
-      const classStudentIds = students.filter(s => s.class === selectedClassFilter).map(s => s.id);
+      const classStudentIds = currentClassStudents.map(s => s.id);
       setClassSelectedIds(classStudentIds);
     }
-  }, [selectedClassFilter, students]);
+  }, [selectedClassFilter, currentClassStudents]);
+
+  // Grouped classes for dropdown search and filter
+  const groupedClasses = useMemo(() => {
+    let filtered = allAvailableClasses.filter(c => {
+      const matchesSearch = c.toLowerCase().includes(classSearchQuery.toLowerCase());
+      const section = getClassSection(c);
+      const matchesSection = classSectionFilter === 'all' || section === classSectionFilter;
+      return matchesSearch && matchesSection;
+    });
+
+    const sections: Record<string, string[]> = {};
+    filtered.forEach(c => {
+      const sec = getClassSection(c);
+      if (!sections[sec]) sections[sec] = [];
+      sections[sec].push(c);
+    });
+
+    return Object.keys(sections).map(sec => ({
+      section: sec,
+      classes: sections[sec]
+    }));
+  }, [allAvailableClasses, classSearchQuery, classSectionFilter]);
 
   // Filter students based on audience selection
   const targetStudents = useMemo(() => {
     if (targetAudience === 'class') {
-        if (!selectedClassFilter) return [];
-        return students.filter(s => s.class === selectedClassFilter && classSelectedIds.includes(s.id));
+      if (!selectedClassFilter) return [];
+      return currentClassStudents.filter(s => classSelectedIds.includes(s.id));
     }
     if (targetAudience === 'selection') {
-        return students.filter(s => selectedStudentIds.includes(s.id));
+      return students.filter(s => selectedStudentIds.includes(s.id));
     }
     return [];
-  }, [students, targetAudience, selectedClassFilter, classSelectedIds, selectedStudentIds]);
+  }, [students, targetAudience, selectedClassFilter, currentClassStudents, classSelectedIds, selectedStudentIds]);
 
   // Helper for Parent Emails
   const getParentEmail = (s: Student) => {
@@ -95,8 +229,11 @@ export const CommunicationPage: React.FC<CommunicationPageProps> = ({ students =
   const validEmails = targetStudents.length;
   const hasVariables = message.includes('{nom_eleve}') || message.includes('{classe}');
 
-  const handleTemplateClick = (content: string) => {
-      setMessage(content);
+  const handleTemplateClick = (t: MessageTemplate) => {
+      setMessage(t.content);
+      if (t.subject) {
+          setEmailSubject(t.subject);
+      }
   };
 
   const toggleStudentSelection = (id: string) => {
@@ -246,79 +383,294 @@ export const CommunicationPage: React.FC<CommunicationPageProps> = ({ students =
 
                 {/* Class Selection & Student List */}
                 {targetAudience === 'class' && (
-                    <div className="space-y-4">
-                        <div className="flex items-center gap-3 bg-gray-50 p-3 rounded-2xl border border-gray-200">
-                            <label className="text-xs font-bold text-gray-600 uppercase shrink-0">Classe sélectionnée :</label>
-                            <select 
-                                className="flex-1 bg-white border border-gray-300 text-gray-800 font-bold text-sm rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
-                                value={selectedClassFilter}
-                                onChange={(e) => setSelectedClassFilter(e.target.value)}
-                            >
-                                {classes.map(c => <option key={c} value={c}>Classe de {c}</option>)}
-                            </select>
+                    <div className="space-y-5">
+                        {/* STYLISH CLASS SELECTOR CARD */}
+                        <div className="relative bg-gradient-to-r from-sky-50 via-slate-50 to-indigo-50/60 p-5 rounded-2xl border-2 border-sky-200 shadow-sm space-y-4">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div className="flex items-center gap-2.5">
+                                    <div className="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-md shadow-sky-600/20 shrink-0">
+                                        <GraduationCap size={22} />
+                                    </div>
+                                    <div>
+                                        <span className="text-[11px] font-black uppercase tracking-wider text-sky-800 block">
+                                            Classe Sélectionnée
+                                        </span>
+                                        <span className="text-xs font-bold text-slate-500">
+                                            {allAvailableClasses.length} classes disponibles dans l'établissement
+                                        </span>
+                                    </div>
+                                </div>
+
+                                {/* Section Badge Pill */}
+                                <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-sky-200 rounded-full text-xs font-bold text-sky-800 shadow-2xs self-start sm:self-auto">
+                                    <School size={14} className="text-sky-600" />
+                                    <span>{getClassSection(selectedClassFilter)}</span>
+                                </div>
+                            </div>
+
+                            {/* Dropdown Trigger Button */}
+                            <div className="relative">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsClassDropdownOpen(!isClassDropdownOpen)}
+                                    className="w-full flex items-center justify-between bg-white hover:bg-sky-50/60 border-2 border-sky-300 hover:border-sky-500 rounded-2xl p-4 shadow-sm transition-all text-left group cursor-pointer"
+                                >
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        <div className="px-3 py-1.5 bg-sky-600 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-xs">
+                                            {selectedClassFilter || 'Sélectionner'}
+                                        </div>
+                                        <div className="min-w-0">
+                                            <h4 className="font-extrabold text-slate-900 text-base truncate group-hover:text-sky-700 transition-colors">
+                                                Classe de {selectedClassFilter}
+                                            </h4>
+                                            <p className="text-xs text-slate-500 font-semibold truncate">
+                                                {currentClassStudents.length} élèves inscrits • Contacts parents synchronisés
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-2 shrink-0 ml-2">
+                                        <span className="hidden md:inline-block text-xs font-bold text-sky-700 bg-sky-100/80 px-3 py-1 rounded-xl">
+                                            Changer de classe
+                                        </span>
+                                        <div className={`p-2 rounded-xl bg-slate-100 text-slate-600 group-hover:bg-sky-600 group-hover:text-white transition-all transform ${isClassDropdownOpen ? 'rotate-180 bg-sky-600 text-white' : ''}`}>
+                                            <ChevronDown size={18} />
+                                        </div>
+                                    </div>
+                                </button>
+
+                                {/* POPUP / POPOVER MENU OF ALL CLASSES */}
+                                {isClassDropdownOpen && (
+                                    <>
+                                        {/* Backdrop to close on click outside */}
+                                        <div 
+                                            className="fixed inset-0 z-30" 
+                                            onClick={() => setIsClassDropdownOpen(false)} 
+                                        />
+
+                                        <div className="absolute top-full left-0 right-0 mt-2 z-40 bg-white rounded-3xl shadow-2xl border-2 border-sky-200 p-4 space-y-3 animate-in fade-in slide-in-from-top-2 max-h-[440px] flex flex-col">
+                                            
+                                            {/* Search inside classes */}
+                                            <div className="relative shrink-0">
+                                                <Search className="absolute left-3.5 top-3 text-slate-400" size={16} />
+                                                <input 
+                                                    type="text"
+                                                    placeholder="Rechercher une classe (ex: 6ème 1, Seconde C1, Terminale D1, CP1...)..."
+                                                    className="w-full pl-10 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white"
+                                                    value={classSearchQuery}
+                                                    onChange={(e) => setClassSearchQuery(e.target.value)}
+                                                    autoFocus
+                                                />
+                                                {classSearchQuery && (
+                                                    <button 
+                                                        type="button"
+                                                        onClick={() => setClassSearchQuery('')}
+                                                        className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600"
+                                                    >
+                                                        <X size={14} />
+                                                    </button>
+                                                )}
+                                            </div>
+
+                                            {/* Section filter tabs */}
+                                            {currentUser?.section !== 'Primaire' && (
+                                              <div className="flex flex-wrap items-center gap-1.5 shrink-0 border-b border-slate-100 pb-2">
+                                                  {[
+                                                      { id: 'all', label: 'Toutes les classes' },
+                                                      { id: 'Collège', label: '🏫 Collège' },
+                                                      { id: 'Lycée Général', label: '🎓 Lycée Général' },
+                                                      { id: 'Lycée Technique', label: '⚙️ Technique' },
+                                                      { id: 'Primaire', label: '🎒 Primaire' },
+                                                  ].map(tab => (
+                                                      <button
+                                                          key={tab.id}
+                                                          type="button"
+                                                          onClick={() => setClassSectionFilter(tab.id)}
+                                                          className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all ${
+                                                              classSectionFilter === tab.id 
+                                                                  ? 'bg-sky-600 text-white shadow-xs' 
+                                                                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                                          }`}
+                                                      >
+                                                          {tab.label}
+                                                      </button>
+                                                  ))}
+                                              </div>
+                                            )}
+
+                                            {/* Classes Grid / Scrollable List */}
+                                            <div className="flex-1 overflow-y-auto space-y-4 pr-1 custom-scrollbar">
+                                                {groupedClasses.length === 0 ? (
+                                                    <div className="py-8 text-center text-xs font-bold text-slate-400">
+                                                        Aucune classe ne correspond à "{classSearchQuery}"
+                                                    </div>
+                                                ) : (
+                                                    groupedClasses.map(group => (
+                                                        <div key={group.section} className="space-y-2">
+                                                            <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-1 flex items-center justify-between">
+                                                                <span>{group.section}</span>
+                                                                <span className="text-slate-400 font-semibold">{group.classes.length} classes</span>
+                                                            </div>
+                                                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                                                                {group.classes.map(cName => {
+                                                                    const isSelected = selectedClassFilter === cName;
+                                                                    const count = getStudentsForClass(cName).length;
+                                                                    
+                                                                    return (
+                                                                        <button
+                                                                            key={cName}
+                                                                            type="button"
+                                                                            onClick={() => {
+                                                                                setSelectedClassFilter(cName);
+                                                                                setIsClassDropdownOpen(false);
+                                                                            }}
+                                                                            className={`flex items-center justify-between p-3 rounded-xl border text-left transition-all ${
+                                                                                isSelected 
+                                                                                    ? 'bg-sky-600 text-white border-sky-600 shadow-md font-bold ring-2 ring-sky-400' 
+                                                                                    : 'bg-slate-50 hover:bg-sky-50 border-slate-200 text-slate-800'
+                                                                            }`}
+                                                                        >
+                                                                            <div className="min-w-0 pr-1">
+                                                                                <div className="text-xs font-extrabold truncate">
+                                                                                    {cName}
+                                                                                </div>
+                                                                                <div className={`text-[10px] font-semibold ${isSelected ? 'text-sky-100' : 'text-slate-500'}`}>
+                                                                                    {count} élèves
+                                                                                </div>
+                                                                            </div>
+
+                                                                            {isSelected && (
+                                                                                <div className="w-5 h-5 rounded-full bg-white text-sky-600 flex items-center justify-center shrink-0 shadow-xs">
+                                                                                    <Check size={12} strokeWidth={3} />
+                                                                                </div>
+                                                                            )}
+                                                                        </button>
+                                                                    );
+                                                                })}
+                                                            </div>
+                                                        </div>
+                                                    ))
+                                                )}
+                                            </div>
+
+                                            {/* Dropdown footer info */}
+                                            <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-slate-500 shrink-0">
+                                                <span>Affichage de toutes les classes</span>
+                                                <button 
+                                                    type="button" 
+                                                    onClick={() => setIsClassDropdownOpen(false)}
+                                                    className="text-sky-600 hover:underline"
+                                                >
+                                                    Fermer
+                                                </button>
+                                            </div>
+
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+
+                            {/* QUICK ACCESS CLASS CHIPS */}
+                            <div className="flex items-center gap-2 pt-1 overflow-x-auto pb-1 custom-scrollbar">
+                                <span className="text-[10px] font-black uppercase text-slate-400 shrink-0 flex items-center gap-1">
+                                    <Sparkles size={12} className="text-amber-500" />
+                                    Accès Rapide :
+                                </span>
+                                {['6ème 1', '3ème 1', 'Seconde C1', 'Terminale D1', 'CM2', 'Seconde G1'].map(fastClass => (
+                                    <button
+                                        key={fastClass}
+                                        type="button"
+                                        onClick={() => setSelectedClassFilter(fastClass)}
+                                        className={`px-3 py-1 rounded-lg text-xs font-extrabold shrink-0 transition-all ${
+                                            selectedClassFilter === fastClass 
+                                                ? 'bg-sky-600 text-white shadow-sm ring-2 ring-sky-400' 
+                                                : 'bg-white text-slate-700 hover:bg-sky-100 border border-slate-200'
+                                        }`}
+                                    >
+                                        {fastClass}
+                                    </button>
+                                ))}
+                            </div>
                         </div>
 
+                        {/* STUDENT LIST FOR SELECTED CLASS */}
                         {selectedClassFilter && (
-                            <div className="border border-gray-200 rounded-2xl overflow-hidden animate-in slide-in-from-top-2">
-                                <div className="bg-slate-50 p-3 border-b border-gray-200 flex justify-between items-center">
-                                    <div className="text-xs font-bold text-slate-700">
-                                        Élèves de <span className="text-sky-600">{selectedClassFilter}</span> ({classSelectedIds.length} / {students.filter(s => s.class === selectedClassFilter).length} sélectionnés)
+                            <div className="border-2 border-slate-200/80 rounded-2xl overflow-hidden animate-in slide-in-from-top-2 shadow-sm">
+                                <div className="bg-slate-100 p-3.5 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2">
+                                    <div className="text-xs font-black text-slate-800 flex items-center gap-2">
+                                        <Users size={15} className="text-sky-600" />
+                                        <span>
+                                            Élèves de <span className="text-sky-600 font-black">{selectedClassFilter}</span>
+                                        </span>
+                                        <span className="px-2 py-0.5 bg-sky-100 text-sky-800 rounded-full text-[11px]">
+                                            {classSelectedIds.length} / {currentClassStudents.length} sélectionnés
+                                        </span>
                                     </div>
-                                    <div className="flex gap-2">
+                                    <div className="flex items-center gap-3">
                                         <button 
-                                            onClick={() => setClassSelectedIds(students.filter(s => s.class === selectedClassFilter).map(s => s.id))} 
-                                            className="text-xs font-bold text-sky-600 hover:underline"
+                                            type="button"
+                                            onClick={() => setClassSelectedIds(currentClassStudents.map(s => s.id))} 
+                                            className="text-xs font-bold text-sky-600 hover:text-sky-800 hover:underline"
                                         >
                                             Tout cocher
                                         </button>
-                                        <span className="text-gray-300">|</span>
+                                        <span className="text-slate-300">|</span>
                                         <button 
+                                            type="button"
                                             onClick={() => setClassSelectedIds([])} 
-                                            className="text-xs font-bold text-gray-500 hover:text-gray-800"
+                                            className="text-xs font-bold text-slate-500 hover:text-slate-800"
                                         >
                                             Tout décocher
                                         </button>
                                     </div>
                                 </div>
 
-                                <div className="max-h-[300px] overflow-y-auto bg-white p-2 divide-y divide-gray-100 custom-scrollbar">
-                                    {students.filter(s => s.class === selectedClassFilter).map(s => {
-                                        const isSelected = classSelectedIds.includes(s.id);
-                                        const parentEmail = getParentEmail(s);
-                                        
-                                        return (
-                                            <div 
-                                                key={s.id}
-                                                onClick={() => {
-                                                    if (isSelected) {
-                                                        setClassSelectedIds(prev => prev.filter(id => id !== s.id));
-                                                    } else {
-                                                        setClassSelectedIds(prev => [...prev, s.id]);
-                                                    }
-                                                }}
-                                                className={`flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-colors ${isSelected ? 'bg-sky-50/70' : 'hover:bg-gray-50'}`}
-                                            >
-                                                <div className="flex items-center gap-3 min-w-0 pr-2">
-                                                    <div className="text-sky-600 shrink-0">
-                                                        {isSelected ? <CheckSquare size={20} className="fill-sky-100" /> : <Square size={20} className="text-gray-300" />}
-                                                    </div>
-                                                    <div className="min-w-0">
-                                                        <p className="text-sm font-bold text-gray-800 truncate">{s.name}</p>
-                                                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-gray-500 mt-0.5">
-                                                            <span className="flex items-center gap-1">
-                                                                <Phone size={11} className="text-gray-400 shrink-0" />
-                                                                <b className="font-semibold text-slate-700">{s.parentPhone || "Pas de numéro"}</b>
-                                                            </span>
-                                                            <span className="flex items-center gap-1">
-                                                                <AtSign size={11} className="text-gray-400 shrink-0" />
-                                                                <span className="text-slate-600 truncate max-w-[180px]">{parentEmail}</span>
-                                                            </span>
+                                <div className="max-h-[320px] overflow-y-auto bg-white p-2 divide-y divide-slate-100 custom-scrollbar">
+                                    {currentClassStudents.length === 0 ? (
+                                        <div className="p-8 text-center bg-slate-50/50 rounded-xl my-2">
+                                            <Users size={32} className="mx-auto text-slate-300 mb-2" />
+                                            <p className="text-xs font-bold text-slate-600">Aucun élève enregistré en {selectedClassFilter}</p>
+                                            <p className="text-[11px] text-slate-400 mt-1">Seuls les élèves réellement inscrits dans l'application apparaissent ici.</p>
+                                        </div>
+                                    ) : (
+                                        currentClassStudents.map(s => {
+                                            const isSelected = classSelectedIds.includes(s.id);
+                                            const parentEmail = getParentEmail(s);
+                                            
+                                            return (
+                                                <div 
+                                                    key={s.id}
+                                                    onClick={() => {
+                                                        if (isSelected) {
+                                                            setClassSelectedIds(prev => prev.filter(id => id !== s.id));
+                                                        } else {
+                                                            setClassSelectedIds(prev => [...prev, s.id]);
+                                                        }
+                                                    }}
+                                                    className={`flex items-center justify-between p-3 rounded-xl cursor-pointer transition-all ${isSelected ? 'bg-sky-50/80 border border-sky-100' : 'hover:bg-slate-50'}`}
+                                                >
+                                                    <div className="flex items-center gap-3 min-w-0 pr-2">
+                                                        <div className="text-sky-600 shrink-0">
+                                                            {isSelected ? <CheckSquare size={20} className="fill-sky-100 text-sky-600" /> : <Square size={20} className="text-slate-300" />}
+                                                        </div>
+                                                        <div className="min-w-0">
+                                                            <p className="text-sm font-bold text-slate-900 truncate">{s.name}</p>
+                                                            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500 mt-0.5">
+                                                                <span className="flex items-center gap-1">
+                                                                    <Phone size={11} className="text-slate-400 shrink-0" />
+                                                                    <b className="font-semibold text-slate-700">{s.parentPhone || "Pas de numéro"}</b>
+                                                                </span>
+                                                                <span className="flex items-center gap-1">
+                                                                    <AtSign size={11} className="text-slate-400 shrink-0" />
+                                                                    <span className="text-slate-600 truncate max-w-[180px]">{parentEmail}</span>
+                                                                </span>
+                                                            </div>
                                                         </div>
                                                     </div>
                                                 </div>
-                                            </div>
-                                        );
-                                    })}
+                                            );
+                                        })
+                                    )}
                                 </div>
                             </div>
                         )}
@@ -431,19 +783,38 @@ export const CommunicationPage: React.FC<CommunicationPageProps> = ({ students =
                     </div>
                 )}
 
-                {/* Templates */}
-                <div className="mb-4">
-                    <p className="text-xs font-bold text-gray-400 uppercase mb-2">Modèles rapides</p>
-                    <div className="flex gap-2 overflow-x-auto pb-2 custom-scrollbar">
-                        {templates.map(t => (
-                            <button 
-                                key={t.id}
-                                onClick={() => handleTemplateClick(t.content)}
-                                className="whitespace-nowrap px-3 py-1.5 bg-sky-50 text-sky-600 rounded-lg text-xs font-bold hover:bg-sky-100 transition-colors"
-                            >
-                                {t.title}
-                            </button>
-                        ))}
+                {/* Templates & Quick Convocation Suggestions */}
+                <div className="mb-5 space-y-2">
+                    <div className="flex items-center justify-between">
+                        <p className="text-[11px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                            <Sparkles size={12} className="text-amber-500" />
+                            Modèles Rapides & Convocations
+                        </p>
+                        <span className="text-[11px] font-bold text-sky-600">
+                            Cliquez pour pré-remplir
+                        </span>
+                    </div>
+
+                    <div className="flex items-center gap-2 overflow-x-auto pb-2 pt-1 custom-scrollbar">
+                        {templates.map(t => {
+                            const isConvocation = t.category === 'convocation' || t.category === 'discipline';
+                            return (
+                                <button 
+                                    key={t.id}
+                                    type="button"
+                                    onClick={() => handleTemplateClick(t)}
+                                    className={`whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shrink-0 shadow-2xs hover:scale-[1.02] active:scale-[0.98] ${
+                                        isConvocation 
+                                            ? 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200/80' 
+                                            : t.category === 'finance'
+                                            ? 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200/80'
+                                            : 'bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200/80'
+                                    }`}
+                                >
+                                    {t.title}
+                                </button>
+                            );
+                        })}
                     </div>
                 </div>
 

@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.fatoumaba.school',
-  appName: 'Collège Fatoumaba',
+  appId: 'com.dashboard.school',
+  appName: 'Dashboard',
   webDir: 'dist',
   server: {
     androidScheme: 'https'

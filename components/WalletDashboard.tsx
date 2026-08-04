@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Minus, FileText, ChevronDown, ArrowUpRight, CheckCircle2, Clock, BookOpen, ChevronRight, X, XCircle, Plus, PenLine, Trash2, Save, Megaphone, TrendingUp, UserPlus, AlertOctagon, Settings, Check, ShoppingBag, Bell } from 'lucide-react';
+import { Search, Minus, FileText, Printer, ChevronDown, ArrowUpRight, CheckCircle2, Clock, BookOpen, ChevronRight, X, XCircle, Plus, PenLine, Trash2, Save, Megaphone, TrendingUp, UserPlus, AlertOctagon, Settings, Check, ShoppingBag, Bell, Users, Building2, Crown, Award, HeartHandshake, GraduationCap } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SpendsChart } from './SpendsChart';
 import { AppreciationCard } from './AppreciationCard';
@@ -7,7 +7,10 @@ import { MentionCard } from './MentionCard';
 import { ClassResultsCard } from './ClassResultsCard';
 import { StudentCardSlider } from './StudentCardSlider';
 import { StudentSuppliesModal } from './StudentSuppliesModal';
+import { PrintableBulletin } from './PrintableBulletin';
 import { Student } from '../types';
+import { checkIsPrincipalForClass, getClassPrincipalTeacherSignature } from '../src/utils/teacherUtils';
+import { getSubjectCoef } from './TransactionList';
 import { COUNTRIES_DATA } from '../data/countries';
 
 interface WalletDashboardProps {
@@ -24,9 +27,71 @@ interface WalletDashboardProps {
   classAverage?: number;
   selectedTrimester?: string;
   onTrimesterChange?: (trim: string) => void;
+  selectedAppreciation?: string | null;
+  onSelectAppreciation?: (val: string | null) => void;
+  teacherName?: string;
+  onTeacherNameChange?: (name: string) => void;
+  isTeacherSigned?: boolean;
+  onToggleSigned?: (signed: boolean) => void;
+  teacherSignature?: string;
+  onSaveSignature?: (signatureDataUrl: string, name: string) => void;
+  onDeleteSignature?: () => void;
+  canSign?: boolean;
+  selectedDistinctions?: string[];
+  onDistinctionToggle?: (dist: string) => void;
+  selectedSanctions?: string[];
+  onSanctionToggle?: (sanc: string) => void;
+  faitA?: string;
+  onFaitAChange?: (val: string) => void;
+  faitLe?: string;
+  onFaitLeChange?: (val: string) => void;
+  directorName?: string;
+  onDirectorNameChange?: (val: string) => void;
+  signatureText?: string;
+  onSignatureTextChange?: (val: string) => void;
+  stampImage?: string | null;
+  onStampImageChange?: (val: string | null) => void;
 }
 
-export default function WalletDashboard({ readOnly = true, onNavigate, student, onDelete, onUpdateStudent, currentUser, studentRank = 1, totalClassSize = 1, minAverage = 0, maxAverage = 0, classAverage = 0, selectedTrimester, onTrimesterChange }: WalletDashboardProps) {
+export default function WalletDashboard({ 
+  readOnly = true, 
+  onNavigate, 
+  student, 
+  onDelete, 
+  onUpdateStudent, 
+  currentUser, 
+  studentRank = 1, 
+  totalClassSize = 1, 
+  minAverage = 0, 
+  maxAverage = 0, 
+  classAverage = 0, 
+  selectedTrimester, 
+  onTrimesterChange,
+  selectedAppreciation,
+  onSelectAppreciation,
+  teacherName,
+  onTeacherNameChange,
+  isTeacherSigned,
+  onToggleSigned,
+  teacherSignature,
+  onSaveSignature,
+  onDeleteSignature,
+  canSign: propCanSign,
+  selectedDistinctions,
+  onDistinctionToggle,
+  selectedSanctions,
+  onSanctionToggle,
+  faitA,
+  onFaitAChange,
+  faitLe,
+  onFaitLeChange,
+  directorName,
+  onDirectorNameChange,
+  signatureText,
+  onSignatureTextChange,
+  stampImage,
+  onStampImageChange
+}: WalletDashboardProps) {
   const [showAbsenceModal, setShowAbsenceModal] = useState(false);
   const [showEditStudentModal, setShowEditStudentModal] = useState(false);
   const [showDeleteStudentConfirm, setShowDeleteStudentConfirm] = useState(false);
@@ -42,6 +107,7 @@ export default function WalletDashboard({ readOnly = true, onNavigate, student, 
   const [selectedTrim, setSelectedTrim] = useState(selectedTrimester || '1er trim');
   const [showTrimDropdown, setShowTrimDropdown] = useState(false);
   const [showSuppliesModal, setShowSuppliesModal] = useState(false);
+  const [showMobileSubjects, setShowMobileSubjects] = useState(false);
 
   useEffect(() => {
     if (selectedTrimester) {
@@ -100,10 +166,13 @@ export default function WalletDashboard({ readOnly = true, onNavigate, student, 
         });
     }
   }, [student]);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [floatingMenuOpen, setFloatingMenuOpen] = useState(false);
+  const [appBarMenuOpen, setAppBarMenuOpen] = useState(false);
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
   const handleNav = (page: string) => {
-      setMenuOpen(false);
+      setFloatingMenuOpen(false);
+      setAppBarMenuOpen(false);
       if (onNavigate) {
           onNavigate(page);
       } else {
@@ -119,10 +188,61 @@ export default function WalletDashboard({ readOnly = true, onNavigate, student, 
   const [editGradeForm, setEditGradeForm] = useState({ title: '', score: '' });
   const [searchTerm, setSearchTerm] = useState('');
   const [showMobileSearch, setShowMobileSearch] = useState(false);
+  const [draftSavedNotification, setDraftSavedNotification] = useState<string | null>(null);
+  const [hasDraftAvailable, setHasDraftAvailable] = useState<boolean>(false);
+
+  const handleSaveDraft = () => {
+    try {
+      const draftData = {
+        studentId: student?.studentId || student?.id || 'default',
+        subjectName: selectedSubject?.name || 'All',
+        trimester: selectedTrim,
+        grades: currentGrades,
+        savedAt: new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+      };
+      localStorage.setItem('grade_draft', JSON.stringify(draftData));
+      if (student?.id && selectedSubject?.name) {
+        localStorage.setItem(`grade_draft_${student.id}_${selectedSubject.name}_${selectedTrim}`, JSON.stringify(draftData));
+      }
+      setHasDraftAvailable(true);
+      setDraftSavedNotification('Brouillon des notes enregistré dans localStorage !');
+      setTimeout(() => setDraftSavedNotification(null), 3500);
+    } catch (e) {
+      console.error('Erreur sauvegarde brouillon:', e);
+    }
+  };
+
+  const handleLoadDraft = () => {
+    try {
+      let saved = null;
+      if (student?.id && selectedSubject?.name) {
+        saved = localStorage.getItem(`grade_draft_${student.id}_${selectedSubject.name}_${selectedTrim}`);
+      }
+      if (!saved) {
+        saved = localStorage.getItem('grade_draft');
+      }
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && Array.isArray(parsed.grades)) {
+          setCurrentGrades(parsed.grades);
+          if (selectedSubject) {
+            const newAverage = calculateSubjectAverage(parsed.grades);
+            const updatedSubject = { ...selectedSubject, average: newAverage, grades: parsed.grades };
+            setSelectedSubject(updatedSubject);
+            updateStudentSubjectGrades(selectedSubject.name, parsed.grades);
+          }
+          setDraftSavedNotification(`Brouillon restauré (${parsed.savedAt || 'précédent'}) !`);
+          setTimeout(() => setDraftSavedNotification(null), 3500);
+        }
+      }
+    } catch (e) {
+      console.error('Erreur chargement brouillon:', e);
+    }
+  };
 
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: showAbsenceModal || !!selectedSubject || showEditStudentModal || showSuppliesModal } }));
-  }, [showAbsenceModal, selectedSubject, showEditStudentModal, showSuppliesModal]);
+    window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: showAbsenceModal || !!selectedSubject || showEditStudentModal || showSuppliesModal || showMobileSubjects } }));
+  }, [showAbsenceModal, selectedSubject, showEditStudentModal, showSuppliesModal, showMobileSubjects]);
 
   const calculateSubjectAverage = (grades: any[] = []): number => {
       if (!grades || grades.length === 0) return 0;
@@ -197,14 +317,14 @@ export default function WalletDashboard({ readOnly = true, onNavigate, student, 
       }
 
       const pts = updatedSubjects.reduce((acc, sub) => {
-          const coef = getCoef(student.class, sub.name);
+          const coef = getSubjectCoef(student.class, sub.name);
           if (coef === 0) {
               const g = Number(sub.average || 0);
               return acc + (g > 10 ? g - 10 : 0);
           }
           return acc + (Number(sub.average || 0) * coef);
       }, 0);
-      const cfs = updatedSubjects.reduce((acc, sub) => acc + getCoef(student.class, sub.name), 0);
+      const cfs = updatedSubjects.reduce((acc, sub) => acc + getSubjectCoef(student.class, sub.name), 0);
       const trimAvgNum = cfs > 0 ? parseFloat((pts / cfs).toFixed(2)) : 0;
 
       const updatedTrimesters = {
@@ -240,6 +360,11 @@ export default function WalletDashboard({ readOnly = true, onNavigate, student, 
       }
       setSelectedSubject(subject);
       setCurrentGrades(grades);
+
+      const specificKey = student?.id ? `grade_draft_${student.id}_${subject.name}_${selectedTrim}` : '';
+      const hasSpecific = specificKey ? !!localStorage.getItem(specificKey) : false;
+      const hasGeneral = !!localStorage.getItem('grade_draft');
+      setHasDraftAvailable(hasSpecific || hasGeneral);
   };
 
   const handleAddGrade = () => {
@@ -600,58 +725,59 @@ export default function WalletDashboard({ readOnly = true, onNavigate, student, 
   const trimSubjectsFromStudent = student?.trimesters?.[selectedTrim]?.subjects;
   let initialSubjects = trimSubjectsFromStudent && trimSubjectsFromStudent.length > 0 
       ? trimSubjectsFromStudent.map(s => ({ ...s })) 
-      : (student?.subjects && student.subjects.length > 0 ? student.subjects.map(s => ({ ...s, average: 0, grades: [] })) : defaultSubjects.map(s => ({ ...s, average: 0, grades: [] })));
+      : (student?.subjects && student.subjects.length > 0 ? student.subjects.map(s => ({ ...s, average: s.average !== undefined ? s.average : 0, grades: s.grades || [] })) : defaultSubjects.map(s => ({ ...s, average: 0, grades: [] })));
   
   // Supprimer les anciennes matières si elles existent pour les remplacer
   
   // Supprimer EDHC pour tout le Lycée
   if (student?.class?.match(/(2nde|Seconde|2°|1ère|1ere|1er|1°|Première|Premiere|Terminale|Tle|T°)/i)) {
-      initialSubjects = initialSubjects.filter(s => !s.name.includes('EDHC') && !s.name.includes('E.D.H.C'));
+      initialSubjects = initialSubjects.filter(s => s?.name && !s.name.includes('EDHC') && !s.name.includes('E.D.H.C'));
   }
 
-  // Supprimer Physique-Chimie pour Terminale A (A1, A2)
+  // Supprimer Physique-Chimie pour Terminale A (A1, A2), sinon s'assurer qu'elle est présente
   if (student?.class?.match(/(Tle A|T°A|TA|Terminale A)/i)) {
-      initialSubjects = initialSubjects.filter(s => !s.name.includes('Physique'));
+      initialSubjects = initialSubjects.filter(s => s?.name && !s.name.includes('Physique'));
+  } else {
+      if (!initialSubjects.find(s => s?.name?.toLowerCase().includes('physique') || s?.name?.toLowerCase().includes('chimie'))) {
+          initialSubjects.push({ name: 'Physique-Chimie', value: 15, average: 0, fill: '#fbbf24', grades: [] });
+      }
   }
 
   if (student?.class && (student.class.includes('4ème') || student.class.includes('3ème') || student.class?.match(/(2nde|Seconde|2°|1ère|1ere|1er|1°|Première|Premiere|Terminale|Tle|T°)/i))) {
-      initialSubjects = initialSubjects.filter(s => s.name !== 'Allemand' && s.name !== 'Espagnol' && s.name !== 'L.V.2 (Allemand)' && s.name !== 'L.V.2 (Espagnol)');
+      initialSubjects = initialSubjects.filter(s => s?.name && s.name !== 'Allemand' && s.name !== 'Espagnol' && s.name !== 'L.V.2 (Allemand)' && s.name !== 'L.V.2 (Espagnol)');
       if (student.class.match(/(1ère D|1ere D|1°D|1D|Première D|Premiere D|Tle D|T°D|TD|Terminale D|TerminaleD)/i)) {
-          initialSubjects = initialSubjects.filter(s => !s.name.includes('L.V.2'));
-      } else if (!initialSubjects.find(s => s.name.includes('L.V.2'))) {
+          initialSubjects = initialSubjects.filter(s => s?.name && !s.name.includes('L.V.2'));
+      } else if (!initialSubjects.find(s => s?.name?.includes('L.V.2'))) {
           initialSubjects.push({ name: 'L.V.2 (Allemand / Espagnol)', value: 10, average: 0, fill: '#f59e0b', grades: [] });
       }
   }
 
   if (student?.class?.match(/(1ère|1ere|1er|1°|Première|Premiere|Terminale|Tle)/i)) {
-      if (!initialSubjects.find(s => s.name.toLowerCase().includes('philosophie'))) {
+      if (!initialSubjects.find(s => s?.name?.toLowerCase().includes('philosophie'))) {
           initialSubjects.push({ name: 'Philosophie', value: 10, average: 0, fill: '#7c3aed', grades: [] });
       }
   }
 
   
-  if (!initialSubjects.find(s => s.name.toLowerCase().includes('informatique'))) {
+  if (!initialSubjects.find(s => s?.name?.toLowerCase().includes('informatique'))) {
       initialSubjects.push({ name: 'Informatique', value: 10, average: 0, fill: '#475569', grades: [] });
   }
 
-  if (!initialSubjects.find(s => s.name.toLowerCase().includes('conduite'))) {
+  if (!initialSubjects.find(s => s?.name?.toLowerCase().includes('conduite'))) {
       initialSubjects.push({ name: 'Conduite', value: 10, average: 0, fill: '#059669', grades: [] });
   }
 
-  let filteredSubjects = initialSubjects;
-  if (currentUser?.role === 'teacher' && currentUser?.subject) {
-      filteredSubjects = initialSubjects.filter(s => s.name === currentUser.subject);
-  }
+  const filteredSubjects = initialSubjects;
   
   const subjects = filteredSubjects.map(s => ({
-        name: s.name,
-        coef: getCoef(student?.class, s.name),
-        grade: (s.average || 0).toFixed(2),
-        color: s.name.includes('L.V.2') ? 'bg-gradient-to-br from-amber-500 to-emerald-500' : `bg-[${s.fill || '#ccc'}]`,
-        hex: s.name.includes('L.V.2') ? '#10b981' : (s.fill || '#ccc'),
+        name: s?.name || '',
+        coef: getSubjectCoef(student?.class, s?.name || ''),
+        grade: (s?.average || 0).toFixed(2),
+        color: s?.name?.includes('L.V.2') ? 'bg-gradient-to-br from-amber-500 to-emerald-500' : `bg-[${s?.fill || '#ccc'}]`,
+        hex: s?.name?.includes('L.V.2') ? '#10b981' : (s?.fill || '#ccc'),
         active: false,
-        grades: s.grades || [],
-        average: s.average || 0
+        grades: s?.grades || [],
+        average: s?.average || 0
       }));
 
   const safeChartData = filteredSubjects && filteredSubjects.length > 0 ? filteredSubjects : [{ name: 'Aucune donnée', value: 1, average: 0, fill: '#e5e7eb' }];
@@ -712,17 +838,22 @@ export default function WalletDashboard({ readOnly = true, onNavigate, student, 
 
 
   const teachers = JSON.parse(localStorage.getItem('school_db_teachers') || '[]');
-  let isPrincipalForClass = false;
-  if (currentUser?.role === 'teacher') {
-      const teacherProfile = teachers.find((t: any) => 
-         t.id == currentUser.id || t.name.toLowerCase() === currentUser.name.toLowerCase()
-      );
-      if (teacherProfile?.isPrincipal && teacherProfile.principalClasses?.includes(currentStudent?.class || student?.class)) {
-          isPrincipalForClass = true;
-      }
-  }
+  const isPrincipalForClass = checkIsPrincipalForClass(currentUser, student?.class, teachers);
 
-  const canEditAppreciation = currentUser?.accessLevel === 5 || currentUser?.accessLevel === 2 || isPrincipalForClass;
+  const isAdminOrDirector = currentUser?.role === 'admin' || currentUser?.role === 'director' || currentUser?.accessLevel === 5 || currentUser?.accessLevel === 2;
+  const isStaffWhoCanManageStudents = !readOnly && (
+    currentUser?.role === 'admin' || 
+    currentUser?.role === 'director' || 
+    currentUser?.role === 'educator' || 
+    currentUser?.role === 'éducateur' || 
+    currentUser?.role === 'cashier' || 
+    currentUser?.accessLevel === 2 || 
+    currentUser?.accessLevel === 5 || 
+    currentUser?.accessLevel === 4
+  ) && currentUser?.role !== 'teacher' && currentUser?.role !== 'parent' && currentUser?.role !== 'student';
+
+  const canSignTeacherSignature = propCanSign !== undefined ? propCanSign : (isAdminOrDirector || isPrincipalForClass);
+  const canEditAppreciation = isAdminOrDirector || isPrincipalForClass;
   const canEditDirectorSection = currentUser?.accessLevel === 5 || currentUser?.role === 'director';
 
   return (
@@ -763,25 +894,25 @@ export default function WalletDashboard({ readOnly = true, onNavigate, student, 
                 >
                    <Search className="w-5 h-5 text-slate-900" strokeWidth={2} />
                 </button>
-                {currentUser && (currentUser.role === 'educator' || currentUser.role === 'cashier' || currentUser.role === 'director' || currentUser.role === 'admin' || [2, 4, 5].includes(currentUser.accessLevel)) && (
+                {!(currentUser?.role === 'student' || currentUser?.role === 'teacher' || currentUser?.accessLevel === 1) && (
                    <button 
-                      onClick={() => window.print()}
-                      title="Imprimer"
-                      className="hidden md:flex w-10 h-10 rounded-full bg-white/40 items-center justify-center backdrop-blur-md border border-white/50 hover:bg-white/60 transition-colors"
+                      onClick={() => setIsPrintModalOpen(true)}
+                      title="Imprimer le bulletin de notes"
+                      className="btn-print hidden sm:flex w-10 h-10 rounded-full bg-white/40 items-center justify-center backdrop-blur-md border border-white/50 hover:bg-white/60 transition-colors cursor-pointer active:scale-95"
                    >
-                      <FileText className="w-5 h-5 text-slate-900" strokeWidth={2} />
+                      <Printer className="w-5 h-5 text-slate-900" strokeWidth={2} />
                    </button>
                 )}
                 <div className="relative">
                    <button 
-                      onClick={() => setMenuOpen(!menuOpen)}
+                      onClick={() => setAppBarMenuOpen(!appBarMenuOpen)}
                       className="w-10 h-10 bg-white/90 rounded-2xl flex items-center justify-center transition-transform hover:scale-105 shadow-sm border border-slate-100 ml-1"
                    >
-                      <Plus className={`w-5 h-5 text-slate-700 transition-transform duration-300 ${menuOpen ? 'rotate-45' : ''}`} strokeWidth={2.5} />
+                      <Plus className={`w-5 h-5 text-slate-700 transition-transform duration-300 ${appBarMenuOpen ? 'rotate-45' : ''}`} strokeWidth={2.5} />
                    </button>
     
                    <AnimatePresence>
-                      {menuOpen && (
+                      {appBarMenuOpen && (
                          <motion.div 
                             initial={{ opacity: 0, y: -10 }}
                             animate={{ opacity: 1, y: 0 }}
@@ -789,40 +920,44 @@ export default function WalletDashboard({ readOnly = true, onNavigate, student, 
                             transition={{ duration: 0.2 }}
                             className="absolute right-0 top-full mt-3 flex flex-col items-end space-y-3 z-50"
                          >
-                            {(currentUser?.accessLevel >= 2 || ['educator', 'cashier', 'director', 'admin'].includes(currentUser?.role)) && currentUser?.role !== 'teacher' && (
-                               <button onClick={() => handleNav('communication')} className="flex items-center space-x-3 bg-white pl-4 pr-1.5 py-1.5 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.08)] hover:scale-105 transition-transform border border-slate-50 w-max">
-                                   <span className="text-slate-700 font-semibold text-[14px]">Diffusion</span>
-                                   <div className="w-8 h-8 rounded-full bg-[#F0F5FA] flex items-center justify-center">
-                                       <Megaphone size={16} className="text-slate-700" />
-                                   </div>
-                               </button>
-                            )}
-                            {(Number(currentUser?.accessLevel) >= 4 || ['cashier', 'director', 'admin', 'Caissier'].includes(currentUser?.role)) && (
-                               <button onClick={() => handleNav('insights')} className="flex items-center space-x-3 bg-white pl-4 pr-1.5 py-1.5 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.08)] hover:scale-105 transition-transform border border-slate-50 w-max">
-                                   <span className="text-slate-700 font-semibold text-[14px]">Croissance</span>
-                                   <div className="w-8 h-8 rounded-full bg-[#F0F5FA] flex items-center justify-center">
-                                       <TrendingUp size={16} className="text-slate-700" />
-                                   </div>
-                               </button>
-                            )}
-                            {(currentUser?.accessLevel >= 2 || ['educator', 'cashier', 'director', 'admin'].includes(currentUser?.role)) && currentUser?.role !== 'teacher' && (
-                               <button onClick={() => handleNav('registration')} className="flex items-center space-x-3 bg-white pl-4 pr-1.5 py-1.5 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.08)] hover:scale-105 transition-transform border border-slate-50 w-max">
-                                   <span className="text-slate-700 font-semibold text-[14px]">Inscriptions</span>
-                                   <div className="w-8 h-8 rounded-full bg-[#F0F5FA] flex items-center justify-center">
-                                       <UserPlus size={16} className="text-slate-700" />
-                                   </div>
-                               </button>
-                            )}
-                            <button onClick={() => handleNav('announcements')} className="flex items-center space-x-3 bg-white pl-4 pr-1.5 py-1.5 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.08)] hover:scale-105 transition-transform border border-slate-50 w-max">
-                                <span className="text-slate-700 font-semibold text-[14px]">Annonces</span>
+                            <button onClick={() => handleNav('teachers')} className="flex items-center space-x-3 bg-white pl-4 pr-1.5 py-1.5 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.08)] hover:scale-105 transition-transform border border-slate-50 w-max">
+                                <span className="text-slate-700 font-semibold text-[14px]">Liste des enseignants</span>
                                 <div className="w-8 h-8 rounded-full bg-[#F0F5FA] flex items-center justify-center">
-                                    <Bell size={16} className="text-slate-700" />
+                                    <GraduationCap size={16} className="text-slate-700" />
                                 </div>
                             </button>
-                            <button onClick={() => handleNav('settings')} className="flex items-center space-x-3 bg-white pl-4 pr-1.5 py-1.5 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.08)] hover:scale-105 transition-transform border border-slate-50 w-max">
-                                <span className="text-slate-700 font-semibold text-[14px]">Paramètres</span>
+                            {currentUser?.role !== 'student' && (
+                                <button onClick={() => handleNav('conseil')} className="flex items-center space-x-3 bg-white pl-4 pr-1.5 py-1.5 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.08)] hover:scale-105 transition-transform border border-slate-50 w-max">
+                                    <span className="text-slate-700 font-semibold text-[14px]">Conseil (CE)</span>
+                                    <div className="w-8 h-8 rounded-full bg-[#F0F5FA] flex items-center justify-center">
+                                        <Users size={16} className="text-slate-700" />
+                                    </div>
+                                </button>
+                            )}
+                            {currentUser?.role !== 'student' && (
+                                <button onClick={() => handleNav('responsables_up')} className="flex items-center space-x-3 bg-white pl-4 pr-1.5 py-1.5 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.08)] hover:scale-105 transition-transform border border-slate-50 w-max">
+                                    <span className="text-slate-700 font-semibold text-[14px]">Responsables UP</span>
+                                    <div className="w-8 h-8 rounded-full bg-[#F0F5FA] flex items-center justify-center">
+                                        <Building2 size={16} className="text-slate-700" />
+                                    </div>
+                                </button>
+                            )}
+                            <button onClick={() => handleNav('chefs_de_classe')} className="flex items-center space-x-3 bg-white pl-4 pr-1.5 py-1.5 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.08)] hover:scale-105 transition-transform border border-slate-50 w-max">
+                                <span className="text-slate-700 font-semibold text-[14px]">Chefs de classe</span>
                                 <div className="w-8 h-8 rounded-full bg-[#F0F5FA] flex items-center justify-center">
-                                    <Settings size={16} className="text-slate-700" />
+                                    <Crown size={16} className="text-slate-700" />
+                                </div>
+                            </button>
+                            <button onClick={() => handleNav('bureau_delegues')} className="flex items-center space-x-3 bg-white pl-4 pr-1.5 py-1.5 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.08)] hover:scale-105 transition-transform border border-slate-50 w-max">
+                                <span className="text-slate-700 font-semibold text-[14px]">Bureau des délégués</span>
+                                <div className="w-8 h-8 rounded-full bg-[#F0F5FA] flex items-center justify-center">
+                                    <Award size={16} className="text-slate-700" />
+                                </div>
+                            </button>
+                            <button onClick={() => handleNav('bureau_parents')} className="flex items-center space-x-3 bg-white pl-4 pr-1.5 py-1.5 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.08)] hover:scale-105 transition-transform border border-slate-50 w-max">
+                                <span className="text-slate-700 font-semibold text-[14px]">Parents d'élèves (APE)</span>
+                                <div className="w-8 h-8 rounded-full bg-[#F0F5FA] flex items-center justify-center">
+                                    <HeartHandshake size={16} className="text-slate-700" />
                                 </div>
                             </button>
                          </motion.div>
@@ -862,13 +997,15 @@ export default function WalletDashboard({ readOnly = true, onNavigate, student, 
                 subjects: [], 
                 activities: [] 
               }} 
-              onEdit={!readOnly && currentUser?.role !== 'teacher' ? () => {
+              onEdit={isStaffWhoCanManageStudents ? () => {
                 setEditStudentForm(studentInfo);
                 setShowEditStudentModal(true);
               } : undefined} 
-              onDelete={!readOnly && currentUser?.role !== 'teacher' && onDelete ? () => setShowDeleteStudentConfirm(true) : undefined} 
+              onDelete={isStaffWhoCanManageStudents && onDelete ? () => setShowDeleteStudentConfirm(true) : undefined} 
               readOnly={readOnly} 
               schoolName={studentInfo.school} 
+              onNavigate={onNavigate}
+              hideTuitionCard={true}
             />
          </div>
 
@@ -883,7 +1020,7 @@ export default function WalletDashboard({ readOnly = true, onNavigate, student, 
          </div>
 
          {/* Chart */}
-         <div className="relative h-[260px] sm:h-[280px] w-full mb-10 flex w-[calc(100%+3rem)] -ml-[86px] overflow-hidden">
+         <div className="relative h-[260px] sm:h-[280px] w-full mb-10 flex w-[calc(100%+3rem)] mt-[2px] -ml-[69px] overflow-hidden">
             <div className="scale-75 origin-top w-[133%] h-[133%] pointer-events-none">
                 <SpendsChart data={student?.performance || []} overallAverage={average} />
             </div>
@@ -925,15 +1062,44 @@ export default function WalletDashboard({ readOnly = true, onNavigate, student, 
             </span>
          </div>
 
-         {/* Matières & Résultats */}
-         <div className="mt-8 mb-4">
+         {/* Matières & Résultats Widget (Mobile Only) */}
+         <div 
+             onClick={() => setShowMobileSubjects(true)}
+             className="md:hidden mt-4 rounded-[24px] p-4 flex items-center justify-between bg-blue-50 border border-blue-100 shadow-[0_8px_30px_rgba(0,0,0,0.04)] cursor-pointer hover:scale-[1.02] transition-transform gap-2"
+         >
+             <div className="flex items-center gap-3 sm:gap-4 shrink-1 min-w-0">
+                 <div className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-[16px] bg-blue-500 text-white flex items-center justify-center shadow-md shadow-blue-500/20">
+                     <BookOpen className="w-6 h-6" strokeWidth={2.5} />
+                 </div>
+                 <div className="min-w-0">
+                     <h3 className="font-bold text-[14px] sm:text-[18px] leading-tight text-slate-900 truncate">Matières & Résultats</h3>
+                     <p className="text-[11px] sm:text-[13px] font-medium mt-0.5 text-blue-700 truncate">Notes et moyennes</p>
+                 </div>
+             </div>
+             <span className="font-bold text-[10px] sm:text-xs bg-blue-600 text-white px-3 py-1.5 rounded-full shadow-sm shrink-0">
+                 Voir tout
+             </span>
+         </div>
+
+         {/* Matières & Résultats (Desktop Only) */}
+         <div className="hidden md:block mt-8 mb-4">
             <h2 className="text-slate-900 text-[20px] font-bold tracking-wide px-1">Matières & Résultats</h2>
          </div>
          
-         <div className="space-y-4">
+         <div className="hidden md:block space-y-4">
             {subjects.map((subject, idx) => {
                 const isTeacher = currentUser?.role === "teacher";
-                const isSubjectDisabled = isTeacher && currentUser?.subject && subject.name !== currentUser.subject;
+                const isSubjectMatch = (tSub?: string, sSub?: string) => {
+                  if (!tSub || !sSub) return true;
+                  const t = tSub.toLowerCase().trim();
+                  const s = sSub.toLowerCase().trim();
+                  if (t === s || t.includes(s) || s.includes(t)) return true;
+                  if (t.includes('math') && s.includes('math')) return true;
+                  if (t.includes('physique') && s.includes('physique')) return true;
+                  const parts = t.split(',').map(p => p.trim());
+                  return parts.some(p => p && (p === s || p.includes(s) || s.includes(p)));
+                };
+                const isSubjectDisabled = isTeacher && currentUser?.subject && !isSubjectMatch(currentUser.subject, subject.name);
               
                 return (
                 <div
@@ -969,7 +1135,7 @@ export default function WalletDashboard({ readOnly = true, onNavigate, student, 
          </div>
 
          {/* Moyennes par Matière Widget */}
-         <div className="mt-8 bg-white rounded-[28px] p-6 shadow-[0_8px_30px_rgba(0,0,0,0.04)] border border-slate-100">
+         <div className="mt-8 md:bg-white md:rounded-[28px] md:p-6 md:shadow-[0_8px_30px_rgba(0,0,0,0.04)] md:border md:border-slate-100">
             <div className="flex justify-between items-center mb-6">
                <h2 className="text-slate-900 text-[18px] font-bold tracking-wide">Moyennes par Matière (trimestrielle)</h2>
                <div className="relative">
@@ -1065,9 +1231,44 @@ export default function WalletDashboard({ readOnly = true, onNavigate, student, 
 
          {/* Bottom Cards: Appreciation, Mention, and Class Results */}
          <div className="mt-8 space-y-6">
-            <AppreciationCard rank={studentRank} totalSize={totalClassSize} canEdit={canEditAppreciation} />
-            <MentionCard canEdit={canEditAppreciation} />
-            <ClassResultsCard minAverage={minAverage} maxAverage={maxAverage} classAverage={classAverage} canEditDirectorSection={canEditDirectorSection} />
+            <AppreciationCard 
+               rank={studentRank} 
+               totalSize={totalClassSize} 
+               canEdit={canEditAppreciation} 
+               canSign={canSignTeacherSignature}
+               selectedAppreciation={selectedAppreciation}
+               onSelectAppreciation={onSelectAppreciation}
+               teacherName={teacherName}
+               onTeacherNameChange={onTeacherNameChange}
+               isSigned={isTeacherSigned}
+               onToggleSigned={onToggleSigned}
+               teacherSignature={teacherSignature || student?.teacherSignature}
+               onSaveSignature={onSaveSignature}
+               onDeleteSignature={onDeleteSignature}
+            />
+            <MentionCard 
+               canEdit={canEditAppreciation} 
+               selectedDistinctions={selectedDistinctions}
+               onDistinctionToggle={onDistinctionToggle}
+               selectedSanctions={selectedSanctions}
+               onSanctionToggle={onSanctionToggle}
+            />
+            <ClassResultsCard 
+               minAverage={minAverage} 
+               maxAverage={maxAverage} 
+               classAverage={classAverage} 
+               canEditDirectorSection={canEditDirectorSection} 
+               faitA={faitA}
+               onFaitAChange={onFaitAChange}
+               faitLe={faitLe}
+               onFaitLeChange={onFaitLeChange}
+               directorName={directorName}
+               onDirectorNameChange={onDirectorNameChange}
+               signatureText={signatureText}
+               onSignatureTextChange={onSignatureTextChange}
+               stampImage={stampImage}
+               onStampImageChange={onStampImageChange}
+            />
          </div>
       </div>
 
@@ -1095,17 +1296,31 @@ export default function WalletDashboard({ readOnly = true, onNavigate, student, 
                     <button onClick={() => setSelectedSubject(null)} className="p-2 hover:bg-gray-100 rounded-full"><X size={24}/></button>
                 </div>
 
-                <div className="flex justify-between items-center mb-4">
+                <div className="flex justify-between items-center mb-4 flex-wrap gap-2">
                     <h3 className="font-bold text-gray-800">Notes & Devoirs</h3>
-                    {!readOnly && (
-                        <button 
-                            onClick={() => setShowAddGrade(!showAddGrade)}
-                            className="flex items-center gap-1 text-sm font-semibold text-sky-600 bg-sky-50 px-3 py-1.5 rounded-xl hover:bg-sky-100"
-                        >
-                            <Plus size={16} /> Ajouter
-                        </button>
-                    )}
+                    <div className="flex items-center gap-2 flex-wrap">
+                        {!readOnly && (
+                            <button 
+                                onClick={() => setShowAddGrade(!showAddGrade)}
+                                className="flex items-center gap-1 text-xs font-semibold text-sky-600 bg-sky-50 border border-sky-200/80 px-3 py-1.5 rounded-xl hover:bg-sky-100 transition-colors"
+                            >
+                                <Plus size={14} /> Ajouter
+                            </button>
+                        )}
+                    </div>
                 </div>
+
+                {draftSavedNotification && (
+                    <div className="mb-4 px-3.5 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold rounded-xl flex items-center justify-between shadow-sm animate-in fade-in">
+                        <div className="flex items-center gap-2">
+                            <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
+                            <span>{draftSavedNotification}</span>
+                        </div>
+                        <button onClick={() => setDraftSavedNotification(null)} className="text-emerald-600 hover:text-emerald-800">
+                            <X size={14} />
+                        </button>
+                    </div>
+                )}
 
                 {/* Add Grade Form (Only if not ReadOnly) */}
                 {showAddGrade && !readOnly && (
@@ -1862,6 +2077,172 @@ export default function WalletDashboard({ readOnly = true, onNavigate, student, 
         )}
       </AnimatePresence>
 
+      <AnimatePresence>
+        {floatingMenuOpen && (
+          <motion.div
+             initial={{ opacity: 0 }}
+             animate={{ opacity: 1 }}
+             exit={{ opacity: 0 }}
+             className="fixed inset-0 bg-black/20 backdrop-blur-sm z-[90]"
+             onClick={() => setFloatingMenuOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {appBarMenuOpen && (
+          <motion.div
+             initial={{ opacity: 0 }}
+             animate={{ opacity: 1 }}
+             exit={{ opacity: 0 }}
+             className="fixed inset-0 bg-black/20 backdrop-blur-sm z-[40]"
+             onClick={() => setAppBarMenuOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      {!(showAbsenceModal || !!selectedSubject || showEditStudentModal || showSuppliesModal || showMobileSubjects) && (
+      <div className="fixed bottom-24 right-6 z-[100] flex flex-col items-end">
+          <AnimatePresence>
+              {floatingMenuOpen && (
+                  <motion.div 
+                      initial={{ opacity: 0, y: 20, scale: 0.9 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 20, scale: 0.9 }}
+                      transition={{ duration: 0.2 }}
+                      className="flex flex-col items-end space-y-3 mb-4"
+                  >
+                      {(currentUser?.accessLevel >= 2 || ['educator', 'cashier', 'director', 'admin'].includes(currentUser?.role)) && currentUser?.role !== 'teacher' && (
+                         <button onClick={() => { setFloatingMenuOpen(false); handleNav('communication'); }} className="flex items-center space-x-3 bg-white pl-4 pr-1.5 py-1.5 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.08)] hover:scale-105 transition-transform border border-slate-50 w-max">
+                             <span className="text-slate-700 font-semibold text-[14px]">Diffusion</span>
+                             <div className="w-8 h-8 rounded-full bg-[#F0F5FA] flex items-center justify-center">
+                                 <Megaphone size={16} className="text-slate-700" />
+                             </div>
+                         </button>
+                      )}
+                      {(Number(currentUser?.accessLevel) >= 4 || ['cashier', 'director', 'admin', 'Caissier'].includes(currentUser?.role)) && (
+                         <button onClick={() => { setFloatingMenuOpen(false); handleNav('insights'); }} className="flex items-center space-x-3 bg-white pl-4 pr-1.5 py-1.5 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.08)] hover:scale-105 transition-transform border border-slate-50 w-max">
+                             <span className="text-slate-700 font-semibold text-[14px]">Croissance</span>
+                             <div className="w-8 h-8 rounded-full bg-[#F0F5FA] flex items-center justify-center">
+                                 <TrendingUp size={16} className="text-slate-700" />
+                             </div>
+                         </button>
+                      )}
+                      {(currentUser?.accessLevel >= 2 || ['educator', 'cashier', 'director', 'admin'].includes(currentUser?.role)) && currentUser?.role !== 'teacher' && (
+                         <button onClick={() => { setFloatingMenuOpen(false); handleNav('registration'); }} className="flex items-center space-x-3 bg-white pl-4 pr-1.5 py-1.5 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.08)] hover:scale-105 transition-transform border border-slate-50 w-max">
+                             <span className="text-slate-700 font-semibold text-[14px]">Inscriptions</span>
+                             <div className="w-8 h-8 rounded-full bg-[#F0F5FA] flex items-center justify-center">
+                                 <UserPlus size={16} className="text-slate-700" />
+                             </div>
+                         </button>
+                      )}
+                      <button onClick={() => { setFloatingMenuOpen(false); handleNav('announcements'); }} className="flex items-center space-x-3 bg-white pl-4 pr-1.5 py-1.5 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.08)] hover:scale-105 transition-transform border border-slate-50 w-max">
+                          <span className="text-slate-700 font-semibold text-[14px]">Annonces</span>
+                          <div className="w-8 h-8 rounded-full bg-[#F0F5FA] flex items-center justify-center">
+                              <Bell size={16} className="text-slate-700" />
+                          </div>
+                      </button>
+                      <button onClick={() => { setFloatingMenuOpen(false); handleNav('settings'); }} className="flex items-center space-x-3 bg-white pl-4 pr-1.5 py-1.5 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.08)] hover:scale-105 transition-transform border border-slate-50 w-max">
+                          <span className="text-slate-700 font-semibold text-[14px]">Paramètres</span>
+                          <div className="w-8 h-8 rounded-full bg-[#F0F5FA] flex items-center justify-center">
+                              <Settings size={16} className="text-slate-700" />
+                          </div>
+                      </button>
+                  </motion.div>
+              )}
+          </AnimatePresence>
+          <button 
+              onClick={() => setFloatingMenuOpen(!floatingMenuOpen)}
+              className="w-14 h-14 bg-[#B0D9FD] text-white rounded-[18px] flex items-center justify-center shadow-lg hover:brightness-95 transition-all z-[100]"
+          >
+              <Plus className={`w-7 h-7 transition-transform duration-300 ${floatingMenuOpen ? 'rotate-45' : ''}`} strokeWidth={2.5} />
+          </button>
+      </div>
+      )}
+
+      <AnimatePresence>
+        {showMobileSubjects && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowMobileSubjects(false)}
+              className="fixed inset-0 bg-black/60 z-[100] backdrop-blur-sm md:hidden"
+            />
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+              className="fixed bottom-0 left-0 right-0 z-[101] bg-white rounded-t-[40px] p-6 pt-4 flex flex-col md:hidden max-h-[85vh] shadow-[0_-10px_40px_rgba(0,0,0,0.1)]"
+            >
+              {/* Handle bar */}
+              <div className="w-12 h-1 bg-blue-300 rounded-full mx-auto mb-8 shrink-0 opacity-80" />
+              
+              <div className="flex items-center justify-between mb-8 shrink-0 px-2">
+                <h2 className="text-[22px] font-bold text-[#2A346E]">Matières</h2>
+                <button 
+                  onClick={() => setShowMobileSubjects(false)}
+                  className="flex items-center justify-center w-8 h-8 rounded-full bg-slate-100/50 text-[#2A346E] hover:bg-slate-200/50 transition-colors"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              
+              <div className="overflow-y-auto custom-scrollbar flex-1 pb-10 flex flex-col gap-4 px-2">
+                {subjects.map((subject, index) => {
+                  const isTeacher = currentUser?.role === 'teacher';
+                  const isSubjectMatch = (tSub?: string, sSub?: string) => {
+                    if (!tSub || !sSub) return true;
+                    const t = tSub.toLowerCase().trim();
+                    const s = sSub.toLowerCase().trim();
+                    if (t === s || t.includes(s) || s.includes(t)) return true;
+                    if (t.includes('math') && s.includes('math')) return true;
+                    if (t.includes('physique') && s.includes('physique')) return true;
+                    const parts = t.split(',').map(p => p.trim());
+                    return parts.some(p => p && (p === s || p.includes(s) || s.includes(p)));
+                  };
+                  const isRestricted = isTeacher && currentUser?.subject && !isSubjectMatch(currentUser.subject, subject.name);
+                  
+                  return (
+                    <div 
+                      key={index} 
+                      onClick={() => {
+                        if (!isRestricted) {
+                          handleSelectSubject(subject);
+                          setShowMobileSubjects(false);
+                        }
+                      }}
+                      className={`flex items-center justify-between ${isRestricted ? 'opacity-50 grayscale' : 'cursor-pointer hover:opacity-80 transition-opacity'}`}
+                    >
+                      <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0 pr-6">
+                        <div className={`w-[52px] h-[52px] ${subject.color || 'bg-blue-500'} rounded-[18px] flex items-center justify-center shrink-0 shadow-sm text-white`}>
+                          <BookOpen className="w-[26px] h-[26px]" strokeWidth={2.5} />
+                        </div>
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                          <span className="font-bold text-[#2A346E] text-[15px] sm:text-[16px] tracking-tight truncate">{subject.name}</span>
+                          {subject.coef === 0 ? (
+                            <span className="text-[13px] text-[#2A346E] opacity-60 font-medium truncate">Bonus</span>
+                          ) : (
+                            <span className="text-[13px] text-[#2A346E] opacity-60 font-medium truncate">Coef. {subject.coef}</span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-baseline gap-1 shrink-0 ml-auto pl-4">
+                        <span className="font-black text-[20px] sm:text-[22px] text-[#2A346E] tracking-tight">{subject.grade}</span>
+                        <span className="text-[12px] sm:text-[13px] text-[#2A346E] opacity-60 font-medium">/ 20</span>
+                        <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 ml-1 text-slate-300" />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
       <StudentSuppliesModal
         isOpen={showSuppliesModal}
         onClose={() => setShowSuppliesModal(false)}
@@ -1869,6 +2250,37 @@ export default function WalletDashboard({ readOnly = true, onNavigate, student, 
         studentId={student?.id || 'default'}
         studentName={student?.name}
       />
+
+      {student && (
+        <PrintableBulletin 
+          currentUser={{ role: 'student', accessLevel: 1 }}
+          isOpen={isPrintModalOpen}
+          onClose={() => setIsPrintModalOpen(false)}
+          student={student}
+          selectedTrimester={selectedTrim}
+          augmentedSubjects={filteredSubjects}
+          totalPoints={totalPoints}
+          totalCoef={totalCoef}
+          calculatedAverage={average}
+          studentRank={studentRank}
+          totalClassSize={totalClassSize}
+          minAverage={minAverage}
+          maxAverage={maxAverage}
+          unjustifiedAbsenceHours={student.attendanceHistory?.filter(a => !a.justified)?.reduce((acc, curr) => acc + curr.hours, 0) || 0}
+          teachers={teachers}
+          selectedAppreciation={selectedAppreciation}
+          principalTeacherName={teacherName || student?.mainTeacherName || getClassPrincipalTeacherSignature(student?.class).teacherName}
+          teacherSignature={teacherSignature || student?.teacherSignature || getClassPrincipalTeacherSignature(student?.class).signature}
+          isSignedByTeacher={isTeacherSigned || Boolean(teacherSignature || student?.teacherSignature || getClassPrincipalTeacherSignature(student?.class).signature)}
+          selectedDistinctions={selectedDistinctions}
+          selectedSanctions={selectedSanctions}
+          faitA={faitA}
+          faitLe={faitLe}
+          directorName={directorName}
+          signatureText={signatureText}
+          stampImage={stampImage}
+        />
+      )}
     </div>
   );
 }

@@ -1,8 +1,10 @@
 {
-  "name": "Financial Dashboard",
-  "description": "A high-fidelity implementation of a financial dashboard featuring statistics, analytics, and transaction history.",
+  "name": "Portail Scolaire & Médiathèque",
+  "description": "Portail de gestion scolaire avec médiathèque numérique, bulletins, présence et suivi pédagogique.",
   "requestFramePermissions": [
     "camera"
   ],
-  "majorCapabilities": []
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
