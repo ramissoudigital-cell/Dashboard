@@ -23,26 +23,20 @@ export default defineConfig(({ mode }) => {
             name: 'fatoumaba',
             short_name: 'fatoumaba',
             description: 'Application de gestion scolaire et tableau de bord',
-            theme_color: '#BFDBFE',
-            background_color: '#BFDBFE',
+            theme_color: '#ffffff',
+            background_color: '#ffffff',
             display: 'fullscreen',
             display_override: ['fullscreen', 'standalone'],
             icons: [
               {
                 src: '/icone.png',
-                sizes: '192x192',
+                sizes: '192x192 512x512 1024x1024',
                 type: 'image/png',
                 purpose: 'any'
               },
               {
                 src: '/icone.png',
-                sizes: '512x512',
-                type: 'image/png',
-                purpose: 'any'
-              },
-              {
-                src: '/icone.png',
-                sizes: 'any',
+                sizes: '192x192 512x512 1024x1024',
                 type: 'image/png',
                 purpose: 'maskable'
               }
