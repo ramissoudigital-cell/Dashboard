@@ -26,9 +26,9 @@ export const DirectorSignatureStamp: React.FC<DirectorSignatureStampProps> = ({
   const displayDirectorSig = directorSignature || 'T. Kassim';
 
   return (
-    <div className={`grid grid-cols-1 md:grid-cols-3 print:grid-cols-3 gap-4 items-center border-t-[1.5px] border-slate-900 pt-2 text-slate-900 ${className}`}>
+    <div className={`grid grid-cols-1 md:grid-cols-3 print:grid-cols-3 gap-4 items-center border-t-[1.5px] border-slate-900 pt-1 text-slate-900 ${className}`}>
       {/* 1. PROFESSEUR PRINCIPAL SIGNATURE */}
-      <div className="flex-1 flex flex-col items-center justify-between text-center min-h-[72px] border-b md:border-b-0 print:border-b-0 md:border-r print:border-r border-slate-200 pb-2 md:pb-0 print:pb-0 pr-2">
+      <div className="flex-1 flex flex-col items-center justify-between text-center min-h-[50px] border-b md:border-b-0 print:border-b-0 md:border-r print:border-r border-slate-200 pb-1 md:pb-0 print:pb-0 pr-2">
         <div>
           <p className="uppercase text-[9.5px] font-bold text-slate-600">Le Professeur Principal</p>
           <p className="text-[8.5px] text-slate-400 italic">Visa & Signature</p>
@@ -50,7 +50,7 @@ export const DirectorSignatureStamp: React.FC<DirectorSignatureStampProps> = ({
       </div>
 
       {/* 2. CACHET & TAMPON OFFICIEL ("LE GUICHET / CACHET") */}
-      <div className="flex-1 flex flex-col items-center justify-center text-center min-h-[72px] border-r border-slate-200 px-2">
+      <div className="flex-1 flex flex-col items-center justify-center text-center min-h-[50px] border-r border-slate-200 px-2">
         <p className="uppercase text-[9px] font-bold text-slate-600 mb-0.5">Cachet & Tampon Officiel</p>
         
         {stampMode === 'digital' ? (
@@ -89,7 +89,7 @@ export const DirectorSignatureStamp: React.FC<DirectorSignatureStampProps> = ({
       </div>
 
       {/* 3. DIRECTEUR DES ETUDES SIGNATURE */}
-      <div className="flex-1 flex flex-col items-center justify-between text-center min-h-[72px] pl-2">
+      <div className="flex-1 flex flex-col items-center justify-between text-center min-h-[50px] pl-2">
         <div>
           <p className="uppercase text-[9px] font-bold text-slate-600">Fait à Abidjan, le {currentDate}</p>
           <p className="uppercase text-[10px] font-black text-slate-900 underline">Le Directeur des Études</p>

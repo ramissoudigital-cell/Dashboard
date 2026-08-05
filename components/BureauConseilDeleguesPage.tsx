@@ -333,6 +333,7 @@ export const BureauConseilDeleguesPage: React.FC<BureauConseilDeleguesPageProps>
   const handlePrint = () => {
     const title = "BUREAU DU CONSEIL DES DÉLÉGUÉS";
     const subtitle = `Gouvernance et Représentation des Élèves — Mandat 2025 - 2026`;
+    const directorName = typeof window !== 'undefined' ? (localStorage.getItem('school_director_studies_name') || 'M. TAPE MAURICE') : 'M. TAPE MAURICE';
 
     try {
       const win = window.open('', '_blank');
@@ -445,7 +446,7 @@ export const BureauConseilDeleguesPage: React.FC<BureauConseilDeleguesPageProps>
                 <p class="italic text-slate-500">Document certifié conforme par la Direction du Collège Les Phalènes II.</p>
                 <div class="text-right">
                   <p class="font-bold text-slate-900">Le Directeur des Études</p>
-                  <p class="font-black text-slate-900 uppercase">M. TAPE MAURICE</p>
+                  <p class="font-black text-slate-900 uppercase">${directorName.toUpperCase()}</p>
                 </div>
               </div>
 

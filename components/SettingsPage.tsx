@@ -20,6 +20,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
   const [profile, setProfile] = useState({
     name: currentUser?.name || 'Utilisateur',
     email: currentUser?.email || '',
+    phone: currentUser?.phone || currentUser?.parentPhone || currentUser?.studentPhone || '',
     bio: currentUser?.subject ? `Enseignant de ${currentUser.subject}` : (currentUser?.assignedClass ? `Classe : ${currentUser.assignedClass}` : 'Membre du Collège Fatoumaba'),
     photo: currentUser?.photo || getDefaultAvatar(currentUser?.name || 'Utilisateur')
   });
@@ -30,6 +31,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
       setProfile({
         name: currentUser.name || 'Utilisateur',
         email: currentUser.email || '',
+        phone: currentUser.phone || currentUser.parentPhone || currentUser.studentPhone || '',
         bio: currentUser.subject ? `Enseignant de ${currentUser.subject}` : (currentUser.assignedClass ? `Classe : ${currentUser.assignedClass}` : 'Membre du Collège Fatoumaba'),
         photo: currentUser.photo || getDefaultAvatar(currentUser.name || 'Utilisateur')
       });
@@ -70,6 +72,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
         ...currentUser,
         name: profile.name,
         email: profile.email,
+        phone: profile.phone,
+        parentPhone: currentUser.role === 'parent' ? profile.phone : currentUser.parentPhone,
+        studentPhone: currentUser.role === 'student' ? profile.phone : currentUser.studentPhone,
         photo: profile.photo
       });
     }
@@ -162,6 +167,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
                         type="email" 
                         value={profile.email}
                         onChange={(e) => setProfile({...profile, email: e.target.value})}
+                        className="bg-gray-50 rounded-xl px-4 py-3 text-gray-800 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/20 border border-gray-200 focus:border-sky-300 transition-all text-sm" 
+                    />
+                </div>
+                <div className="col-span-1 sm:col-span-2 flex flex-col gap-2">
+                    <label className="text-sm font-semibold text-gray-600">Numéro de Téléphone</label>
+                    <input 
+                        type="tel" 
+                        value={profile.phone}
+                        onChange={(e) => setProfile({...profile, phone: e.target.value})}
+                        placeholder="Ex: +225 01 02 03 04 05"
                         className="bg-gray-50 rounded-xl px-4 py-3 text-gray-800 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/20 border border-gray-200 focus:border-sky-300 transition-all text-sm" 
                     />
                 </div>

@@ -38,6 +38,7 @@ export interface PreRegisteredUser {
   subject?: string;
   parentPhone?: string;
   studentPhone?: string;
+  phone?: string;
   section?: 'Primaire' | 'Secondaire';
   isAccountCreated?: boolean;
   authUid?: string;
@@ -52,6 +53,7 @@ const DEFAULT_PRE_REGISTERED_USERS: PreRegisteredUser[] = [
     firstName: 'M.',
     lastName: 'Traoré',
     email: 'admin@ecole.com',
+    phone: '0701020304',
     role: 'director',
     accessLevel: 5,
     section: 'Secondaire',
@@ -63,6 +65,7 @@ const DEFAULT_PRE_REGISTERED_USERS: PreRegisteredUser[] = [
     firstName: 'Mme.',
     lastName: 'Koffi',
     email: 'caisse@ecole.com',
+    phone: '0702030405',
     role: 'cashier',
     accessLevel: 4,
     section: 'Secondaire',
@@ -74,6 +77,7 @@ const DEFAULT_PRE_REGISTERED_USERS: PreRegisteredUser[] = [
     firstName: 'Sarah',
     lastName: 'Dubois',
     email: 'prof@ecole.com',
+    phone: '0703040506',
     role: 'teacher',
     accessLevel: 3,
     subject: 'Mathématiques',
@@ -87,6 +91,7 @@ const DEFAULT_PRE_REGISTERED_USERS: PreRegisteredUser[] = [
     firstName: 'M.',
     lastName: 'Koné',
     email: 'educateur@ecole.com',
+    phone: '0704050607',
     role: 'educator',
     accessLevel: 2,
     assignedClasses: ['6ème 1', '6ème 2', '5ème 1'],
@@ -100,6 +105,7 @@ const DEFAULT_PRE_REGISTERED_USERS: PreRegisteredUser[] = [
     lastName: 'Kouassi',
     email: 'parent@ecole.com',
     parentPhone: '0102030405',
+    phone: '0102030405',
     matricule: '20242543',
     role: 'parent',
     accessLevel: 1,
@@ -115,6 +121,7 @@ const DEFAULT_PRE_REGISTERED_USERS: PreRegisteredUser[] = [
     matricule: '20242543',
     studentPhone: '0506070809',
     parentPhone: '0102030405',
+    phone: '0506070809',
     assignedClass: '6ème 1',
     role: 'student',
     accessLevel: 1,
@@ -678,8 +685,9 @@ export const registerUserAccount = async (params: {
     photo: params.photo || preProfile?.photo || '',
     email: params.email || preProfile?.email || '',
     matricule: childrenToUse[0]?.matricule || params.matricule || preProfile?.matricule || '',
-    parentPhone: params.phone || preProfile?.parentPhone || '',
-    studentPhone: params.phone || preProfile?.studentPhone || '',
+    parentPhone: params.phone || preProfile?.parentPhone || preProfile?.phone || '',
+    studentPhone: params.phone || preProfile?.studentPhone || preProfile?.phone || '',
+    phone: params.phone || preProfile?.phone || preProfile?.parentPhone || preProfile?.studentPhone || '',
     assignedClass: childrenToUse[0]?.assignedClass || params.assignedClass || preProfile?.assignedClass || '6ème 1',
     assignedClasses: childrenToUse.length > 0 ? Array.from(new Set(childrenToUse.map(c => c.assignedClass))) : (params.assignedClasses || preProfile?.assignedClasses || (params.assignedClass ? [params.assignedClass] : [])),
     subject: params.subject || preProfile?.subject || '',
@@ -704,7 +712,7 @@ export const registerUserAccount = async (params: {
       name: name,
       matricule: params.matricule || preProfile?.matricule || `MAT-${Date.now()}`,
       email: params.email || preProfile?.email || '',
-      phone: params.phone || preProfile?.parentPhone || preProfile?.studentPhone || '',
+      phone: params.phone || preProfile?.phone || preProfile?.parentPhone || preProfile?.studentPhone || '',
       subject: params.subject || preProfile?.subject || 'Enseignant',
       assignedClasses: params.assignedClasses || preProfile?.assignedClasses || (params.assignedClass ? [params.assignedClass] : []),
       status: 'Actif',

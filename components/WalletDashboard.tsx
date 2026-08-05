@@ -108,6 +108,26 @@ export default function WalletDashboard({
   const [showTrimDropdown, setShowTrimDropdown] = useState(false);
   const [showSuppliesModal, setShowSuppliesModal] = useState(false);
   const [showMobileSubjects, setShowMobileSubjects] = useState(false);
+  const [isNavHidden, setIsNavHidden] = useState(false);
+
+  useEffect(() => {
+    const handleNavVisibility = (e: any) => {
+      if (e.detail) {
+        setIsNavHidden(Boolean(e.detail.isHidden || e.detail.isOpen));
+      }
+    };
+    const handleModalState = (e: any) => {
+      if (e.detail) {
+        setIsNavHidden(Boolean(e.detail.isOpen));
+      }
+    };
+    window.addEventListener('hide-bottom-nav', handleNavVisibility);
+    window.addEventListener('modal-state-change', handleModalState);
+    return () => {
+      window.removeEventListener('hide-bottom-nav', handleNavVisibility);
+      window.removeEventListener('modal-state-change', handleModalState);
+    };
+  }, []);
 
   useEffect(() => {
     if (selectedTrimester) {
@@ -886,7 +906,7 @@ export default function WalletDashboard({
           </div>
       ) : (
           <div className="flex justify-between items-center mb-8 px-6 shrink-0 relative z-50">
-             <h1 className="text-white text-[28px] font-bold tracking-tight">Dashboard</h1>
+             <h1 className="text-white text-[28px] font-bold tracking-tight">Fatoumaba</h1>
              <div className="flex space-x-3 items-center">
                 <button 
                     onClick={() => setShowMobileSearch(true)}
@@ -1269,6 +1289,13 @@ export default function WalletDashboard({
                stampImage={stampImage}
                onStampImageChange={onStampImageChange}
             />
+         </div>
+
+         {/* School Slogan */}
+         <div className="mt-12 mb-6 text-center border-t border-slate-100 pt-8">
+            <p className="text-xs uppercase tracking-[0.2em] font-bold text-slate-400">Collège Fatoumaba</p>
+            <p className="text-base font-extrabold text-slate-700 mt-1.5 italic">« Discipline • Travail • Réussite »</p>
+            <p className="text-[11px] font-medium text-slate-400 mt-1">L'excellence au service de l'avenir de nos enfants</p>
          </div>
       </div>
 
@@ -2101,7 +2128,7 @@ export default function WalletDashboard({
         )}
       </AnimatePresence>
 
-      {!(showAbsenceModal || !!selectedSubject || showEditStudentModal || showSuppliesModal || showMobileSubjects) && (
+      {!(showAbsenceModal || !!selectedSubject || showEditStudentModal || showSuppliesModal || showMobileSubjects || isNavHidden) && (
       <div className="fixed bottom-24 right-6 z-[100] flex flex-col items-end">
           <AnimatePresence>
               {floatingMenuOpen && (

@@ -858,7 +858,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
       {/* Header */}
       <div className="flex justify-between items-center mt-5 mb-8 px-8 shrink-0">
           <div>
-              <h1 className="text-white text-[28px] font-bold tracking-tight">Dashboard</h1>
+              <h1 className="text-white text-[28px] font-bold tracking-tight">Fatoumaba</h1>
           </div>
           <div className="flex items-center space-x-3">
               {!readOnly && (

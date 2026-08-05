@@ -48,6 +48,29 @@ export const AppreciationCard: React.FC<AppreciationCardProps> = ({
 
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
+    const [isMobile, setIsMobile] = useState(false);
+
+    useEffect(() => {
+        const checkMobile = () => setIsMobile(window.innerWidth < 768);
+        checkMobile();
+        window.addEventListener('resize', checkMobile);
+        return () => window.removeEventListener('resize', checkMobile);
+    }, []);
+
+    useEffect(() => {
+        if (isModalOpen) {
+            window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: true } }));
+            window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: true } }));
+        } else {
+            window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: false } }));
+            window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: false } }));
+        }
+        return () => {
+            window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: false } }));
+            window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: false } }));
+        };
+    }, [isModalOpen]);
+
     const selectedAppreciation = propSelectedAppreciation !== undefined ? propSelectedAppreciation : localAppreciation;
     const teacherName = propTeacherName !== undefined ? propTeacherName : localTeacherName;
     const isSigned = propIsSigned !== undefined ? propIsSigned : (localIsSigned || Boolean(teacherSignature));
@@ -301,23 +324,26 @@ export const AppreciationCard: React.FC<AppreciationCardProps> = ({
             {/* MODAL DE SIGNATURE DU PROFESSEUR PRINCIPAL */}
             <AnimatePresence>
                 {isModalOpen && (
-                    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+                    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-end justify-center p-0 md:items-center md:justify-center md:p-4">
                         <motion.div
-                            initial={{ opacity: 0, scale: 0.95 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            exit={{ opacity: 0, scale: 0.95 }}
-                            className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-5 border border-slate-100 relative"
+                            initial={isMobile ? { y: "100%", opacity: 0 } : { opacity: 0, scale: 0.95 }}
+                            animate={isMobile ? { y: 0, opacity: 1 } : { opacity: 1, scale: 1 }}
+                            exit={isMobile ? { y: "100%", opacity: 0 } : { opacity: 0, scale: 0.95 }}
+                            transition={isMobile ? { type: "spring", damping: 25, stiffness: 300 } : { duration: 0.2 }}
+                            className="bg-white rounded-t-[2.5rem] rounded-b-none md:rounded-3xl max-w-lg w-full p-6 pb-8 md:p-6 shadow-2xl space-y-5 border-t border-slate-100 md:border border-slate-100 relative"
                         >
+                            {/* Drag Handle Indicator for Mobile Bottom Sheet */}
+                            <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-1 md:hidden" />
                             {/* Header */}
                             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                                <div>
-                                    <h3 className="text-lg font-bold text-slate-800">Signature du Professeur Principal</h3>
-                                    <p className="text-xs text-slate-500">Ajouter ou remplacer la signature officielle pour le bulletin</p>
+                                <div className="min-w-0 flex-1">
+                                    <h3 className="text-base sm:text-lg font-extrabold text-slate-800 whitespace-nowrap tracking-tight">Signature du Professeur Principal</h3>
+                                    <p className="text-xs text-slate-500 truncate">Ajouter ou remplacer la signature officielle pour le bulletin</p>
                                 </div>
                                 <button
                                     type="button"
                                     onClick={() => setIsModalOpen(false)}
-                                    className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                                    className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors shrink-0 ml-2"
                                 >
                                     <X size={18} />
                                 </button>
@@ -364,8 +390,8 @@ export const AppreciationCard: React.FC<AppreciationCardProps> = ({
                             {/* TAB 1: DRAW CANVAS */}
                             {activeTab === 'draw' && (
                                 <div className="space-y-3">
-                                    <div className="flex items-center justify-between">
-                                        <span className="text-xs font-semibold text-slate-600">Tracer votre signature ci-dessous :</span>
+                                    <div className="flex flex-row items-center justify-between gap-2 flex-wrap">
+                                        <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">Tracer votre signature ci-dessous :</span>
                                         <div className="flex items-center gap-2">
                                             <span className="text-xs text-slate-400">Couleur :</span>
                                             {['#1e3a8a', '#0f172a', '#b91c1c'].map((color) => (

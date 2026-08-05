@@ -160,6 +160,7 @@ export interface User {
   assignedStatus?: string;
   parentPhone?: string;
   studentPhone?: string;
+  phone?: string;
   section?: 'Primaire' | 'Secondaire';
   childrenCount?: number;
   children?: ParentChild[];

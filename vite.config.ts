@@ -20,28 +20,24 @@ export default defineConfig(({ mode }) => {
       },
           includeAssets: ['favicon.ico', 'icone.png', 'logo.png', 'apple-touch-icon.svg', 'pwa-192x192.svg', 'pwa-512x512.svg'],
           manifest: {
-            name: 'Dashboard',
-            short_name: 'Dashboard',
+            name: 'fatoumaba',
+            short_name: 'fatoumaba',
             description: 'Application de gestion scolaire et tableau de bord',
-            theme_color: '#ffffff',
-            background_color: '#ffffff',
+            theme_color: '#BFDBFE',
+            background_color: '#BFDBFE',
             display: 'fullscreen',
             display_override: ['fullscreen', 'standalone'],
             icons: [
               {
                 src: '/icone.png',
-                sizes: '192x192 512x512',
-                type: 'image/png'
-              },
-              {
-                src: '/pwa-192x192.svg',
                 sizes: '192x192',
-                type: 'image/svg+xml'
+                type: 'image/png',
+                purpose: 'any maskable'
               },
               {
-                src: '/pwa-512x512.svg',
+                src: '/icone.png',
                 sizes: '512x512',
-                type: 'image/svg+xml',
+                type: 'image/png',
                 purpose: 'any maskable'
               }
             ]

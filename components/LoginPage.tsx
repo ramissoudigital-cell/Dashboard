@@ -196,6 +196,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
       lastName: "",
       phoneParent: "",
       phoneEleve: "",
+      phoneTeacher: "",
       email: "",
       password: "",
       assignedClasses: ""
@@ -267,8 +268,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
         if (isLogin) {
           // Firebase Login
           if (role === 'parent') {
+            if (!formData.phoneParent || !formData.email) {
+              setAuthError("Le numéro de téléphone et l'adresse email sont obligatoires.");
+              setIsLoading(false);
+              return;
+            }
             const firstChildMatricule = parentChildrenList[0]?.matricule.trim() || formData.matricule.trim();
-            const identifier = firstChildMatricule || formData.phoneParent || formData.email;
+            const identifier = formData.email || formData.phoneParent || firstChildMatricule;
             if (!identifier) {
               setAuthError("Veuillez saisir au moins le matricule de votre enfant ou votre téléphone/email.");
               setIsLoading(false);
@@ -296,7 +302,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
 
             onLogin({ ...loggedInUser, section: userSection });
           } else {
-            const identifier = formData.email || formData.matricule || formData.phoneParent;
+            if (role === 'teacher') {
+              if (!formData.phoneTeacher || !formData.email) {
+                setAuthError("Le numéro de téléphone et l'adresse email sont obligatoires.");
+                setIsLoading(false);
+                return;
+              }
+            }
+            const identifier = formData.email || formData.matricule || formData.phoneTeacher || formData.phoneParent;
             if (!identifier) {
               setAuthError("Veuillez saisir votre identifiant (Email, Matricule ou Téléphone).");
               setIsLoading(false);
@@ -315,6 +328,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
         } else {
           // Firebase Inscription (Checks pre-registration database whitelist in Firestore)
           if (role === 'parent') {
+            if (!formData.phoneParent || !formData.email) {
+              setAuthError("Le numéro de téléphone et l'adresse email sont obligatoires.");
+              setIsLoading(false);
+              return;
+            }
             for (let i = 0; i < parentChildrenList.length; i++) {
               if (!parentChildrenList[i].matricule.trim()) {
                 setAuthError(`Veuillez saisir le matricule de l'enfant ${i + 1}.`);
@@ -322,12 +340,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                 return;
               }
             }
+          } else if (role === 'teacher') {
+            if (!formData.phoneTeacher || !formData.email) {
+              setAuthError("Le numéro de téléphone et l'adresse email sont obligatoires.");
+              setIsLoading(false);
+              return;
+            }
           }
 
           const registeredUser = await registerUserAccount({
             matricule: role === 'parent' ? parentChildrenList[0]?.matricule : formData.matricule,
             email: formData.email,
-            phone: formData.phoneParent || formData.phoneEleve,
+            phone: formData.phoneTeacher || formData.phoneParent || formData.phoneEleve,
             password: formData.password || 'ecole2024',
             firstName: formData.firstName,
             lastName: formData.lastName,
@@ -623,12 +647,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
 
                       <div className="relative">
                         <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Phone className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
-                        <input type="tel" value={formData.phoneParent} onChange={e=>updateForm('phoneParent', e.target.value)} placeholder="Numéro de téléphone (+225... - Optionnel)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
+                        <input required type="tel" value={formData.phoneParent} onChange={e=>updateForm('phoneParent', e.target.value)} placeholder="Numéro de téléphone (+225...)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
                       </div>
                       
                       <div className="relative">
                         <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Mail className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
-                        <input type="email" value={formData.email} onChange={e=>updateForm('email', e.target.value)} placeholder="Adresse Email (Optionnel)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
+                        <input required type="email" value={formData.email} onChange={e=>updateForm('email', e.target.value)} placeholder="Adresse Email" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
                       </div>
 
                       {/* Section Multi-enfants */}
@@ -749,9 +773,22 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                             <Phone className="w-[16px] h-[16px]" strokeWidth={1.5} />
                           </div>
                           <input 
+                            required
                             type="tel" 
                             value={formData.phoneParent} onChange={e=>updateForm('phoneParent', e.target.value)}
-                            placeholder="Numéro de téléphone parent (+225... - Optionnel)" 
+                            placeholder="Numéro de téléphone parent (+225...)" 
+                            className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors"
+                          />
+                        </div>
+                        <div className="relative">
+                          <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40">
+                            <Mail className="w-[16px] h-[16px]" strokeWidth={1.5} />
+                          </div>
+                          <input 
+                            required
+                            type="email" 
+                            value={formData.email} onChange={e=>updateForm('email', e.target.value)}
+                            placeholder="Adresse Email parent" 
                             className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors"
                           />
                         </div>
@@ -1046,6 +1083,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                       </div>
 
                       <div className="relative">
+                        <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Phone className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
+                        <input required type="tel" value={formData.phoneTeacher} onChange={e=>updateForm('phoneTeacher', e.target.value)} placeholder="Téléphone Mobile (ex: +225 01 02 03 04 05)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
+                      </div>
+
+                      <div className="relative">
                         <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Lock className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
                         <input required type="password" value={formData.password} onChange={e=>updateForm('password', e.target.value)} placeholder="Mot de passe (Min. 6 caractères)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
                       </div>
@@ -1130,6 +1172,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                     transition={{ duration: 0.2 }}
                     className="flex flex-col gap-3"
                   >
+                    <div className="relative">
+                      <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40">
+                        <Phone className="w-[16px] h-[16px]" strokeWidth={1.5} />
+                      </div>
+                      <input 
+                        required
+                        type="tel" 
+                        value={formData.phoneTeacher} onChange={e=>updateForm('phoneTeacher', e.target.value)}
+                        placeholder="Téléphone Mobile (ex: +225...)" 
+                        className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors"
+                      />
+                    </div>
                     <div className="relative">
                       <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40">
                         <Mail className="w-[16px] h-[16px]" strokeWidth={1.5} />

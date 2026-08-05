@@ -438,14 +438,14 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
               <script src="https://cdn.tailwindcss.com"></script>
               <style>
                 @media print {
-                  @page { size: A4 landscape; margin: 5mm; }
+                  @page { size: A4 landscape; margin: 2mm; }
                   .no-print { display: none !important; }
                 }
                 body { 
                   background-color: white !important; 
                   color: black !important; 
                   font-family: system-ui, -apple-system, sans-serif; 
-                  padding: 12px; 
+                  padding: 0; 
                   margin: 0;
                 }
               </style>
@@ -506,14 +506,14 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
             display: none !important;
           }
           #printable-livret-document {
-            width: 297mm;
-            height: 210mm;
+            width: 100%;
+            height: 100%;
             display: flex;
             flex-direction: column;
             justify-content: flex-start;
-            gap: 6px;
+            gap: 2px;
             margin: 0 auto !important;
-            padding: 5mm 8mm !important;
+            padding: 2mm 5mm !important;
             box-shadow: none !important;
             border: none !important;
             background: white !important;
@@ -1243,7 +1243,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
           <div className="flex justify-center">
             <div 
               id="printable-livret-document"
-              className="bg-white border print:border-none border-slate-300 p-6 print:p-2 shadow-xl print:shadow-none w-full max-w-[1100px] print:max-w-none text-slate-900 font-sans text-[11px] leading-tight flex flex-col justify-start gap-y-1.5 min-h-[700px] print:min-h-0 print:h-full print:overflow-hidden rounded-lg print:rounded-none"
+              className="bg-white border print:border-none border-slate-300 p-6 print:p-0 shadow-xl print:shadow-none w-full max-w-[1100px] print:max-w-none text-slate-900 font-sans text-[11px] leading-tight flex flex-col justify-start gap-y-1 min-h-[700px] print:min-h-0 print:h-full print:overflow-hidden rounded-lg print:rounded-none"
             >
               {/* TOP OFFICIAL HEADER */}
               <div>

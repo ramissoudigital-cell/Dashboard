@@ -90,6 +90,9 @@ export const StudentCursusModal: React.FC<StudentCursusModalProps> = ({
   const [editingEntry, setEditingEntry] = useState<CursusEntry | null>(null);
   const [deletingEntry, setDeletingEntry] = useState<CursusEntry | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [directorStudiesName, setDirectorStudiesName] = useState<string>(() => {
+    return localStorage.getItem('school_director_studies_name') || 'M. TAPE MAURICE';
+  });
 
   const [formData, setFormData] = useState<Partial<CursusEntry>>({
     year: '2026 - 2027',
@@ -873,7 +876,7 @@ export const StudentCursusModal: React.FC<StudentCursusModalProps> = ({
                 <span>ABIDJAN</span>
               </div>
 
-              <p className="font-black text-[10px] uppercase">M. TAPE MAURICE</p>
+              <p className="font-black text-[10px] uppercase">{directorStudiesName}</p>
               <p className="text-[8px] italic">Abidjan, le {new Date().toLocaleDateString('fr-FR')}</p>
             </div>
           </div>

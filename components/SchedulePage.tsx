@@ -109,6 +109,13 @@ export const saveTimeSlots = (slots: string[]) => {
 export const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
 const days = DAYS;
 
+export const abbreviateClassName = (str?: string): string => {
+  if (!str) return '';
+  return str
+    .replace(/terminale/gi, 'Tle')
+    .replace(/TERMINALE/g, 'TLE');
+};
+
 const SUBJECTS = [
     'Mathématiques', 'Français', 'Anglais', 'Hist-Géo', 'SVT', 
     'Physique-Chimie', 'EPS', 'Philosophie', 'Informatique', 'Espagnol', 
@@ -414,6 +421,14 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
   const [selectedSection, setSelectedSection] = useState<'Primaire' | 'Général' | 'Technique'>(currentUser?.section === 'Primaire' ? 'Primaire' : 'Général');
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [scheduleViewMode, setScheduleViewMode] = useState<'grid' | 'table'>('grid');
+  const [directorStudiesName, setDirectorStudiesName] = useState<string>(() => {
+      return localStorage.getItem('school_director_studies_name') || 'M. TAPE MAURICE';
+  });
+
+  const handleDirectorNameChange = (newName: string) => {
+      setDirectorStudiesName(newName);
+      localStorage.setItem('school_director_studies_name', newName);
+  };
   
   // Mobile Navigation State
   const [mobileDayIndex, setMobileDayIndex] = useState(0);
@@ -537,12 +552,19 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
   };
 
   const handlePrint = () => {
+    const formatClassForPrint = (str: string) => {
+      if (!str) return '';
+      return str
+        .replace(/terminale/gi, 'Tle')
+        .replace(/TERMINALE/g, 'TLE');
+    };
+
     const isClassSelected = !!selectedClass;
     const title = isClassSelected 
-      ? `EMPLOI DU TEMPS — CLASSE DE ${selectedClass.name.toUpperCase()}`
+      ? `EMPLOI DU TEMPS — CLASSE DE ${formatClassForPrint(selectedClass.name).toUpperCase()}`
       : `LISTE DES PLANNINGS ET CLASSES — SECTION ${selectedSection.toUpperCase()}`;
     const subtitle = isClassSelected 
-      ? `Année Scolaire 2025 - 2026 • Code: ${selectedClass.code} • Section: ${selectedClass.section || selectedSection}`
+      ? `Année Scolaire 2025 - 2026 • Code: ${formatClassForPrint(selectedClass.code)} • Section: ${selectedClass.section || selectedSection}`
       : `Collège Les Phalènes II — Année Scolaire 2025 - 2026`;
 
     try {
@@ -556,8 +578,8 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
           contentHtml = `
             <div class="mb-4 p-4 bg-sky-50 rounded-2xl border border-sky-200 flex justify-between items-center">
               <div>
-                <h2 class="text-base font-black text-sky-900 uppercase">EMPLOI DU TEMPS : ${selectedClass.name}</h2>
-                <p class="text-xs text-slate-600 font-semibold">Horaire habituel : ${selectedClass.time} • Code : ${selectedClass.code}</p>
+                <h2 class="text-base font-black text-sky-900 uppercase">EMPLOI DU TEMPS : ${formatClassForPrint(selectedClass.name).toUpperCase()}</h2>
+                <p class="text-xs text-slate-600 font-semibold">Horaire habituel : ${selectedClass.time} • Code : ${formatClassForPrint(selectedClass.code)}</p>
               </div>
               <div class="text-right">
                 <span class="px-3 py-1 rounded-full bg-sky-200 text-sky-900 font-extrabold text-xs">Section ${selectedClass.section || selectedSection}</span>
@@ -568,8 +590,8 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
               <table class="w-full text-left border-collapse">
                 <thead>
                   <tr class="bg-slate-100/90 border-b border-slate-200 text-slate-700 text-xs font-bold uppercase tracking-wider">
-                    <th class="py-4 px-4 w-36 text-center bg-slate-200/60 border-r border-slate-200">Horaire</th>
-                    ${daysList.map(d => `<th class="py-4 px-4 text-center font-bold border-r border-slate-200 last:border-r-0">${d}</th>`).join('')}
+                    <th class="print-col-time py-4 px-4 w-36 text-center bg-slate-200/60 border-r border-slate-200">Horaire</th>
+                    ${daysList.map(d => `<th class="print-col-day py-4 px-4 text-center font-bold border-r border-slate-200 last:border-r-0">${d}</th>`).join('')}
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-sm font-medium text-slate-700">
@@ -580,27 +602,27 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
                     if (isBreak) {
                       return `
                         <tr>
-                          <td class="py-3 px-3 text-center font-extrabold text-slate-800 text-xs bg-slate-50 border-r border-slate-200 whitespace-nowrap">${slotText}</td>
-                          <td colSpan="5" class="py-3 px-4 text-center bg-slate-100/90 font-bold text-slate-500 text-xs tracking-widest uppercase border-r border-slate-200">${breakLabel}</td>
+                          <td class="print-col-time py-3 px-3 text-center font-extrabold text-slate-800 text-xs bg-slate-50 border-r border-slate-200 whitespace-nowrap">${slotText}</td>
+                          <td colSpan="5" class="print-break-row py-3 px-4 text-center bg-slate-100/90 font-bold text-slate-500 text-xs tracking-widest uppercase border-r border-slate-200">${breakLabel}</td>
                         </tr>
                       `;
                     }
 
                     return `
                       <tr>
-                        <td class="py-3 px-3 text-center font-extrabold text-slate-800 text-xs bg-slate-50 border-r border-slate-200 whitespace-nowrap">${slotText}</td>
+                        <td class="print-col-time py-3 px-3 text-center font-extrabold text-slate-800 text-xs bg-slate-50 border-r border-slate-200 whitespace-nowrap">${slotText}</td>
                         ${daysList.map((dayName, dayIdx) => {
                           const ev = events.find(e => e.day === dayIdx && slotIdx >= e.start && slotIdx < e.start + e.duration);
                           if (ev) {
                             const teacher = getTeacherForSubject(ev.title, allTeachers, selectedClass.name);
                             return `
                               <td class="py-2.5 px-3 border-r border-slate-200 last:border-r-0 align-top">
-                                <div class="p-2.5 rounded-xl border text-xs shadow-xs ${ev.color}">
-                                  <div class="font-extrabold text-slate-900 text-[13px] leading-tight mb-1 flex items-center justify-between gap-1">
+                                <div class="print-card-box p-2.5 rounded-xl border text-xs shadow-xs ${ev.color}">
+                                  <div class="print-card-title font-extrabold text-slate-900 text-[13px] leading-tight mb-1 flex items-center justify-between gap-1">
                                     <span>${ev.title}</span>
-                                    ${ev.room ? `<span class="text-[10px] font-semibold opacity-80 bg-white/70 px-1.5 py-0.5 rounded shrink-0">${ev.room}</span>` : ''}
+                                    ${ev.room ? `<span class="print-card-room text-[10px] font-semibold opacity-80 bg-white/70 px-1.5 py-0.5 rounded shrink-0">${formatClassForPrint(ev.room)}</span>` : ''}
                                   </div>
-                                  <div class="flex items-center gap-1.5 text-slate-800 font-bold text-[11px] pt-1 border-t border-black/5 mt-1">
+                                  <div class="print-card-teacher flex items-center gap-1.5 text-slate-800 font-bold text-[11px] pt-1 border-t border-black/5 mt-1">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-indigo-600 shrink-0 inline-block"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
                                     <span class="truncate">${teacher.name}</span>
                                   </div>
@@ -624,8 +646,8 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
               ${filtered.map(cls => `
                 <div class="border border-slate-300 rounded-2xl p-4 bg-white shadow-xs space-y-2">
                   <div class="flex justify-between items-center border-b pb-2">
-                    <span class="font-black text-sm text-slate-900">${cls.name}</span>
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">${cls.code}</span>
+                    <span class="font-black text-sm text-slate-900">${formatClassForPrint(cls.name)}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">${formatClassForPrint(cls.code)}</span>
                   </div>
                   <p class="text-xs text-slate-600 font-semibold">⏰ Horaires : ${cls.time}</p>
                   <p class="text-xs text-sky-800 font-bold">Section : ${cls.section || selectedSection}</p>
@@ -648,10 +670,73 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
                   print-color-adjust: exact !important;
                 }
                 @media print {
-                  @page { size: A4 landscape; margin: 6mm; }
+                  @page { size: A4 portrait; margin: 4mm 4mm; }
                   .no-print { display: none !important; }
+                  body { background-color: #ffffff !important; color: #0f172a !important; padding: 2px !important; margin: 0 !important; font-family: system-ui, -apple-system, sans-serif !important; }
+                  
+                  /* Table beautifully expanded to fill space and look highly legible */
+                  table { table-layout: fixed !important; width: 100% !important; max-width: 100% !important; border-spacing: 0 !important; border-collapse: collapse !important; }
+                  .print-col-time { width: 90px !important; font-size: 9px !important; font-weight: 800 !important; padding: 10px 2px !important; text-align: center !important; letter-spacing: -0.02em !important; }
+                  .print-col-day { width: calc((100% - 90px) / 5) !important; font-size: 11px !important; font-weight: 800 !important; padding: 10px 4px !important; text-align: center !important; }
+                  th { padding: 10px 4px !important; }
+                  td { padding: 5px 3px !important; vertical-align: middle !important; }
+                  
+                  /* Card item expanded for high readability */
+                  .print-card-box { 
+                    padding: 6px 8px !important; 
+                    border-radius: 8px !important; 
+                    margin: 0 !important; 
+                    box-shadow: none !important;
+                    min-height: 50px !important;
+                    display: flex !important;
+                    flex-direction: column !important;
+                    justify-content: space-between !important;
+                    border: 1px solid rgba(0, 0, 0, 0.12) !important;
+                  }
+                  .print-card-title { 
+                    font-size: 11px !important; 
+                    line-height: 1.2 !important; 
+                    margin-bottom: 2px !important;
+                    font-weight: 900 !important;
+                  }
+                  .print-card-room { 
+                    font-size: 7.5px !important; 
+                    padding: 0.5px 2px !important; 
+                    border-radius: 3px !important;
+                  }
+                  .print-card-teacher { 
+                    font-size: 9px !important; 
+                    margin-top: 3px !important; 
+                    padding-top: 3px !important; 
+                    font-weight: 700 !important;
+                  }
+                  .print-card-teacher svg {
+                    width: 12px !important;
+                    height: 12px !important;
+                  }
+                  
+                  /* General layouts scaled elegantly */
+                  h1 { font-size: 18px !important; margin-bottom: 4px !important; }
+                  h2 { font-size: 13px !important; }
+                  p { font-size: 10px !important; line-height: 1.3 !important; }
+                  .mb-6 { margin-bottom: 16px !important; }
+                  .mb-4 { margin-bottom: 8px !important; }
+                  .pb-4 { padding-bottom: 8px !important; }
+                  .mt-8 { margin-top: 24px !important; }
+                  .pt-4 { padding-top: 12px !important; }
+                  .p-4 { padding: 12px !important; }
+                  .rounded-2xl { border-radius: 16px !important; }
+                  .rounded-xl { border-radius: 12px !important; }
+                  
+                  /* Break / Recess Row expanded */
+                  .print-break-row {
+                    padding: 8px !important;
+                    font-size: 10px !important;
+                    letter-spacing: 0.08em !important;
+                    font-weight: 800 !important;
+                  }
                 }
-                body { background-color: #ffffff !important; color: #0f172a !important; font-family: system-ui, -apple-system, sans-serif; padding: 20px; }
+                body { background-color: #ffffff !important; color: #0f172a !important; font-family: system-ui, -apple-system, sans-serif; padding: 20px; }; font-family: system-ui, -apple-system, sans-serif; padding: 20px; }
               </style>
             </head>
             <body>
@@ -695,9 +780,13 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
               <!-- FOOTER STAMP -->
               <div class="mt-8 pt-4 border-t border-slate-300 flex justify-between items-center text-xs">
                 <p class="italic text-slate-500">Document certifié conforme par la Direction des Études du Collège Fatoumaba.</p>
+                <div class="text-center flex-1 mx-6 px-4" style="text-align: center !important; flex: 1 !important;">
+                  <span style="display: block !important; font-size: 8px !important; font-weight: bold !important; text-transform: uppercase !important; letter-spacing: 0.15em !important; color: #4f46e5 !important; margin-bottom: 2px !important;">Notre Devise</span>
+                  <span style="display: block !important; font-size: 13px !important; font-weight: 900 !important; font-style: italic !important; color: #1e293b !important; letter-spacing: 0.05em !important;">" Discipline • Travail • Succès "</span>
+                </div>
                 <div class="text-right">
                   <p class="font-bold text-slate-900">Le Directeur des Études</p>
-                  <p class="font-black text-slate-900 uppercase">M. TAPE MAURICE</p>
+                  <p class="font-black text-slate-900 uppercase">${directorStudiesName.toUpperCase()}</p>
                 </div>
               </div>
 
@@ -1026,7 +1115,7 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
                     setIsModalOpen(true);
                 }}
                 readOnly={readOnly}
-                classNameTitle={selectedClass.name}
+                classNameTitle={abbreviateClassName(selectedClass.name)}
                 currentUser={currentUser}
                 isEmbedded={false}
                 subtitle="Planning de cours" 
@@ -1069,7 +1158,7 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
                      <Calendar size={24} />
                  </div>
                  <div>
-                    <h1 className="text-xl md:text-2xl font-bold text-slate-900 md:text-gray-800">{selectedClass.name}</h1>
+                    <h1 className="text-xl md:text-2xl font-bold text-slate-900 md:text-gray-800">{abbreviateClassName(selectedClass.name)}</h1>
                     <p className="text-slate-600 md:text-gray-400 text-xs md:text-sm font-medium">
                         {readOnly ? "Lecture Seule" : "Consultez ou modifiez le planning"}
                     </p>
@@ -1383,6 +1472,29 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
                     </div>
                 </div>
             )}
+
+            {/* Directeur des Études Name Configuration */}
+            <div className="mt-8 p-6 bg-slate-50 rounded-[2rem] border border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+                <div className="flex items-center gap-4">
+                    <div className="p-3 bg-sky-100 text-sky-700 rounded-2xl">
+                        <User size={24} />
+                    </div>
+                    <div>
+                        <h4 className="text-base font-bold text-slate-800">Directeur des Études</h4>
+                        <p className="text-xs text-slate-500 font-medium">Modifier le nom du directeur pour l'impression de l'emploi du temps.</p>
+                    </div>
+                </div>
+                <div className="flex items-center gap-2.5 w-full sm:w-auto">
+                    <input 
+                        type="text"
+                        value={directorStudiesName}
+                        onChange={(e) => handleDirectorNameChange(e.target.value)}
+                        placeholder="Ex: M. TAPE MAURICE"
+                        disabled={readOnly}
+                        className="bg-white border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 rounded-xl px-4 py-2.5 font-bold text-slate-700 text-sm outline-none transition-all w-full sm:w-72"
+                    />
+                </div>
+            </div>
       </div>
       </div>
 

@@ -26,6 +26,7 @@ interface DailyScheduleMobileViewProps {
   currentUser?: any;
   teachersList?: any[];
   isEmbedded?: boolean;
+  isTeacherSchedule?: boolean;
 }
 
 const DAYS = ['LUN', 'MAR', 'MER', 'JEU', 'VEN'];
@@ -71,11 +72,13 @@ export const DailyScheduleMobileView: React.FC<DailyScheduleMobileViewProps> = (
     imageUrl,
     currentUser,
     teachersList,
-    isEmbedded
+    isEmbedded,
+    isTeacherSchedule
 }) => {
   const [selectedDayIndex, setSelectedDayIndex] = useState(0); // 0 = Lundi, 4 = Vendredi
   const [isExpanded, setIsExpanded] = useState(false);
   const [dayDirection, setDayDirection] = useState(0);
+  const [selectedEventDetail, setSelectedEventDetail] = useState<ScheduleEvent | null>(null);
 
   React.useEffect(() => {
     window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: true } }));
@@ -256,7 +259,7 @@ export const DailyScheduleMobileView: React.FC<DailyScheduleMobileViewProps> = (
               key={evt.id} 
               className="absolute left-[64px] right-4 pl-4 z-10 hover:z-30 transition-shadow pointer-events-auto"
               style={{ top: `${topPosition}px`, height: `${height}px` }}
-              onClick={() => onEventClick(evt)}
+              onClick={() => setSelectedEventDetail(evt)}
             >
               <div 
                 className="w-full h-full rounded-r-[24px] border-l-[4px] px-3.5 py-2.5 shadow-sm relative group overflow-hidden flex flex-col justify-between"
@@ -272,7 +275,9 @@ export const DailyScheduleMobileView: React.FC<DailyScheduleMobileViewProps> = (
                   </div>
                   <div className="flex items-center gap-1.5 ml-3.5 mb-0.5 relative z-10 text-[12px] font-bold leading-tight" style={{ color: colors.text, opacity: 0.9 }}>
                     <GraduationCap size={13} className="shrink-0" style={{ color: colors.text }} />
-                    <span className="truncate">{getTeacherNameForSubject(evt.title, teachersList)}</span>
+                    <span className="truncate">
+                      {isTeacherSchedule ? (classNameTitle || "Sarah Dubois") : getTeacherNameForSubject(evt.title, teachersList)}
+                    </span>
                   </div>
                   {evt.room && (
                     <div className="flex items-center gap-1 ml-3.5 relative z-10" style={{ color: colors.text, opacity: 0.8 }}>
@@ -348,7 +353,7 @@ export const DailyScheduleMobileView: React.FC<DailyScheduleMobileViewProps> = (
             )}
             <div className="flex flex-col">
               <span className="text-[20px] font-bold text-white leading-tight">
-                {classNameTitle || "Emploi du temps"}
+                {classNameTitle ? classNameTitle.replace(/terminale/gi, 'Tle').replace(/TERMINALE/g, 'TLE') : "Emploi du temps"}
               </span>
               <span className="text-[12px] font-medium text-white/80">
                 {subtitle || "Planning de cours"}
@@ -439,6 +444,96 @@ export const DailyScheduleMobileView: React.FC<DailyScheduleMobileViewProps> = (
           </div>
         </div>
       </motion.div>
+
+      <AnimatePresence>
+        {selectedEventDetail && (
+          <div className="fixed inset-0 z-[400] flex flex-col justify-end">
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+              onClick={() => setSelectedEventDetail(null)}
+            />
+            <motion.div 
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: "spring", damping: 25, stiffness: 300 }}
+              className="w-full bg-white rounded-t-[32px] pt-2 pb-8 px-6 relative z-10 shadow-[0_-10px_40px_rgba(0,0,0,0.1)] flex flex-col items-center"
+            >
+              <div className="w-12 h-1.5 bg-slate-200 rounded-full mb-6" />
+              
+              <div className="w-full flex flex-col">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 shadow-sm" style={{ backgroundColor: parseColor(selectedEventDetail.color).bg, color: parseColor(selectedEventDetail.color).text }}>
+                     <span className="font-bold text-xl">{selectedEventDetail.title.substring(0, 2).toUpperCase()}</span>
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-bold text-slate-900 leading-tight">{selectedEventDetail.title}</h3>
+                    <p className="text-slate-500 text-sm font-medium flex items-center gap-1.5 mt-1">
+                      <MapPin size={14} /> {selectedEventDetail.room}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="bg-slate-50 rounded-2xl p-4 mb-6 border border-slate-100 flex flex-col gap-4">
+                  <div className="flex items-center gap-4">
+                    <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 bg-slate-200 border-2 border-white shadow-sm">
+                       <img src={isTeacherSchedule ? imageUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(classNameTitle || "Professeur")}&background=random` : `https://ui-avatars.com/api/?name=${encodeURIComponent(getTeacherNameForSubject(selectedEventDetail.title, teachersList))}&background=random`} alt="Professeur" className="w-full h-full object-cover" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-0.5">Professeur</p>
+                      <p className="text-slate-900 font-bold text-[15px]">
+                        {isTeacherSchedule ? (classNameTitle || "Sarah Dubois") : getTeacherNameForSubject(selectedEventDetail.title, teachersList)}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="h-px w-full bg-slate-200/60" />
+                  <div className="flex items-center gap-4">
+                    <div className="w-10 h-10 rounded-full shrink-0 bg-blue-50 text-blue-500 flex items-center justify-center border-2 border-white shadow-sm">
+                      <span className="font-bold text-sm">{mobileTimeSlots[selectedEventDetail.start]?.start.split('h')[0]}h</span>
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-0.5">Horaire</p>
+                      <p className="text-slate-900 font-bold text-[15px]">
+                        {selectedEventDetail.customTime || `${mobileTimeSlots[selectedEventDetail.start]?.start} - ${mobileTimeSlots[Math.min(selectedEventDetail.start + selectedEventDetail.duration - 1, mobileTimeSlots.length - 1)]?.end}`}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex gap-3">
+                  <button 
+                    onClick={() => {
+                       setNotifEnabled(true);
+                       setToast({ title: "🔔 Rappel programmé", body: `Vous recevrez une notification pour le cours de ${selectedEventDetail.title}.` });
+                       setSelectedEventDetail(null);
+                    }}
+                    className="flex-1 bg-emerald-50 text-emerald-600 font-bold py-3.5 rounded-xl border border-emerald-100 flex items-center justify-center gap-2 hover:bg-emerald-100 transition-colors"
+                  >
+                    <Bell size={18} />
+                    Me rappeler
+                  </button>
+                  
+                  {!readOnly && (
+                    <button 
+                      onClick={() => {
+                        const evt = selectedEventDetail;
+                        setSelectedEventDetail(null);
+                        onEventClick(evt);
+                      }}
+                      className="flex-1 bg-[#1e231d] text-white font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 hover:bg-black transition-colors"
+                    >
+                      Modifier
+                    </button>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {toast && (

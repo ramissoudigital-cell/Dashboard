@@ -297,7 +297,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
   const [editingSlot, setEditingSlot] = useState<{dayIndex: number, slotIndex: number} | null>(null);
 
   useEffect(() => {
-      const isNavHidden = !!selectedTeacher || !!teacherToCall || !!teacherToEmail;
+      const isNavHidden = !!selectedTeacher || !!teacherToCall || !!teacherToEmail || isEditTeacherModalOpen;
       const event = new CustomEvent('modal-state-change', { detail: { isOpen: isNavHidden } });
       window.dispatchEvent(event);
       window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: isNavHidden } }));
@@ -306,7 +306,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
           window.dispatchEvent(revertEvent);
           window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: false } }));
       };
-  }, [selectedTeacher, teacherToCall, teacherToEmail]);
+  }, [selectedTeacher, teacherToCall, teacherToEmail, isEditTeacherModalOpen]);
   const [formData, setFormData] = useState({ subject: '', room: '', duration: 1 });
 
   // Detect mobile screen size on mount and resize
@@ -1074,6 +1074,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
                     subtitle={selectedTeacher.subject ? `Professeur de ${selectedTeacher.subject}` : "Planning de cours"}
                     imageUrl={selectedTeacher.photo}
                     currentUser={currentUser}
+                    isTeacherSchedule={true}
                 />
                 {isModalOpen && (
                      <div className="absolute inset-0 z-[300] flex items-center justify-center p-4">
@@ -1627,7 +1628,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
       {/* Edit Teacher Modal */}
       <AnimatePresence>
         {isEditTeacherModalOpen && editingTeacher && (
-          <div className="fixed inset-0 z-[600] flex items-start justify-center p-4 pt-6 md:pt-10 pb-16 overflow-y-auto print:hidden">
+          <div className={`fixed inset-0 z-[600] flex ${isMobile ? 'items-end' : 'items-start'} justify-center ${isMobile ? 'p-0' : 'p-4 pt-6 md:pt-10 pb-16'} overflow-y-auto print:hidden`}>
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -1636,11 +1637,21 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
               className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
             />
             <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="relative z-10 bg-white rounded-3xl p-6 md:p-8 w-full max-w-lg shadow-2xl border border-slate-100 my-auto max-h-[85vh] overflow-y-auto"
+              initial={isMobile ? { y: '100%' } : { scale: 0.95, opacity: 0 }}
+              animate={isMobile ? { y: 0 } : { scale: 1, opacity: 1 }}
+              exit={isMobile ? { y: '100%' } : { scale: 0.95, opacity: 0 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 260 }}
+              className={`relative z-10 bg-white shadow-2xl border border-slate-100 ${
+                isMobile 
+                  ? 'rounded-t-[32px] rounded-b-none p-6 pb-12 w-full max-h-[92vh] overflow-y-auto' 
+                  : 'rounded-3xl p-6 md:p-8 w-full max-w-lg my-auto max-h-[85vh] overflow-y-auto'
+              }`}
             >
+              {isMobile && (
+                <div className="flex justify-center mb-4">
+                  <div className="w-12 h-1.5 rounded-full bg-slate-200" />
+                </div>
+              )}
               <div className="flex justify-between items-center mb-6">
                 <div>
                   <h3 className="text-xl font-bold text-slate-900">Modifier le Professeur</h3>
@@ -1692,13 +1703,19 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Téléphone</label>
-                    <input
-                      type="text"
-                      value={editTeacherForm.phone}
-                      onChange={(e) => setEditTeacherForm({ ...editTeacherForm, phone: e.target.value })}
-                      className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-medium"
-                    />
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Téléphone de l'Enseignant</label>
+                    <div className="relative">
+                      <div className="absolute left-[16px] top-1/2 -translate-y-1/2 text-slate-400">
+                        <Phone size={16} />
+                      </div>
+                      <input
+                        type="tel"
+                        value={editTeacherForm.phone}
+                        onChange={(e) => setEditTeacherForm({ ...editTeacherForm, phone: e.target.value })}
+                        placeholder="Téléphone (ex: +225 01 02 03 04 05)"
+                        className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-medium bg-white"
+                      />
+                    </div>
                   </div>
                 </div>
 

@@ -201,6 +201,7 @@ export const ChefsDeClassePage: React.FC<ChefsDeClassePageProps> = ({
   const handlePrint = () => {
     const title = "LISTE DES CHEFS DE CLASSE ET DÉLÉGUÉS";
     const subtitle = `Année Scolaire 2025 - 2026 — ${selectedLevel === 'Tous' ? 'Tous les Niveaux' : 'Niveau ' + selectedLevel}`;
+    const directorName = typeof window !== 'undefined' ? (localStorage.getItem('school_director_studies_name') || 'M. TAPE MAURICE') : 'M. TAPE MAURICE';
 
     try {
       const win = window.open('', '_blank');
@@ -308,7 +309,7 @@ export const ChefsDeClassePage: React.FC<ChefsDeClassePageProps> = ({
                 <p class="italic text-slate-500">Document certifié conforme par la Direction du Collège Les Phalènes II.</p>
                 <div class="text-right">
                   <p class="font-bold text-slate-900">Le Directeur des Études</p>
-                  <p class="font-black text-slate-900 uppercase">M. TAPE MAURICE</p>
+                  <p class="font-black text-slate-900 uppercase">${directorName.toUpperCase()}</p>
                 </div>
               </div>
 

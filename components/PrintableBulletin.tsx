@@ -3,6 +3,7 @@ import { Student } from '../types';
 import { getSubjectCoef } from './TransactionList';
 import { Printer, X, Download, FileText, CheckCircle2 } from 'lucide-react';
 import { getClassPrincipalTeacherSignature } from '../src/utils/teacherUtils';
+import { getTeacherForSubject } from './SchedulePage';
 
 interface PrintableBulletinProps {
   currentUser?: any;
@@ -138,36 +139,10 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
 
   // Helper to find teacher for a subject
   const getTeacherName = (subjectName: string) => {
-    if (teachers && teachers.length > 0) {
-      const match = teachers.find(t => {
-        if (!t.subject) return false;
-        const tSub = t.subject.toLowerCase();
-        const sSub = subjectName.toLowerCase();
-        return tSub === sSub || tSub.includes(sSub) || sSub.includes(tSub);
-      });
-      if (match) return match.name;
+    if (subjectName.toLowerCase() === 'conduite' || subjectName.toLowerCase() === 'conduct') {
+      return 'CONSEIL DE DISCIPLINE';
     }
-
-    const fallbackMap: Record<string, string> = {
-      'Philosophie': 'Mme MONNET THECLE',
-      'Français': 'NZOBLE YAO CLEMENT',
-      'Anglais': 'ASSOUAN GNOUN ADAN NADEGE',
-      'LV1 Anglais': 'ASSOUAN GNOUN ADAN NADEGE',
-      'Hist-Géo': 'N\'GUETTA GBALE ANTOINE',
-      'Maths': 'KOKO KOUADIO KAN SERGE',
-      'Mathématiques': 'KOKO KOUADIO KAN SERGE',
-      'Physique-Chimie': 'OSSEY KOHOU ALAIN',
-      'Physique': 'OSSEY KOHOU ALAIN',
-      'SVT': 'TRAORE ALASSANE',
-      'Informatique': 'Mme KIPRE EPOUSE DOSSO',
-      'EPS': 'M. KOUAME YAO',
-      'E.D.H.C.': 'M. KONAN BRICE',
-      'EDHC': 'M. KONAN BRICE',
-      'Conduite': 'CONSEIL DE DISCIPLINE',
-      'CONDUITE': 'CONSEIL DE DISCIPLINE'
-    };
-
-    return fallbackMap[subjectName] || fallbackMap[subjectName.split(' ')[0]] || 'M. KOUASSI ERIC';
+    return getTeacherForSubject(subjectName, teachers, student?.class).name;
   };
 
   // Categorize subjects into Lettres, Sciences, Autres
