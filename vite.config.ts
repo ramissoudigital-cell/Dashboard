@@ -32,13 +32,19 @@ export default defineConfig(({ mode }) => {
                 src: '/icone.png',
                 sizes: '192x192',
                 type: 'image/png',
-                purpose: 'any maskable'
+                purpose: 'any'
               },
               {
                 src: '/icone.png',
                 sizes: '512x512',
                 type: 'image/png',
-                purpose: 'any maskable'
+                purpose: 'any'
+              },
+              {
+                src: '/icone.png',
+                sizes: 'any',
+                type: 'image/png',
+                purpose: 'maskable'
               }
             ]
           }
