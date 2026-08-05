@@ -906,7 +906,7 @@ export default function WalletDashboard({
           </div>
       ) : (
           <div className="flex justify-between items-center mb-8 px-6 shrink-0 relative z-50">
-             <h1 className="text-white text-[28px] font-bold tracking-tight">Fatoumaba</h1>
+             <h1 className="text-white text-[28px] font-bold tracking-tight">Dashboard</h1>
              <div className="flex space-x-3 items-center">
                 <button 
                     onClick={() => setShowMobileSearch(true)}

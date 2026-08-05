@@ -20,11 +20,11 @@ export default defineConfig(({ mode }) => {
       },
           includeAssets: ['favicon.ico', 'icone.png', 'logo.png', 'apple-touch-icon.svg', 'pwa-192x192.svg', 'pwa-512x512.svg'],
           manifest: {
-            name: 'fatoumaba',
-            short_name: 'fatoumaba',
+            name: 'Dashboard',
+            short_name: 'Dashboard',
             description: 'Application de gestion scolaire et tableau de bord',
-            theme_color: '#ffffff',
-            background_color: '#ffffff',
+            theme_color: '#BFDBFE',
+            background_color: '#BFDBFE',
             display: 'fullscreen',
             display_override: ['fullscreen', 'standalone'],
             icons: [
