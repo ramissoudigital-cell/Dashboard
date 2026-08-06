@@ -18,7 +18,6 @@ import { ResponsablesUPPage } from './components/ResponsablesUPPage';
 import { ChefsDeClassePage } from './components/ChefsDeClassePage';
 import { BureauConseilDeleguesPage } from './components/BureauConseilDeleguesPage';
 import { BureauParentsElevesPage } from './components/BureauParentsElevesPage';
-import { MediathequePage } from './components/MediathequePage';
 import { LoginPage } from './components/LoginPage';
 import { BottomNavigation } from './components/BottomNavigation';
 import { Student, Teacher, User, AttendanceRecord } from './types';
@@ -214,7 +213,6 @@ const App: React.FC = () => {
 
   const handleNavigate = (page: string) => {
       setActivePage(page);
-      if (page === 'dashboard') setSelectedStudentToAnalyze(null);
   };
 
   const handleAddStudent = async (newStudent: Student) => {
@@ -390,11 +388,12 @@ const App: React.FC = () => {
   // Updated handler for detailed attendance with SUBJECT and TIME context
   const handleUpdateAttendance = (
       updates: { id: string; type?: 'absent' | 'late' | 'present'; status?: 'absent' | 'late' | 'present'; hours: number }[],
-      context?: { subject: string; time: string }
+      context?: { subject: string; time: string; teacherName?: string }
   ) => {
     const todayStr = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
     const sessionSubject = context?.subject || 'Matière non spécifiée';
     const sessionTime = context?.time || 'Heure non spécifiée';
+    const sessionTeacherName = context?.teacherName || currentUser?.name || 'Professeur non spécifié';
 
     setStudents(prevStudents => {
       const updated = prevStudents.map(student => {
@@ -434,7 +433,9 @@ const App: React.FC = () => {
             hours: update.hours,
             justified: existingIdx !== -1 ? currentHistory[existingIdx].justified : false,
             subject: sessionSubject,
-            timeSlot: sessionTime
+            timeSlot: sessionTime,
+            exactTime: existingIdx !== -1 && currentHistory[existingIdx].exactTime ? currentHistory[existingIdx].exactTime : new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+            teacherName: sessionTeacherName
           };
 
           if (existingIdx !== -1) {
@@ -595,7 +596,6 @@ const App: React.FC = () => {
           case 'bureau_delegues': return level >= 1; // Accessible à tous (élèves et parents inclus)
           case 'bureau_parents': return level >= 1; // Accessible à tous (élèves et parents inclus)
           case 'classes': return level >= 1; // Level 1 (Élève/Parent) + Educator/Director
-          case 'mediatheque': return true; // Accessible à tous les niveaux
           case 'schedule': return level >= 1; // Everyone (Students see theirs)
           case 'communication': return level >= 2 && role !== 'teacher'; // Not for teacher
           case 'registration': return level >= 2 && role !== 'teacher'; // Not for teacher
@@ -681,6 +681,7 @@ const App: React.FC = () => {
                           selectedTrimester={selectedTrimester}
                           onTrimesterChange={setSelectedTrimester}
                           trimesterAverages={trimesterAverages}
+                          onSelectStudent={setSelectedStudentToAnalyze}
                       />
                   )}
                   {activePage === 'students' && (
@@ -709,7 +710,6 @@ const App: React.FC = () => {
                   {activePage === 'bureau_delegues' && <BureauConseilDeleguesPage currentUser={currentUser} allStudents={students} onNavigate={handleNavigate} />}
                   {activePage === 'bureau_parents' && <BureauParentsElevesPage currentUser={currentUser} allStudents={students} onNavigate={handleNavigate} />}
                   {activePage === 'classes' && <ClassesPage onAnalyzeStudent={handleAnalyzeStudent} allStudents={students} teachers={teachers} readOnly={isReadOnly} restrictedClass={restrictedClass} currentUser={currentUser} onNavigate={handleNavigate} />}
-                  {activePage === 'mediatheque' && <MediathequePage currentUser={currentUser} onNavigate={handleNavigate} />}
                   {activePage === 'livret_scolaire' && <LivretScolairePage allStudents={students} teachers={teachers} currentUser={currentUser} />}
                   {activePage === 'fiche_identification' && <FicheIdentificationPage allStudents={students} teachers={teachers} currentUser={currentUser} onUpdateStudent={handleUpdateStudent} />}
                   {activePage === 'schedule' && <SchedulePage allStudents={students} readOnly={isReadOnly} restrictedClass={restrictedClass} currentUser={currentUser} onNavigate={handleNavigate} teachers={teachers} />}

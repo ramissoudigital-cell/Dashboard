@@ -67,7 +67,7 @@ const templates: MessageTemplate[] = [
 
 export const CommunicationPage: React.FC<CommunicationPageProps> = ({ students = [], currentUser }) => {
   const [message, setMessage] = useState('');
-  const [emailSubject, setEmailSubject] = useState('Information Scolaire - Collège Fatoumaba');
+  const [emailSubject, setEmailSubject] = useState('Information Scolaire - Dashboard');
   const [channel, setChannel] = useState<'whatsapp' | 'email'>('whatsapp');
   const [targetAudience, setTargetAudience] = useState<'class' | 'selection'>('class');
   const [selectedClassFilter, setSelectedClassFilter] = useState('');
@@ -444,18 +444,24 @@ export const CommunicationPage: React.FC<CommunicationPageProps> = ({ students =
                                     <>
                                         {/* Backdrop to close on click outside */}
                                         <div 
-                                            className="fixed inset-0 z-30" 
+                                            className="fixed inset-0 z-40 bg-black/50 sm:bg-transparent" 
                                             onClick={() => setIsClassDropdownOpen(false)} 
                                         />
 
-                                        <div className="absolute top-full left-0 right-0 mt-2 z-40 bg-white rounded-3xl shadow-2xl border-2 border-sky-200 p-4 space-y-3 animate-in fade-in slide-in-from-top-2 max-h-[440px] flex flex-col">
+                                        <div className="fixed inset-0 z-50 bg-white sm:rounded-3xl shadow-2xl sm:border-2 border-sky-200 p-4 space-y-3 animate-in fade-in sm:slide-in-from-top-2 flex flex-col sm:absolute sm:inset-auto sm:top-full sm:left-0 sm:right-0 sm:mt-2 sm:max-h-[440px]">
+                                            <div className="flex items-center justify-between sm:hidden mb-2 shrink-0">
+                                                <h3 className="font-bold text-slate-800 text-lg">Sélectionner une classe</h3>
+                                                <button onClick={() => setIsClassDropdownOpen(false)} className="p-2 bg-slate-100 rounded-full text-slate-600">
+                                                    <X size={20} />
+                                                </button>
+                                            </div>
                                             
                                             {/* Search inside classes */}
                                             <div className="relative shrink-0">
                                                 <Search className="absolute left-3.5 top-3 text-slate-400" size={16} />
                                                 <input 
                                                     type="text"
-                                                    placeholder="Rechercher une classe (ex: 6ème 1, Seconde C1, Terminale D1, CP1...)..."
+                                                    placeholder="Rechercher une classe (ex: 6ème 1, Seconde C1...)..."
                                                     className="w-full pl-10 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white"
                                                     value={classSearchQuery}
                                                     onChange={(e) => setClassSearchQuery(e.target.value)}
@@ -918,7 +924,7 @@ export const CommunicationPage: React.FC<CommunicationPageProps> = ({ students =
                             {channel === 'email' ? <Mail size={16} className="text-white"/> : <School size={16} className="text-white"/>}
                         </div>
                         <div className="truncate">
-                            <p className="text-sm font-bold truncate text-white">Collège Fatoumaba</p>
+                            <p className="text-sm font-bold truncate text-white">Dashboard</p>
                             {channel === 'whatsapp' && <p className="text-[10px] text-white/80">En ligne</p>}
                             {channel === 'email' && <p className="text-[10px] text-white/80">direction@ecole.ci</p>}
                         </div>

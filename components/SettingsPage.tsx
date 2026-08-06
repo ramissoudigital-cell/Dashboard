@@ -21,7 +21,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
     name: currentUser?.name || 'Utilisateur',
     email: currentUser?.email || '',
     phone: currentUser?.phone || currentUser?.parentPhone || currentUser?.studentPhone || '',
-    bio: currentUser?.subject ? `Enseignant de ${currentUser.subject}` : (currentUser?.assignedClass ? `Classe : ${currentUser.assignedClass}` : 'Membre du Collège Fatoumaba'),
+    bio: currentUser?.subject ? `Enseignant de ${currentUser.subject}` : (currentUser?.assignedClass ? `Classe : ${currentUser.assignedClass}` : 'Membre du Dashboard'),
     photo: currentUser?.photo || getDefaultAvatar(currentUser?.name || 'Utilisateur')
   });
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -32,7 +32,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
         name: currentUser.name || 'Utilisateur',
         email: currentUser.email || '',
         phone: currentUser.phone || currentUser.parentPhone || currentUser.studentPhone || '',
-        bio: currentUser.subject ? `Enseignant de ${currentUser.subject}` : (currentUser.assignedClass ? `Classe : ${currentUser.assignedClass}` : 'Membre du Collège Fatoumaba'),
+        bio: currentUser.subject ? `Enseignant de ${currentUser.subject}` : (currentUser.assignedClass ? `Classe : ${currentUser.assignedClass}` : 'Membre du Dashboard'),
         photo: currentUser.photo || getDefaultAvatar(currentUser.name || 'Utilisateur')
       });
     }

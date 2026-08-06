@@ -30,6 +30,7 @@ interface StudentFinancial {
     class: string;
     parentName: string;
     parentPhone: string;
+    photoUrl?: string;
     tuitionTotal: number;
     tuitionPaid: number;
     status: 'paid' | 'partial' | 'unpaid';
@@ -205,6 +206,7 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
         class: normalizeClassName(s.class || 'Non assigné'),
         parentName: s.parentPhone ? `Parent de ${s.name}` : 'Parent d\'élève',
         parentPhone: s.parentPhone || '',
+        photoUrl: s.photoUrl,
         tuitionTotal: total,
         tuitionPaid: paid,
         status
@@ -254,7 +256,7 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
 
   const buildDefaultMessage = (student: StudentFinancial) => {
       const reste = student.tuitionTotal - student.tuitionPaid;
-      return `Bonjour ${student.parentName || 'Parent'},\n\nNous vous rappelons que pour l'élève ${student.name} (${student.class}), le reste à payer sur la scolarité est de ${reste.toLocaleString()} FCFA.\n\nMerci de bien vouloir vous rapprocher de la comptabilité du Collège Fatoumaba pour régulariser cette situation.\n\nCordialement,\nLa Direction - Collège Fatoumaba.`;
+      return `Bonjour ${student.parentName || 'Parent'},\n\nNous vous rappelons que pour l'élève ${student.name} (${student.class}), le reste à payer sur la scolarité est de ${reste.toLocaleString()} FCFA.\n\nMerci de bien vouloir vous rapprocher de la comptabilité du Dashboard pour régulariser cette situation.\n\nCordialement,\nLa Direction - Dashboard.`;
   };
 
   const openActionModal = (student: StudentFinancial) => {
@@ -407,11 +409,11 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
           <div class="flex justify-between items-start border-b border-slate-200 pb-3 mb-3">
             <!-- LOGO & SCHOOL NAME -->
             <div class="flex items-center gap-3">
-              <img src="/logo.png" alt="Logo Collège Fatoumaba" class="h-11 w-auto object-contain shrink-0" onError="this.style.display='none'" />
+              <img src="/logo.png" alt="Logo Dashboard" class="h-11 w-auto object-contain shrink-0" onError="this.style.display='none'" />
               <div>
-                <h1 class="text-base font-black uppercase tracking-tight" style="color: ${theme.titleColor};">COLLÈGE FATOUMABA</h1>
+                <h1 class="text-base font-black uppercase tracking-tight" style="color: ${theme.titleColor};">DASHBOARD</h1>
                 <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Enseignement Général • Abidjan</p>
-                <p class="text-[9px] text-slate-400 font-medium">Tél: +225 07 00 00 00 00 • Email: contact@fatoumaba.ci</p>
+                <p class="text-[9px] text-slate-400 font-medium">Tél: +225 07 00 00 00 00 • Email: contact@dashboard.ci</p>
               </div>
             </div>
 
@@ -531,7 +533,7 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
             <!-- BOX 3: AUTHORIZED SIGNATURE / STAMP -->
             <div class="text-center flex flex-col items-center">
               <div class="w-14 h-14 rounded-full border border-sky-800 text-sky-900 flex flex-col items-center justify-center p-0.5 text-[6px] font-black uppercase text-center leading-none opacity-85 transform -rotate-6">
-                <span>COLLEGE FATOUMABA</span>
+                <span>DASHBOARD</span>
                 <span class="my-0.5 border-t border-b border-sky-800 px-0.5 py-0.5">La Caisse</span>
                 <span>ABIDJAN</span>
               </div>
@@ -540,7 +542,7 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
           </div>
 
           <div class="mt-2 text-center text-[8px] text-slate-400 font-mono border-t border-dashed border-slate-200 pt-1">
-            Document officiel délivré par le Collège Fatoumaba • Conservé pour valoir ce que de droit
+            Document officiel délivré par le Dashboard • Conservé pour valoir ce que de droit
           </div>
         </div>
       </div>
@@ -554,7 +556,7 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
           <html lang="fr">
             <head>
               <meta charset="utf-8">
-              <title>Reçu de Caisse - ${student.name} - Collège Fatoumaba</title>
+              <title>Reçu de Caisse - ${student.name} - Dashboard</title>
               <script src="https://cdn.tailwindcss.com"></script>
               <style>
                 @media print {
@@ -639,7 +641,7 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
           <html lang="fr">
             <head>
               <meta charset="utf-8">
-              <title>${title} - Collège Fatoumaba</title>
+              <title>${title} - Dashboard</title>
               <script src="https://cdn.tailwindcss.com"></script>
               <style>
                 @media print {
@@ -668,7 +670,7 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
               <!-- HEADER -->
               <div class="mb-6 pb-4 border-b-2 border-slate-900 flex justify-between items-center">
                 <div>
-                  <h1 class="text-xl font-black uppercase text-slate-900">Collège Fatoumaba</h1>
+                  <h1 class="text-xl font-black uppercase text-slate-900">Dashboard</h1>
                   <p class="text-xs text-slate-500 font-bold uppercase">${title}</p>
                 </div>
                 <div class="text-right text-xs">
@@ -737,7 +739,7 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
               </div>
 
               <div class="mt-8 pt-4 border-t border-slate-300 flex justify-between items-center text-xs">
-                <p class="text-slate-500 font-medium">Service de la Comptabilité & Caisse — Collège Fatoumaba</p>
+                <p class="text-slate-500 font-medium">Service de la Comptabilité & Caisse — Dashboard</p>
                 <div class="text-center font-bold text-slate-800">
                   <p>Le Chef d'Établissement / La Caisse</p>
                   <div class="h-12"></div>
@@ -1105,8 +1107,12 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
                         <div key={student.id} className="grid grid-cols-12 items-center px-6 md:px-8 py-4 border-b border-gray-50 hover:bg-sky-50 cursor-pointer transition-colors group" onClick={() => openActionModal(student)}>
                              {/* Name */}
                              <div className="col-span-5 md:col-span-4 flex items-center gap-3">
-                                  <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm ${isPaid ? 'bg-emerald-100 text-emerald-600' : 'bg-sky-100 text-sky-600'}`}>
-                                      {student.name.charAt(0)}
+                                  <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm overflow-hidden shrink-0 ${isPaid ? 'bg-emerald-100 text-emerald-600' : 'bg-sky-100 text-sky-600'}`}>
+                                      {student.photoUrl ? (
+                                        <img src={student.photoUrl} alt={student.name} className="w-full h-full object-cover" />
+                                      ) : (
+                                        student.name.charAt(0)
+                                      )}
                                   </div>
                                   <div>
                                       <p className="font-bold text-gray-800 text-sm">{student.name}</p>
@@ -1203,8 +1209,12 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
             >
               <div className="flex justify-between items-start mb-6">
                  <div className="flex items-center gap-4">
-                     <div className={`w-16 h-16 rounded-full flex items-center justify-center text-2xl font-black bg-sky-100 text-sky-600 shadow-inner shrink-0`}>
-                          {selectedStudentForAction.name.charAt(0)}
+                     <div className={`w-16 h-16 rounded-full flex items-center justify-center text-2xl font-black bg-sky-100 text-sky-600 shadow-inner shrink-0 overflow-hidden`}>
+                          {selectedStudentForAction.photoUrl ? (
+                            <img src={selectedStudentForAction.photoUrl} alt={selectedStudentForAction.name} className="w-full h-full object-cover" />
+                          ) : (
+                            selectedStudentForAction.name.charAt(0)
+                          )}
                      </div>
                      <div>
                          <h3 className="text-xl font-bold text-gray-800 leading-tight">{selectedStudentForAction.name}</h3>

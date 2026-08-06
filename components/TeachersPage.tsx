@@ -552,7 +552,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
                   </div>
                 </div>
                 <div class="text-right text-[11px] text-slate-700 space-y-0.5">
-                  <p class="font-black uppercase text-slate-900 text-xs">COLLEGE FATOUMABA</p>
+                  <p class="font-black uppercase text-slate-900 text-xs">DASHBOARD</p>
                   <p>Yopougon Niangon Sud Carrefour</p>
                   <p>Tél : 27 23 45 61 11 / 05 05 96 70 80</p>
                 </div>
@@ -610,7 +610,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
 
               <!-- Footer Stamp -->
               <div class="mt-8 pt-4 border-t border-slate-300 flex justify-between items-center text-xs">
-                <p class="italic text-slate-500">Document officiel édité par la Direction des Études du Collège Fatoumaba.</p>
+                <p class="italic text-slate-500">Document officiel édité par la Direction des Études du Dashboard.</p>
                 <div class="text-right">
                   <p class="font-bold text-slate-900">Le Directeur des Études</p>
                   <p class="font-black text-slate-900 uppercase">M. SEIDOU OUATTARA</p>
@@ -756,7 +756,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
                         </div>
                     </div>
                     <div className="text-right text-[11px] text-slate-700 space-y-0.5">
-                        <p className="font-black uppercase text-slate-900 text-xs">COLLEGE FATOUMABA</p>
+                        <p className="font-black uppercase text-slate-900 text-xs">DASHBOARD</p>
                         <p>Yopougon Niangon Sud Carrefour</p>
                         <p>Tél : 27 23 45 61 11 / 05 05 96 70 80</p>
                     </div>
@@ -774,6 +774,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
                         <th className="py-4 px-4 print:py-2 print:px-2">Discipline</th>
                         <th className="py-4 px-4 print:py-2 print:px-2">Contact</th>
                         <th className="py-4 px-4 print:py-2 print:px-2">Email</th>
+                        <th className="py-4 px-4 print:py-2 print:px-2">Décision d'Autorisation</th>
                         <th className="py-4 px-4 print:py-2 print:px-2">Statut</th>
                         <th className="py-4 px-4 text-right print:hidden">Actions</th>
                       </tr>
@@ -845,6 +846,13 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
                                 <span className="text-slate-400 italic text-xs print:not-italic print:text-slate-500">Non renseigné</span>
                               )}
                             </td>
+                            <td className="py-4 px-4 text-slate-600 font-medium print:py-2 print:px-2">
+                              {teacher.authorizationDecision ? (
+                                <span className="text-xs font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded-md">{teacher.authorizationDecision}</span>
+                              ) : (
+                                <span className="text-slate-400 italic text-xs print:not-italic print:text-slate-500">Non renseigné</span>
+                              )}
+                            </td>
                             <td className="py-4 px-4 print:py-2 print:px-2">
                               <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border whitespace-nowrap ${teacher.authUid || teacher.status === 'Actif' ? 'bg-emerald-50 text-emerald-600 border-emerald-200 print:bg-transparent print:border-none print:text-emerald-700' : 'bg-amber-50 text-amber-600 border-amber-200 print:bg-transparent print:border-none print:text-amber-700'}`}>
                                 {teacher.authUid || teacher.status === 'Actif' ? 'Compte Activé' : 'Non Activé'}
@@ -905,7 +913,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
                 
                 {/* FOOTER STAMP - Only visible when printing */}
                 <div className="hidden print:flex mt-8 pt-4 border-t border-slate-300 justify-between items-center text-xs">
-                  <p className="italic text-slate-500">Document officiel édité par la Direction des Études du Collège Fatoumaba.</p>
+                  <p className="italic text-slate-500">Document officiel édité par la Direction des Études du Dashboard.</p>
                   <div className="text-right">
                     <p className="font-bold text-slate-900">Le Directeur des Études</p>
                     <p className="font-black text-slate-900 uppercase">M. SEIDOU OUATTARA</p>
@@ -1005,7 +1013,16 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
                         </div>
                         
                         <h3 className="text-lg font-bold text-gray-800">{teacher.name}</h3>
-                        <p className="text-sm text-sky-500 font-medium mb-4">{teacher.subject}</p>
+                        <p className="text-sm text-sky-500 font-medium mb-1">{teacher.subject}</p>
+                        {teacher.authorizationDecision && (
+                            <div className="flex items-center gap-1.5 mb-4 text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-md w-fit">
+                                <FileText size={12} className="text-slate-400" />
+                                {teacher.authorizationDecision}
+                            </div>
+                        )}
+                        {!teacher.authorizationDecision && (
+                            <div className="mb-4"></div>
+                        )}
                         
                         <div className="mt-auto space-y-3">
                             <div className="flex gap-2">

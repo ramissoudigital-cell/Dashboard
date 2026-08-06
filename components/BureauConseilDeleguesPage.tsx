@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Crown, Award, ShieldCheck, Search, Plus, Phone, Mail, 
   GraduationCap, BookOpen, Edit3, Trash2, X, Check, ArrowLeft, 
-  Users, Sparkles, Calendar, CheckCircle2, MessageSquare, Briefcase, FileText, HeartHandshake, Printer, Lock
+  Users, Sparkles, Calendar, CheckCircle2, MessageSquare, Briefcase, FileText, HeartHandshake, Printer, Lock, ChevronDown, Building2
 } from 'lucide-react';
 import { User, Student } from '../types';
 
@@ -100,6 +101,7 @@ export const BureauConseilDeleguesPage: React.FC<BureauConseilDeleguesPageProps>
   // Member modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<BureauMember | null>(null);
+  const [isClassDropdownOpen, setIsClassDropdownOpen] = useState(false);
 
   // Project modal state
   const [isProjectModalOpen, setIsProjectModalOpen] = useState(false);
@@ -124,6 +126,28 @@ export const BureauConseilDeleguesPage: React.FC<BureauConseilDeleguesPageProps>
     participants: '',
     agendaText: ''
   });
+
+  const availableClasses = Array.from(
+    new Set(allStudents.map(s => s.className || s.class).filter(Boolean))
+  ).sort();
+  const defaultClasses = ['6ème 1', '6ème 2', '5ème 1', '5ème 2', '4ème 1', '4ème 2', '3ème 1', '3ème 2', '2nde C1', '1ère D1', 'Terminale A1', 'Terminale D1', 'Terminale D2'];
+  const classListOptions = availableClasses.length > 0 ? availableClasses : defaultClasses;
+
+  const isAnyModalOpen = isModalOpen || isProjectModalOpen || isMeetingModalOpen;
+
+  useEffect(() => {
+    if (isAnyModalOpen) {
+      window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: true } }));
+      window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: true } }));
+    } else {
+      window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: false } }));
+      window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: false } }));
+    }
+    return () => {
+      window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: false } }));
+      window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: false } }));
+    };
+  }, [isAnyModalOpen]);
 
   // Form State for member
   const [formData, setFormData] = useState<Partial<BureauMember>>({
@@ -381,7 +405,7 @@ export const BureauConseilDeleguesPage: React.FC<BureauConseilDeleguesPageProps>
                   </div>
                 </div>
                 <div class="text-right text-[11px] text-slate-700 space-y-0.5">
-                  <p class="font-black uppercase text-slate-900 text-xs">COLLEGE FATOUMABA</p>
+                  <p class="font-black uppercase text-slate-900 text-xs">DASHBOARD</p>
                   <p>Yopougon Niangon Sud Carrefour</p>
                   <p>Tél : 27 23 45 61 11 / 05 05 96 70 80</p>
                 </div>
@@ -921,398 +945,511 @@ export const BureauConseilDeleguesPage: React.FC<BureauConseilDeleguesPageProps>
       </div>
 
       {/* ADD / EDIT MEMBER MODAL */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-100 p-6 md:p-8 animate-in fade-in zoom-in duration-200">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
-              <div className="flex items-center gap-2">
-                <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center font-bold">
-                  <Crown size={20} />
+      <AnimatePresence>
+        {isModalOpen && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setIsModalOpen(false);
+                setIsClassDropdownOpen(false);
+              }
+            }}
+          >
+            <motion.div 
+              initial={{ y: '100%', opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: '100%', opacity: 0 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+              className="bg-white rounded-t-[32px] sm:rounded-3xl max-w-lg w-full max-h-[92vh] sm:max-h-[90vh] overflow-y-auto shadow-2xl border-t sm:border border-slate-100 p-6 md:p-8 custom-scrollbar"
+            >
+              {/* Mobile Bottom Sheet Handle */}
+              <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-4 sm:hidden"></div>
+
+              <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
+                <div className="flex items-center gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center font-bold">
+                    <Crown size={20} />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-extrabold text-slate-900">
+                      {editingMember ? 'Modifier le Membre' : 'Nouveau Membre du Bureau'}
+                    </h2>
+                    <p className="text-xs font-semibold text-slate-500">Conseil des Délégués de Classe</p>
+                  </div>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsModalOpen(false);
+                    setIsClassDropdownOpen(false);
+                  }}
+                  className="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveMember} className="space-y-4 text-xs md:text-sm">
                 <div>
-                  <h2 className="text-lg font-extrabold text-slate-900">
-                    {editingMember ? 'Modifier le Membre' : 'Nouveau Membre du Bureau'}
-                  </h2>
-                  <p className="text-xs font-semibold text-slate-500">Conseil des Délégués de Classe</p>
-                </div>
-              </div>
-
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveMember} className="space-y-4 text-xs md:text-sm">
-              <div>
-                <label className="block text-xs font-extrabold text-slate-700 mb-1">Poste / Intitulé du rôle *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ex: Président du Conseil (Délégué Général)"
-                  value={formData.roleTitle || ''}
-                  onChange={(e) => setFormData({ ...formData, roleTitle: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-none font-semibold text-slate-800"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-extrabold text-slate-700 mb-1">Nom complet de l'élève *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ex: Gbocho Marc-Aurèle"
-                  value={formData.studentName || ''}
-                  onChange={(e) => setFormData({ ...formData, studentName: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Classe *</label>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Poste / Intitulé du rôle *</label>
                   <input
                     type="text"
                     required
-                    placeholder="Ex: Terminale D2"
-                    value={formData.className || ''}
-                    onChange={(e) => setFormData({ ...formData, className: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
+                    placeholder="Ex: Président du Conseil (Délégué Général)"
+                    value={formData.roleTitle || ''}
+                    onChange={(e) => setFormData({ ...formData, roleTitle: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-none font-semibold text-slate-800 transition-all"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Matricule</label>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Nom complet de l'élève *</label>
                   <input
                     type="text"
-                    placeholder="Ex: 2024-2144"
-                    value={formData.studentId || ''}
-                    onChange={(e) => setFormData({ ...formData, studentId: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
+                    required
+                    placeholder="Ex: Gbocho Marc-Aurèle"
+                    value={formData.studentName || ''}
+                    onChange={(e) => setFormData({ ...formData, studentName: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
                   />
                 </div>
-              </div>
 
-              <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* CLASSE STYLED SELECT */}
+                  <div className="relative">
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">Classe *</label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        required
+                        placeholder="Ex: Terminale D2"
+                        value={formData.className || ''}
+                        onChange={(e) => setFormData({ ...formData, className: e.target.value })}
+                        onFocus={() => setIsClassDropdownOpen(true)}
+                        className="w-full pl-3.5 pr-9 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-none font-extrabold text-slate-800 transition-all text-xs sm:text-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setIsClassDropdownOpen(!isClassDropdownOpen)}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-sky-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                      >
+                        <ChevronDown size={16} className={`transition-transform duration-200 ${isClassDropdownOpen ? 'rotate-180 text-sky-600' : ''}`} />
+                      </button>
+                    </div>
+
+                    {isClassDropdownOpen && classListOptions.length > 0 && (
+                      <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white rounded-2xl shadow-xl border border-slate-200/80 p-2 space-y-1 max-h-52 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-150 custom-scrollbar">
+                        <div className="px-3 py-1 text-[10px] font-black uppercase text-slate-400 tracking-wider">
+                          Sélectionner une classe
+                        </div>
+                        {classListOptions.map((cls) => {
+                          const isSel = formData.className === cls;
+                          return (
+                            <button
+                              key={cls}
+                              type="button"
+                              onClick={() => {
+                                setFormData({ ...formData, className: cls });
+                                setIsClassDropdownOpen(false);
+                              }}
+                              className={`w-full text-left px-3 py-2 rounded-xl font-bold text-xs flex items-center justify-between transition-all cursor-pointer ${
+                                isSel ? 'bg-sky-50 text-sky-700 font-extrabold border border-sky-100' : 'text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2">
+                                <Building2 size={13} className={isSel ? 'text-sky-600' : 'text-slate-400'} />
+                                <span>{cls}</span>
+                              </div>
+                              {isSel && <Check size={14} className="text-sky-600" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">Matricule</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: 2024-2144"
+                      value={formData.studentId || ''}
+                      onChange={(e) => setFormData({ ...formData, studentId: e.target.value })}
+                      className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">Commission</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Bureau Exécutif, Médiation..."
+                      value={formData.commissionName || ''}
+                      onChange={(e) => setFormData({ ...formData, commissionName: e.target.value })}
+                      className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">Mandat / Année</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: 2025 - 2026"
+                      value={formData.mandatePeriod || '2025 - 2026'}
+                      onChange={(e) => setFormData({ ...formData, mandatePeriod: e.target.value })}
+                      className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">Téléphone</label>
+                    <input
+                      type="text"
+                      placeholder="+225 07 00 00 00 00"
+                      value={formData.phone || ''}
+                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                      className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">Email</label>
+                    <input
+                      type="email"
+                      placeholder="exemple@eleve.ci"
+                      value={formData.email || ''}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                    />
+                  </div>
+                </div>
+
                 <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Commission</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: Bureau Exécutif, Médiation..."
-                    value={formData.commissionName || ''}
-                    onChange={(e) => setFormData({ ...formData, commissionName: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Description des missions & responsabilités</label>
+                  <textarea
+                    rows={3}
+                    placeholder="Ex: Représentation générale des élèves auprès de la Direction..."
+                    value={formData.missionDescription || ''}
+                    onChange={(e) => setFormData({ ...formData, missionDescription: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 resize-none transition-all"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Mandat / Année</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: 2025 - 2026"
-                    value={formData.mandatePeriod || '2025 - 2026'}
-                    onChange={(e) => setFormData({ ...formData, mandatePeriod: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                  />
+                <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 mt-6">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsModalOpen(false);
+                      setIsClassDropdownOpen(false);
+                    }}
+                    className="px-5 py-2.5 text-slate-600 hover:bg-slate-100 rounded-xl font-bold whitespace-nowrap transition-colors cursor-pointer"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-6 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-extrabold shadow-md shadow-sky-500/20 whitespace-nowrap transition-all cursor-pointer"
+                  >
+                    {editingMember ? 'Enregistrer les modifications' : 'Ajouter le membre'}
+                  </button>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Téléphone</label>
-                  <input
-                    type="text"
-                    placeholder="+225 07 00 00 00 00"
-                    value={formData.phone || ''}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Email</label>
-                  <input
-                    type="email"
-                    placeholder="exemple@eleve.ci"
-                    value={formData.email || ''}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-extrabold text-slate-700 mb-1">Description des missions & responsabilités</label>
-                <textarea
-                  rows={3}
-                  placeholder="Ex: Représentation générale des élèves auprès de la Direction..."
-                  value={formData.missionDescription || ''}
-                  onChange={(e) => setFormData({ ...formData, missionDescription: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800 resize-none"
-                />
-              </div>
-
-              <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 mt-6">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-5 py-2.5 text-slate-600 hover:bg-slate-100 rounded-xl font-bold whitespace-nowrap"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  className="px-6 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-extrabold shadow-md shadow-sky-500/20 whitespace-nowrap"
-                >
-                  {editingMember ? 'Enregistrer les modifications' : 'Ajouter le membre'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* ADD / EDIT PROJECT MODAL */}
-      {isProjectModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-100 p-6 md:p-8 animate-in fade-in zoom-in duration-200">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
-              <div className="flex items-center gap-2">
-                <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center font-bold">
-                  <Briefcase size={20} />
-                </div>
-                <div>
-                  <h2 className="text-lg font-extrabold text-slate-900">
-                    {editingProject ? 'Modifier le Projet' : 'Nouveau Projet / Action'}
-                  </h2>
-                  <p className="text-xs font-semibold text-slate-500 whitespace-nowrap">Bureau du Conseil des Délégués</p>
-                </div>
-              </div>
+      <AnimatePresence>
+        {isProjectModalOpen && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setIsProjectModalOpen(false);
+            }}
+          >
+            <motion.div 
+              initial={{ y: '100%', opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: '100%', opacity: 0 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+              className="bg-white rounded-t-[32px] sm:rounded-3xl max-w-lg w-full max-h-[92vh] sm:max-h-[90vh] overflow-y-auto shadow-2xl border-t sm:border border-slate-100 p-6 md:p-8 custom-scrollbar"
+            >
+              {/* Mobile Bottom Sheet Handle */}
+              <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-4 sm:hidden"></div>
 
-              <button
-                onClick={() => setIsProjectModalOpen(false)}
-                className="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveProject} className="space-y-4 text-xs md:text-sm">
-              <div>
-                <label className="block text-xs font-extrabold text-slate-700 mb-1">Titre du Projet *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ex: Campagne Zéro Déchet..."
-                  value={projectFormData.title || ''}
-                  onChange={(e) => setProjectFormData({ ...projectFormData, title: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Catégorie</label>
-                  <select
-                    value={projectFormData.category || 'Événement'}
-                    onChange={(e) => setProjectFormData({ ...projectFormData, category: e.target.value as any })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                  >
-                    <option value="Événement">Événement</option>
-                    <option value="Vie Scolaire">Vie Scolaire</option>
-                    <option value="Écologie">Écologie</option>
-                    <option value="Solidarité">Solidarité</option>
-                    <option value="Discipline">Discipline</option>
-                  </select>
+              <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
+                <div className="flex items-center gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center font-bold">
+                    <Briefcase size={20} />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-extrabold text-slate-900">
+                      {editingProject ? 'Modifier le Projet' : 'Nouveau Projet / Action'}
+                    </h2>
+                    <p className="text-xs font-semibold text-slate-500 whitespace-nowrap">Bureau du Conseil des Délégués</p>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Statut</label>
-                  <select
-                    value={projectFormData.status || 'Planifié'}
-                    onChange={(e) => setProjectFormData({ ...projectFormData, status: e.target.value as any })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                  >
-                    <option value="Planifié">Planifié</option>
-                    <option value="En cours">En cours</option>
-                    <option value="Terminé">Terminé</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Date / Échéance</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: 15 Novembre 2026"
-                    value={projectFormData.date || ''}
-                    onChange={(e) => setProjectFormData({ ...projectFormData, date: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Responsable</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: Gbocho Marc-Aurèle"
-                    value={projectFormData.responsibleMember || ''}
-                    onChange={(e) => setProjectFormData({ ...projectFormData, responsibleMember: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-extrabold text-slate-700 mb-1">Description *</label>
-                <textarea
-                  rows={3}
-                  required
-                  placeholder="Objectifs et déroulement du projet..."
-                  value={projectFormData.description || ''}
-                  onChange={(e) => setProjectFormData({ ...projectFormData, description: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800 resize-none"
-                />
-              </div>
-
-              <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 mt-6">
                 <button
                   type="button"
                   onClick={() => setIsProjectModalOpen(false)}
-                  className="px-5 py-2.5 text-slate-600 hover:bg-slate-100 rounded-xl font-bold whitespace-nowrap"
+                  className="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
                 >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  className="px-6 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-extrabold shadow-md shadow-sky-500/20 whitespace-nowrap"
-                >
-                  {editingProject ? 'Enregistrer les modifications' : 'Ajouter le projet'}
+                  <X size={20} />
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
 
-      {/* ADD / EDIT MEETING MODAL */}
-      {isMeetingModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-100 p-6 md:p-8 animate-in fade-in zoom-in duration-200">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
-              <div className="flex items-center gap-2">
-                <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center font-bold">
-                  <Calendar size={20} />
-                </div>
+              <form onSubmit={handleSaveProject} className="space-y-4 text-xs md:text-sm">
                 <div>
-                  <h2 className="text-lg font-extrabold text-slate-900">
-                    {editingMeeting ? 'Modifier l\'Assemblée' : 'Nouvelle Assemblée Générale'}
-                  </h2>
-                  <p className="text-xs font-semibold text-slate-500 whitespace-nowrap">Bureau du Conseil des Délégués</p>
-                </div>
-              </div>
-
-              <button
-                onClick={() => setIsMeetingModalOpen(false)}
-                className="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveMeeting} className="space-y-4 text-xs md:text-sm">
-              <div>
-                <label className="block text-xs font-extrabold text-slate-700 mb-1">Titre de l'Assemblée *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ex: Assemblée Générale Ordinaire des Délégués"
-                  value={meetingFormData.title || ''}
-                  onChange={(e) => setMeetingFormData({ ...meetingFormData, title: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-extrabold text-slate-700 mb-1">Sous-titre / Type</label>
-                <input
-                  type="text"
-                  placeholder="Ex: Réunion trimestrielle ordinaire"
-                  value={meetingFormData.subtitle || ''}
-                  onChange={(e) => setMeetingFormData({ ...meetingFormData, subtitle: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Date & Heure *</label>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Titre du Projet *</label>
                   <input
                     type="text"
                     required
-                    placeholder="Ex: Mercredi 26 Nov à 15h00"
-                    value={meetingFormData.date || ''}
-                    onChange={(e) => setMeetingFormData({ ...meetingFormData, date: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
+                    placeholder="Ex: Campagne Zéro Déchet..."
+                    value={projectFormData.title || ''}
+                    onChange={(e) => setProjectFormData({ ...projectFormData, title: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">Catégorie</label>
+                    <select
+                      value={projectFormData.category || 'Événement'}
+                      onChange={(e) => setProjectFormData({ ...projectFormData, category: e.target.value as any })}
+                      className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                    >
+                      <option value="Événement">Événement</option>
+                      <option value="Vie Scolaire">Vie Scolaire</option>
+                      <option value="Écologie">Écologie</option>
+                      <option value="Solidarité">Solidarité</option>
+                      <option value="Discipline">Discipline</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">Statut</label>
+                    <select
+                      value={projectFormData.status || 'Planifié'}
+                      onChange={(e) => setProjectFormData({ ...projectFormData, status: e.target.value as any })}
+                      className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                    >
+                      <option value="Planifié">Planifié</option>
+                      <option value="En cours">En cours</option>
+                      <option value="Terminé">Terminé</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">Date / Échéance</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: 15 Novembre 2026"
+                      value={projectFormData.date || ''}
+                      onChange={(e) => setProjectFormData({ ...projectFormData, date: e.target.value })}
+                      className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">Responsable</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Gbocho Marc-Aurèle"
+                      value={projectFormData.responsibleMember || ''}
+                      onChange={(e) => setProjectFormData({ ...projectFormData, responsibleMember: e.target.value })}
+                      className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Description *</label>
+                  <textarea
+                    rows={3}
+                    required
+                    placeholder="Objectifs et déroulement du projet..."
+                    value={projectFormData.description || ''}
+                    onChange={(e) => setProjectFormData({ ...projectFormData, description: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 resize-none transition-all"
+                  />
+                </div>
+
+                <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 mt-6">
+                  <button
+                    type="button"
+                    onClick={() => setIsProjectModalOpen(false)}
+                    className="px-5 py-2.5 text-slate-600 hover:bg-slate-100 rounded-xl font-bold whitespace-nowrap transition-colors cursor-pointer"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-6 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-extrabold shadow-md shadow-sky-500/20 whitespace-nowrap transition-all cursor-pointer"
+                  >
+                    {editingProject ? 'Enregistrer les modifications' : 'Ajouter le projet'}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ADD / EDIT MEETING MODAL */}
+      <AnimatePresence>
+        {isMeetingModalOpen && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setIsMeetingModalOpen(false);
+            }}
+          >
+            <motion.div 
+              initial={{ y: '100%', opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: '100%', opacity: 0 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+              className="bg-white rounded-t-[32px] sm:rounded-3xl max-w-lg w-full max-h-[92vh] sm:max-h-[90vh] overflow-y-auto shadow-2xl border-t sm:border border-slate-100 p-6 md:p-8 custom-scrollbar"
+            >
+              {/* Mobile Bottom Sheet Handle */}
+              <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-4 sm:hidden"></div>
+
+              <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
+                <div className="flex items-center gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center font-bold">
+                    <Calendar size={20} />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-extrabold text-slate-900">
+                      {editingMeeting ? 'Modifier l\'Assemblée' : 'Nouvelle Assemblée Générale'}
+                    </h2>
+                    <p className="text-xs font-semibold text-slate-500 whitespace-nowrap">Bureau du Conseil des Délégués</p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsMeetingModalOpen(false)}
+                  className="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveMeeting} className="space-y-4 text-xs md:text-sm">
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Titre de l'Assemblée *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: Assemblée Générale Ordinaire des Délégués"
+                    value={meetingFormData.title || ''}
+                    onChange={(e) => setMeetingFormData({ ...meetingFormData, title: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Lieu</label>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Sous-titre / Type</label>
                   <input
                     type="text"
-                    placeholder="Ex: Salle de conférence"
-                    value={meetingFormData.location || ''}
-                    onChange={(e) => setMeetingFormData({ ...meetingFormData, location: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
+                    placeholder="Ex: Réunion trimestrielle ordinaire"
+                    value={meetingFormData.subtitle || ''}
+                    onChange={(e) => setMeetingFormData({ ...meetingFormData, subtitle: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
                   />
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-extrabold text-slate-700 mb-1">Participants</label>
-                <input
-                  type="text"
-                  placeholder="Ex: Tous les chefs de classe titulaires..."
-                  value={meetingFormData.participants || ''}
-                  onChange={(e) => setMeetingFormData({ ...meetingFormData, participants: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                />
-              </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">Date & Heure *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ex: Mercredi 26 Nov à 15h00"
+                      value={meetingFormData.date || ''}
+                      onChange={(e) => setMeetingFormData({ ...meetingFormData, date: e.target.value })}
+                      className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                    />
+                  </div>
 
-              <div>
-                <label className="block text-xs font-extrabold text-slate-700 mb-1">Ordre du jour (Un point par ligne)</label>
-                <textarea
-                  rows={4}
-                  placeholder="Bilan à mi-parcours&#10;Validation du calendrier&#10;Propreté de la cour"
-                  value={meetingFormData.agendaText || ''}
-                  onChange={(e) => setMeetingFormData({ ...meetingFormData, agendaText: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800 resize-none"
-                />
-              </div>
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">Lieu</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Salle de conférence"
+                      value={meetingFormData.location || ''}
+                      onChange={(e) => setMeetingFormData({ ...meetingFormData, location: e.target.value })}
+                      className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                    />
+                  </div>
+                </div>
 
-              <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 mt-6">
-                <button
-                  type="button"
-                  onClick={() => setIsMeetingModalOpen(false)}
-                  className="px-5 py-2.5 text-slate-600 hover:bg-slate-100 rounded-xl font-bold whitespace-nowrap"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  className="px-6 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-extrabold shadow-md shadow-sky-500/20 whitespace-nowrap"
-                >
-                  {editingMeeting ? 'Enregistrer les modifications' : 'Ajouter l\'assemblée'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Participants</label>
+                  <input
+                    type="text"
+                    placeholder="Ex: Tous les chefs de classe titulaires..."
+                    value={meetingFormData.participants || ''}
+                    onChange={(e) => setMeetingFormData({ ...meetingFormData, participants: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Ordre du jour (Un point par ligne)</label>
+                  <textarea
+                    rows={4}
+                    placeholder="Bilan à mi-parcours&#10;Validation du calendrier&#10;Propreté de la cour"
+                    value={meetingFormData.agendaText || ''}
+                    onChange={(e) => setMeetingFormData({ ...meetingFormData, agendaText: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 resize-none transition-all"
+                  />
+                </div>
+
+                <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 mt-6">
+                  <button
+                    type="button"
+                    onClick={() => setIsMeetingModalOpen(false)}
+                    className="px-5 py-2.5 text-slate-600 hover:bg-slate-100 rounded-xl font-bold whitespace-nowrap transition-colors cursor-pointer"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-6 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-extrabold shadow-md shadow-sky-500/20 whitespace-nowrap transition-all cursor-pointer"
+                  >
+                    {editingMeeting ? 'Enregistrer les modifications' : 'Ajouter l\'assemblée'}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       </main>
     </div>
   );

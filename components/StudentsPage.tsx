@@ -8,7 +8,7 @@ import { getStoredClassSchedule, getStoredTimeSlots, DAYS, DEFAULT_TIME_SLOTS } 
 
 interface StudentsPageProps {
   students?: Student[];
-  onUpdateAttendance: (updates: { id: string; hours: number; type: 'absent' | 'late' }[], context: { subject: string; time: string }) => void;
+  onUpdateAttendance: (updates: { id: string; hours: number; type: 'absent' | 'late' }[], context: { subject: string; time: string; teacherName: string }) => void;
   readOnly?: boolean;
   onNavigate?: (page: string) => void;
   currentUser?: any;
@@ -303,7 +303,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
         // Immediately sync to App.tsx & Firestore
         onUpdateAttendance(
             [{ id: studentId, type: 'present', hours: 0 }],
-            { subject: selectedSubject, time: selectedTime }
+            { subject: selectedSubject, time: selectedTime, teacherName: teacherSignature }
         );
     } else {
         setHourValue(1); 
@@ -330,7 +330,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
     // Immediately sync to App.tsx & Firestore
     onUpdateAttendance(
         [{ id: studentId, type: targetStatus, hours: hourValue }],
-        { subject: selectedSubject, time: selectedTime }
+        { subject: selectedSubject, time: selectedTime, teacherName: teacherSignature }
     );
 
     setInputModal(null);
@@ -440,7 +440,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
     });
 
     // Pass context (Subject, Time) along with updates
-    onUpdateAttendance(updates, { subject: selectedSubject, time: selectedTime });
+    onUpdateAttendance(updates, { subject: selectedSubject, time: selectedTime, teacherName: teacherSignature });
 
     setIsClosed(true);
     alert(`Appel CLÔTURÉ avec succès.\n\nCours: ${selectedSubject} (${selectedTime})\nProfesseur: ${teacherSignature}\n\nLes absences ont été transmises au Dashboard.`);
@@ -677,7 +677,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
                         <p className="text-[10px] font-bold text-gray-400 uppercase">Présents</p>
                         <p className="text-xl font-bold text-gray-800">{stats.presentCount}</p>
                     </div>
-                    <div className="bg-white px-4 py-2 rounded-xl border-b-4 border-sky-500 shadow-sm flex-1">
+                    <div className="bg-white px-4 py-2 rounded-xl border-b-4 border-red-500 shadow-sm flex-1">
                         <p className="text-[10px] font-bold text-gray-400 uppercase">Absents</p>
                         <p className="text-xl font-bold text-gray-800">{stats.absentCount}</p>
                     </div>
@@ -909,7 +909,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
                     <p className="text-[10px] font-bold text-gray-400 uppercase">Présents</p>
                     <p className="text-xl font-bold text-gray-800">{stats.presentCount}</p>
                 </div>
-                <div className="bg-white px-4 py-2 rounded-xl border-b-4 border-sky-500 shadow-sm">
+                <div className="bg-white px-4 py-2 rounded-xl border-b-4 border-red-500 shadow-sm">
                     <p className="text-[10px] font-bold text-gray-400 uppercase">Absents</p>
                     <p className="text-xl font-bold text-gray-800">{stats.absentCount}</p>
                 </div>
@@ -988,7 +988,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
                                 setMobileActionModal({ studentId: student.id, studentName: student.name });
                             }
                         }}
-                        className={`transition-all duration-200 ${record.status === 'absent' ? 'bg-sky-50/30' : record.status === 'late' ? 'bg-orange-50/20' : 'hover:bg-gray-50'} md:cursor-default cursor-pointer active:bg-sky-100/50 active:scale-[0.99]`}
+                        className={`transition-all duration-200 ${record.status === 'absent' ? 'bg-red-50/30' : record.status === 'late' ? 'bg-orange-50/20' : 'hover:bg-gray-50'} md:cursor-default cursor-pointer active:bg-red-100/50 active:scale-[0.99]`}
                     >
                     <td className="px-6 md:px-8 py-3.5 whitespace-nowrap">
                         <div className="flex items-center gap-4">
@@ -1025,9 +1025,9 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
                             </button>
                             <button
                                 onClick={(e) => { e.stopPropagation(); initiateStatusChange(student.id, student.name, 'absent'); }}
-                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${record.status === 'absent' ? 'bg-white text-sky-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
+                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${record.status === 'absent' ? 'bg-white text-red-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
                             >
-                                <XCircle size={14} className={record.status === 'absent' ? 'fill-sky-100' : ''} />
+                                <XCircle size={14} className={record.status === 'absent' ? 'fill-red-100' : ''} />
                                 {record.status === 'absent' ? `${record.hours}h` : 'Abs'}
                             </button>
                             <button
@@ -1042,7 +1042,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
                         {/* Mobile Badge */}
                         <div className="md:hidden flex justify-end">
                             {record.status === 'present' && <span className="inline-flex items-center gap-1 text-xs font-bold text-green-600 bg-green-50 px-2.5 py-1.5 rounded-lg border border-green-100"><CheckCircle size={14} className="fill-green-100" /> Présent</span>}
-                            {record.status === 'absent' && <span className="inline-flex items-center gap-1 text-xs font-bold text-sky-600 bg-sky-50 px-2.5 py-1.5 rounded-lg border border-sky-100"><XCircle size={14} className="fill-sky-100" /> Absent {record.hours > 0 ? `(${record.hours}h)` : ''}</span>}
+                            {record.status === 'absent' && <span className="inline-flex items-center gap-1 text-xs font-bold text-red-600 bg-red-50 px-2.5 py-1.5 rounded-lg border border-red-100"><XCircle size={14} className="fill-red-100" /> Absent {record.hours > 0 ? `(${record.hours}h)` : ''}</span>}
                             {record.status === 'late' && <span className="inline-flex items-center gap-1 text-xs font-bold text-orange-500 bg-orange-50 px-2.5 py-1.5 rounded-lg border border-orange-100"><Clock size={14} className="fill-orange-100" /> Retard {record.hours > 0 ? `(${record.hours}h)` : ''}</span>}
                         </div>
                     </td>
@@ -1086,7 +1086,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
             ></div>
             <div className="bg-white rounded-[2rem] w-full max-w-sm shadow-2xl relative animate-in zoom-in-95 duration-200 overflow-hidden">
                 <div className="p-6 text-center">
-                    <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 ${inputModal.targetStatus === 'absent' ? 'bg-sky-100 text-sky-500' : 'bg-orange-100 text-orange-500'}`}>
+                    <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 ${inputModal.targetStatus === 'absent' ? 'bg-red-100 text-red-500' : 'bg-orange-100 text-orange-500'}`}>
                         {inputModal.targetStatus === 'absent' ? <XCircle size={32} /> : <Clock size={32} />}
                     </div>
                     <h2 className="text-xl font-bold text-gray-800 mb-1">
@@ -1105,7 +1105,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
 
                     <div className="flex gap-3">
                         <button onClick={() => setInputModal(null)} className="flex-1 py-3 rounded-xl font-bold text-gray-500 hover:bg-gray-100 transition-colors">Annuler</button>
-                        <button onClick={confirmHours} className={`flex-1 py-3 rounded-xl font-bold text-white shadow-lg transition-all flex items-center justify-center gap-2 ${inputModal.targetStatus === 'absent' ? 'bg-sky-500 shadow-sky-200 hover:bg-sky-600' : 'bg-orange-500 shadow-orange-200 hover:bg-orange-600'}`}>Valider</button>
+                        <button onClick={confirmHours} className={`flex-1 py-3 rounded-xl font-bold text-white shadow-lg transition-all flex items-center justify-center gap-2 ${inputModal.targetStatus === 'absent' ? 'bg-red-500 shadow-red-200 hover:bg-red-600' : 'bg-orange-500 shadow-orange-200 hover:bg-orange-600'}`}>Valider</button>
                     </div>
                 </div>
             </div>
@@ -1171,10 +1171,10 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
                               initiateStatusChange(mobileActionModal.studentId, mobileActionModal.studentName, 'absent');
                               setMobileActionModal(null);
                           }}
-                          className="flex items-center justify-between w-full p-4 rounded-2xl bg-gradient-to-r from-sky-50 to-blue-50 border border-sky-200/70 text-sky-900 font-bold shadow-sm hover:shadow active:scale-[0.98] transition-all"
+                          className="flex items-center justify-between w-full p-4 rounded-2xl bg-gradient-to-r from-red-50 to-red-50 border border-red-200/70 text-red-900 font-bold shadow-sm hover:shadow active:scale-[0.98] transition-all"
                       >
                           <div className="flex items-center gap-3.5">
-                              <div className="w-11 h-11 rounded-xl bg-sky-500 text-white flex items-center justify-center shadow-md shadow-sky-200 shrink-0">
+                              <div className="w-11 h-11 rounded-xl bg-red-500 text-white flex items-center justify-center shadow-md shadow-red-200 shrink-0">
                                   <XCircle size={22} />
                               </div>
                               <span className="text-base font-bold">Marquer Absent</span>

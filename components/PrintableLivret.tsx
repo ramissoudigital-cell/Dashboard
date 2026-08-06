@@ -2,6 +2,8 @@ import React, { useEffect, useMemo } from 'react';
 import { Student } from '../types';
 import { Printer, X, FileText } from 'lucide-react';
 import { getClassPrincipalTeacherSignature } from '../src/utils/teacherUtils';
+import { isTechnicalClass, calculateAnnualAverage, getDisciplineMarkFromStudent, getSubjectRankInClass, getStudentTrimesterAverage } from '../src/utils/academicUtils';
+import { getSubjectCoef } from './TransactionList';
 
 interface PrintableLivretProps {
   isOpen?: boolean;
@@ -12,17 +14,42 @@ interface PrintableLivretProps {
   year?: string;
   teachers?: any[];
   currentUser?: any;
+  allStudents?: Student[];
 }
+
+// Subjects definition matching Livret Scolaire Ivoirien
+const RAW_DISCIPLINES = [
+  { category: 'LETTRES', name: 'Composition Française', coef1: 3, coef2: 3, coef3: 3, isCategoryHeader: false },
+  { category: 'LETTRES', name: 'Orthographe-Grammaire', coef1: 3, coef2: 3, coef3: 3, isCategoryHeader: false },
+  { category: 'LETTRES', name: 'Expression Orale', coef1: 1, coef2: 1, coef3: 1, isCategoryHeader: false },
+  { category: 'LETTRES', name: 'Philosophie', coef1: 2, coef2: 2, coef3: 2, isCategoryHeader: false },
+  { category: 'LETTRES', name: 'Anglais', coef1: 1, coef2: 1, coef3: 1, isCategoryHeader: false },
+  { category: 'LETTRES', name: 'Allemand / Espagnol', coef1: 1, coef2: 1, coef3: 1, isCategoryHeader: false },
+  { category: 'LETTRES', name: 'Histoire Géographie', coef1: 2, coef2: 2, coef3: 2, isCategoryHeader: false },
+  { category: 'LETTRES', name: 'BILAN LETTRES', isBilan: true },
+
+  { category: 'SCIENCES', name: 'Mathématiques', coef1: 4, coef2: 4, coef3: 4, isCategoryHeader: false },
+  { category: 'SCIENCES', name: 'Physiques-Chimie', coef1: 4, coef2: 4, coef3: 4, isCategoryHeader: false },
+  { category: 'SCIENCES', name: 'Sc. de la Vie et de la Terre', coef1: 4, coef2: 4, coef3: 4, isCategoryHeader: false },
+  { category: 'SCIENCES', name: 'BILAN SCIENCES', isBilan: true },
+
+  { category: 'AUTRES', name: 'Arts Plastiques / Education Musicale', coef1: 1, coef2: 1, coef3: 1, isCategoryHeader: false },
+  { category: 'AUTRES', name: 'Education Phys. Sportive', coef1: 1, coef2: 1, coef3: 1, isCategoryHeader: false },
+  { category: 'AUTRES', name: 'EDHC', coef1: 1, coef2: 1, coef3: 1, isCategoryHeader: false },
+  { category: 'AUTRES', name: 'Informatique', coef1: 1, coef2: 1, coef3: 1, isCategoryHeader: false },
+  { category: 'AUTRES', name: 'Conduite', coef1: 1, coef2: 1, coef3: 1, isCategoryHeader: false },
+];
 
 export const PrintableLivret: React.FC<PrintableLivretProps> = ({
   isOpen = true,
   onClose,
   student,
-  schoolName = "COLLEGE FATOUMA BA YOPOUGON",
+  schoolName = "Collège Faoummaba",
   dre = "DIRECTION REGIONALE D'ABIDJAN 3",
   year = "2025-2026",
   teachers = [],
-  currentUser
+  currentUser,
+  allStudents = []
 }) => {
   useEffect(() => {
     if (isOpen) {
@@ -30,11 +57,39 @@ export const PrintableLivret: React.FC<PrintableLivretProps> = ({
     }
   }, [isOpen]);
 
-  if (!isOpen) return null;
-
+  const isTech = isTechnicalClass(student?.class);
   const classPPInfo = useMemo(() => getClassPrincipalTeacherSignature(student?.class), [student?.class]);
   const effectiveTeacherSig = student?.teacherSignature || classPPInfo.signature;
   const effectiveTeacherName = student?.mainTeacherName || classPPInfo.teacherName || 'M. YALE ARLON';
+
+  const classStudents = useMemo(() => {
+    if (allStudents && allStudents.length > 0) {
+      const matched = allStudents.filter(s => s.class === student?.class);
+      return matched.length > 0 ? matched : [student];
+    }
+    return [student];
+  }, [allStudents, student]);
+
+  const disciplines = useMemo(() => {
+    return RAW_DISCIPLINES.map(d => {
+      if (d.isBilan) return { ...d, coef: 1, t1: null, t2: null, t3: null };
+      
+      const officialCoef = getSubjectCoef(student?.class, d.name) || d.coef1 || 1;
+      const t1 = getDisciplineMarkFromStudent(student, '1er trim', d.name);
+      const t2 = getDisciplineMarkFromStudent(student, '2ème trim', d.name);
+      const t3 = getDisciplineMarkFromStudent(student, '3ème trim', d.name);
+
+      return {
+        ...d,
+        coef: officialCoef,
+        t1,
+        t2,
+        t3
+      };
+    });
+  }, [student]);
+
+  if (!isOpen || !student) return null;
 
   const handlePrint = () => {
     const printElement = document.getElementById('printable-livret-area');
@@ -52,10 +107,10 @@ export const PrintableLivret: React.FC<PrintableLivretProps> = ({
               <script src="https://cdn.tailwindcss.com"></script>
               <style>
                 @media print {
-                  @page { size: A4 landscape; margin: 0; }
+                  @page { size: A4 landscape; margin: 4mm; }
                   .no-print { display: none !important; }
                   body { margin: 0 !important; padding: 0 !important; overflow: hidden !important; background: white !important; }
-                  #printable-livret-area { height: 210mm; width: 297mm; display: flex; flex-direction: column; justify-content: space-between; margin: 0 auto !important; padding: 4mm 6mm !important; box-sizing: border-box; overflow: hidden; zoom: 0.94; }
+                  #printable-livret-area { width: 100%; display: flex; flex-direction: column; justify-content: space-between; margin: 0 auto !important; padding: 2mm 3mm !important; box-sizing: border-box; overflow: hidden; zoom: 0.94; font-size: 9.5px; }
                 }
                 body { 
                   background-color: white !important; 
@@ -106,16 +161,13 @@ export const PrintableLivret: React.FC<PrintableLivretProps> = ({
     }
   };
 
-  // Extract trimester averages & performance if available
-  const trim1Avg = student.trimesters?.['1er trim']?.average ?? (student.performance?.[0]?.studentScore || null);
-  const trim2Avg = student.trimesters?.['2ème trim']?.average ?? (student.performance?.[1]?.studentScore || null);
-  const trim3Avg = student.trimesters?.['3ème trim']?.average ?? (student.performance?.[2]?.studentScore || null);
+  // Extract trimester averages if available
+  const trim1Avg = getStudentTrimesterAverage(student, '1er trim') ?? student.trimesters?.['1er trim']?.average ?? null;
+  const trim2Avg = getStudentTrimesterAverage(student, '2ème trim') ?? student.trimesters?.['2ème trim']?.average ?? null;
+  const trim3Avg = getStudentTrimesterAverage(student, '3ème trim') ?? student.trimesters?.['3ème trim']?.average ?? null;
 
-  // Compute annual average
-  const validTrims = [trim1Avg, trim2Avg, trim3Avg].filter(a => typeof a === 'number' && !isNaN(a)) as number[];
-  const annualAvg = validTrims.length > 0 
-    ? (validTrims.reduce((a, b) => a + b, 0) / validTrims.length) 
-    : null;
+  // Compute annual average using official coefficients (T1: 1, T2: 2, T3: 2)
+  const annualAvg = calculateAnnualAverage(trim1Avg, trim2Avg, trim3Avg, isTech);
 
   const fmt = (num: number | string | undefined | null) => {
     if (num === undefined || num === null || num === '') return '';
@@ -137,39 +189,32 @@ export const PrintableLivret: React.FC<PrintableLivretProps> = ({
     return '';
   };
 
-  // Subjects definition matching Livret Scolaire Ivoirien
-  const rawDisciplines = [
-    { category: 'LETTRES', name: 'Composition Française', coef1: 3, coef2: 3, coef3: 3, isCategoryHeader: false },
-    { category: 'LETTRES', name: 'Orthographe-Grammaire', coef1: 3, coef2: 3, coef3: 3, isCategoryHeader: false },
-    { category: 'LETTRES', name: 'Expression Orale', coef1: 1, coef2: 1, coef3: 1, isCategoryHeader: false },
-    { category: 'LETTRES', name: 'Philosophie', coef1: 2, coef2: 2, coef3: 2, isCategoryHeader: false },
-    { category: 'LETTRES', name: 'Anglais', coef1: 1, coef2: 1, coef3: 1, isCategoryHeader: false },
-    { category: 'LETTRES', name: 'Allemand / Espagnol', coef1: 1, coef2: 1, coef3: 1, isCategoryHeader: false },
-    { category: 'LETTRES', name: 'Histoire Géographie', coef1: 2, coef2: 2, coef3: 2, isCategoryHeader: false },
-    { category: 'LETTRES', name: 'BILAN LETTRES', isBilan: true },
+  // Compute Bilans dynamically
+  const calcCatBilan = (cat: string, trimKey: 't1' | 't2' | 't3') => {
+    const items = disciplines.filter(d => d.category === cat && !d.isBilan);
+    let totalScore = 0;
+    let totalCoef = 0;
+    items.forEach(it => {
+      const mark = it[trimKey];
+      if (mark !== null && mark !== undefined && !isNaN(mark)) {
+        totalScore += mark * it.coef;
+        totalCoef += it.coef;
+      }
+    });
+    return totalCoef > 0 ? totalScore / totalCoef : null;
+  };
 
-    { category: 'SCIENCES', name: 'Mathématiques', coef1: 4, coef2: 4, coef3: 4, isCategoryHeader: false },
-    { category: 'SCIENCES', name: 'Physiques-Chimie', coef1: 4, coef2: 4, coef3: 4, isCategoryHeader: false },
-    { category: 'SCIENCES', name: 'Sc. de la Vie et de la Terre', coef1: 4, coef2: 4, coef3: 4, isCategoryHeader: false },
-    { category: 'SCIENCES', name: 'BILAN SCIENCES', isBilan: true },
+  const lettresBilan = {
+    t1: calcCatBilan('LETTRES', 't1'),
+    t2: calcCatBilan('LETTRES', 't2'),
+    t3: calcCatBilan('LETTRES', 't3'),
+  };
 
-    { category: 'AUTRES', name: 'Arts Plastiques / Education Musicale', coef1: 1, coef2: 1, coef3: 1, isCategoryHeader: false },
-    { category: 'AUTRES', name: 'Education Phys. Sportive', coef1: 1, coef2: 1, coef3: 1, isCategoryHeader: false },
-    { category: 'AUTRES', name: 'EDHC', coef1: 1, coef2: 1, coef3: 1, isCategoryHeader: false },
-    { category: 'AUTRES', name: 'Informatique', coef1: 1, coef2: 1, coef3: 1, isCategoryHeader: false },
-    { category: 'AUTRES', name: 'Conduite', coef1: 1, coef2: 1, coef3: 1, isCategoryHeader: false },
-  ];
-
-  const disciplines = rawDisciplines.map(d => {
-    if (d.isBilan) return { ...d, t1: null, t2: null, t3: null };
-    const match = student.grades?.find((g: any) => g.subject?.toLowerCase() === d.name.toLowerCase());
-    return {
-      ...d,
-      t1: match?.t1 ?? null,
-      t2: match?.t2 ?? null,
-      t3: match?.t3 ?? null
-    };
-  });
+  const sciencesBilan = {
+    t1: calcCatBilan('SCIENCES', 't1'),
+    t2: calcCatBilan('SCIENCES', 't2'),
+    t3: calcCatBilan('SCIENCES', 't3'),
+  };
 
   return (
     <div className="fixed inset-0 z-[500] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
@@ -186,16 +231,16 @@ export const PrintableLivret: React.FC<PrintableLivretProps> = ({
             position: absolute;
             left: 0;
             top: 0;
-            width: 297mm !important;
-            height: 210mm !important;
+            width: 100% !important;
             display: flex !important;
             flex-direction: column !important;
             justify-content: space-between !important;
             margin: 0 !important;
-            padding: 4mm 6mm !important; zoom: 0.94;
+            padding: 2mm 3mm !important;
+            zoom: 0.94;
             background: white !important;
             color: black !important;
-            font-size: 10px;
+            font-size: 9.5px;
             overflow: hidden !important;
             box-sizing: border-box !important;
             border: none !important;
@@ -206,7 +251,7 @@ export const PrintableLivret: React.FC<PrintableLivretProps> = ({
           }
           @page {
             size: A4 landscape;
-            margin: 0;
+            margin: 4mm;
           }
         }
       `}</style>
@@ -249,7 +294,7 @@ export const PrintableLivret: React.FC<PrintableLivretProps> = ({
           
           <div 
             id="printable-livret-area" 
-            className="bg-white border print:border-none border-slate-300 p-2 shadow-md print:shadow-none w-full max-w-[1100px] print:max-w-none print:w-full print:h-full text-slate-900 font-sans text-[11px] leading-tight flex flex-col justify-between min-h-[700px] print:min-h-0"
+            className="bg-white border print:border-none border-slate-300 p-3 sm:p-4 shadow-md print:shadow-none w-full max-w-[1060px] print:max-w-none print:w-full print:h-full text-slate-900 font-sans text-[10.5px] leading-tight flex flex-col justify-between min-h-[640px] print:min-h-0"
           >
             {/* TOP HEADER */}
             <div>
@@ -314,12 +359,12 @@ export const PrintableLivret: React.FC<PrintableLivretProps> = ({
                   <thead>
                     <tr className="bg-emerald-50 text-slate-900 font-bold border-b border-slate-900">
                       <th className="border border-slate-900 px-2 py-0.5 text-left w-48">DISCIPLINES</th>
-                      {/* Trim 1 */}
-                      <th colSpan={4} className="border border-slate-900 px-1 py-0.5 bg-emerald-100/60">1er TRIM.</th>
-                      {/* Trim 2 */}
-                      <th colSpan={4} className="border border-slate-900 px-1 py-0.5 bg-emerald-100/60">2ème TRIM.</th>
+                      {/* Trim / Sem 1 */}
+                      <th colSpan={4} className="border border-slate-900 px-1 py-0.5 bg-emerald-100/60">{isTech ? '1er SEM.' : '1er TRIM.'}</th>
+                      {/* Trim / Sem 2 */}
+                      <th colSpan={4} className="border border-slate-900 px-1 py-0.5 bg-emerald-100/60">{isTech ? '2ème SEM.' : '2ème TRIM.'}</th>
                       {/* Trim 3 */}
-                      <th colSpan={4} className="border border-slate-900 px-1 py-0.5 bg-emerald-100/60">3ème TRIM.</th>
+                      <th colSpan={4} className="border border-slate-900 px-1 py-0.5 bg-emerald-100/60">{isTech ? 'N / A' : '3ème TRIM.'}</th>
                       {/* Annuel */}
                       <th colSpan={2} className="border-2 border-blue-900 px-1 py-0.5 bg-sky-100/80">Annuel</th>
                       <th className="border border-slate-900 px-2 py-0.5 text-left w-36">PROFESSEUR</th>
@@ -352,17 +397,19 @@ export const PrintableLivret: React.FC<PrintableLivretProps> = ({
                   <tbody className="divide-y divide-slate-800">
                     {disciplines.map((item, idx) => {
                       if (item.isBilan) {
+                        const bVal = item.category === 'LETTRES' ? lettresBilan : sciencesBilan;
+                        const bAnn = calculateAnnualAverage(bVal.t1, bVal.t2, bVal.t3, isTech);
                         return (
                           <tr key={idx} className="bg-rose-50 font-black text-rose-800 border-y border-slate-900 text-[9px]">
                             <td className="border border-slate-900 px-2 py-0.5 text-left">{item.name}</td>
-                            <td className="border border-slate-900 px-1 py-0.5">{fmt(item.t1)}</td>
+                            <td className="border border-slate-900 px-1 py-0.5">{fmt(bVal.t1)}</td>
                             <td colSpan={3} className="border border-slate-900"></td>
-                            <td className="border border-slate-900 px-1 py-0.5">{fmt(item.t2)}</td>
+                            <td className="border border-slate-900 px-1 py-0.5">{fmt(bVal.t2)}</td>
                             <td colSpan={3} className="border border-slate-900"></td>
-                            <td className="border border-slate-900 px-1 py-0.5">{fmt(item.t3)}</td>
+                            <td className="border border-slate-900 px-1 py-0.5">{fmt(bVal.t3)}</td>
                             <td colSpan={3} className="border border-slate-900"></td>
                             <td className="border-x-2 border-blue-900 px-1 py-0.5 bg-rose-100/60">
-                              {fmt(((item.t1 || 0) + (item.t2 || 0) + (item.t3 || 0)) / 3)}
+                              {fmt(bAnn)}
                             </td>
                             <td className="border-r-2 border-blue-900"></td>
                             <td colSpan={2} className="border border-slate-900"></td>
@@ -370,7 +417,7 @@ export const PrintableLivret: React.FC<PrintableLivretProps> = ({
                         );
                       }
 
-                      const coef = item.coef1 || 1;
+                      const coef = item.coef || 1;
                       const moy1 = item.t1;
                       const moy2 = item.t2;
                       const moy3 = item.t3;
@@ -379,8 +426,12 @@ export const PrintableLivret: React.FC<PrintableLivretProps> = ({
                       const moyCoef2 = moy2 !== null ? (moy2 * coef) : null;
                       const moyCoef3 = moy3 !== null ? (moy3 * coef) : null;
 
-                      const validMoys = [moy1, moy2, moy3].filter(m => m !== null && m !== undefined) as number[];
-                      const moyAnn = validMoys.length > 0 ? (validMoys.reduce((a, b) => a + b, 0) / validMoys.length) : null;
+                      const moyAnn = calculateAnnualAverage(moy1, moy2, moy3, isTech);
+
+                      const rank1 = moy1 !== null ? getSubjectRankInClass(classStudents, student.id, '1er trim', item.name) : '';
+                      const rank2 = moy2 !== null ? getSubjectRankInClass(classStudents, student.id, '2ème trim', item.name) : '';
+                      const rank3 = moy3 !== null ? getSubjectRankInClass(classStudents, student.id, '3ème trim', item.name) : '';
+                      const rankAnn = moyAnn !== null ? getSubjectRankInClass(classStudents, student.id, 'annuel', item.name) : '';
 
                       const teacherName = getTeacherForSubject(item.name);
 
@@ -402,23 +453,23 @@ export const PrintableLivret: React.FC<PrintableLivretProps> = ({
                           <td className="border border-slate-900 px-1 py-0.5 font-bold">{fmt(moy1)}</td>
                           <td className="border border-slate-900 px-1 py-0.5 text-slate-600 font-mono">{moy1 !== null ? coef : ''}</td>
                           <td className="border border-slate-900 px-1 py-0.5 font-bold text-slate-800">{fmt(moyCoef1)}</td>
-                          <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{moy1 !== null ? `${idx + 2}ex` : ''}</td>
+                          <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{rank1}</td>
                           
                           {/* Trim 2 */}
                           <td className="border border-slate-900 px-1 py-0.5 font-bold">{fmt(moy2)}</td>
                           <td className="border border-slate-900 px-1 py-0.5 text-slate-600 font-mono">{moy2 !== null ? coef : ''}</td>
                           <td className="border border-slate-900 px-1 py-0.5 font-bold text-slate-800">{fmt(moyCoef2)}</td>
-                          <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{moy2 !== null ? `${idx + 1}e` : ''}</td>
+                          <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{rank2}</td>
 
                           {/* Trim 3 */}
                           <td className="border border-slate-900 px-1 py-0.5 font-bold">{fmt(moy3)}</td>
                           <td className="border border-slate-900 px-1 py-0.5 text-slate-600 font-mono">{moy3 !== null ? coef : ''}</td>
                           <td className="border border-slate-900 px-1 py-0.5 font-bold text-slate-800">{fmt(moyCoef3)}</td>
-                          <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{moy3 !== null ? `${idx + 1}ex` : ''}</td>
+                          <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{rank3}</td>
 
                           {/* Annuel (Highlighted Blue Border Box) */}
                           <td className="border-x-2 border-blue-900 px-1 py-0.5 font-black text-blue-900 bg-sky-50">{fmt(moyAnn)}</td>
-                          <td className="border-r-2 border-blue-900 px-1 py-0.5 text-[9px] italic text-blue-800 font-bold bg-sky-50">{moyAnn !== null ? `${idx + 1}e` : ''}</td>
+                          <td className="border-r-2 border-blue-900 px-1 py-0.5 text-[9px] italic text-blue-800 font-bold bg-sky-50">{rankAnn}</td>
 
                           <td className="border border-slate-900 px-2 py-0.5 text-left font-bold text-[9.5px] uppercase text-slate-800">{teacherName}</td>
                           <td className="border border-slate-900 px-2 py-0.5 text-left italic font-serif text-slate-800">{getApp(moyAnn)}</td>
@@ -438,23 +489,29 @@ export const PrintableLivret: React.FC<PrintableLivretProps> = ({
                   </div>
                   <div className="p-1 space-y-0.5 text-[9px] font-bold">
                     <div className="flex justify-between items-center bg-yellow-50/50 px-1 py-0.5 rounded border border-yellow-200">
-                      <span>1er Trimestre</span>
-                      <span className="text-base font-black text-slate-900 font-mono">{fmt(trim1Avg)}</span>
+                      <span>{isTech ? '1er Semestre' : '1er Trimestre'}</span>
+                      <span className={`text-base font-black font-mono ${trim1Avg && trim1Avg >= 10 ? 'text-emerald-700' : (trim1Avg && trim1Avg < 10 ? 'text-red-600' : 'text-slate-900')}`}>{fmt(trim1Avg)}</span>
                       <span className="text-[9px] text-slate-600 font-normal">Rang: <strong className="font-bold text-slate-900">12e</strong> sur <strong>16</strong></span>
                     </div>
                     <div className="flex justify-between items-center bg-yellow-50/50 px-1 py-0.5 rounded border border-yellow-200">
-                      <span>2è Trimestre</span>
-                      <span className="text-base font-black text-slate-900 font-mono">{fmt(trim2Avg)}</span>
+                      <span>{isTech ? '2è Semestre' : '2è Trimestre'}</span>
+                      <span className={`text-base font-black font-mono ${trim2Avg && trim2Avg >= 10 ? 'text-emerald-700' : (trim2Avg && trim2Avg < 10 ? 'text-red-600' : 'text-slate-900')}`}>{fmt(trim2Avg)}</span>
                       <span className="text-[9px] text-slate-600 font-normal">Rang: <strong className="font-bold text-slate-900">11e</strong> sur <strong>16</strong></span>
                     </div>
-                    <div className="flex justify-between items-center bg-yellow-50/50 px-1 py-0.5 rounded border border-yellow-200">
-                      <span>3è Trimestre</span>
-                      <span className="text-base font-black text-slate-900 font-mono">{fmt(trim3Avg)}</span>
-                      <span className="text-[9px] text-slate-600 font-normal">Rang: <strong className="font-bold text-slate-900">12e</strong> sur <strong>16</strong></span>
-                    </div>
-                    <div className="flex justify-between items-center bg-rose-100 px-1.5 py-0.5 rounded border-2 border-red-600 text-red-950">
+                    {!isTech && (
+                      <div className="flex justify-between items-center bg-yellow-50/50 px-1 py-0.5 rounded border border-yellow-200">
+                        <span>3è Trimestre</span>
+                        <span className={`text-base font-black font-mono ${trim3Avg && trim3Avg >= 10 ? 'text-emerald-700' : (trim3Avg && trim3Avg < 10 ? 'text-red-600' : 'text-slate-900')}`}>{fmt(trim3Avg)}</span>
+                        <span className="text-[9px] text-slate-600 font-normal">Rang: <strong className="font-bold text-slate-900">12e</strong> sur <strong>16</strong></span>
+                      </div>
+                    )}
+                    <div className={`flex justify-between items-center px-1.5 py-0.5 rounded border-2 transition-colors ${
+                      annualAvg !== null && annualAvg >= 10
+                        ? 'bg-emerald-100/90 border-emerald-600 text-emerald-950'
+                        : 'bg-rose-100 border-red-600 text-red-950'
+                    }`}>
                       <span className="uppercase font-black text-[9px]">Moy. Annuelle</span>
-                      <span className="text-base font-black text-red-600 font-mono">{fmt(annualAvg)}</span>
+                      <span className={`text-base font-black font-mono ${annualAvg !== null && annualAvg >= 10 ? 'text-emerald-700' : 'text-red-600'}`}>{fmt(annualAvg)}</span>
                       <span className="text-[9px] font-bold">Rang: <strong>12e</strong> sur <strong>16</strong></span>
                     </div>
                   </div>
@@ -481,7 +538,7 @@ export const PrintableLivret: React.FC<PrintableLivretProps> = ({
                 <div className="text-center space-y-1">
                   <p className="font-bold uppercase text-slate-800">Le Professeur Principal</p>
                   <p className="text-slate-500 italic text-[7px]">Visa & Signature</p>
-                  <p className="font-black text-slate-900 uppercase mt-3">{teacherName}</p>
+                  <p className="font-black text-slate-900 uppercase mt-3">{effectiveTeacherName}</p>
                 </div>
                 
                 <div className="text-center space-y-1">
@@ -500,7 +557,7 @@ export const PrintableLivret: React.FC<PrintableLivretProps> = ({
               
               {/* FOOTER DOC */}
               <div className="mt-0.5 text-[6px] text-slate-500 font-mono text-center uppercase border-t border-slate-200 pt-0.5">
-                DOCUMENT OFFICIEL GÉNÉRÉ PAR SYSTÈME DE GESTION SCOLAIRE - COLLÈGE FATOUMA BA | ID SYSTEM: STU-{Date.now()}
+                DOCUMENT OFFICIEL GÉNÉRÉ PAR SYSTÈME DE GESTION SCOLAIRE - COLLÈGE FAOUMMABA | ID SYSTEM: STU-{Date.now()}
               </div>
 
             </div>

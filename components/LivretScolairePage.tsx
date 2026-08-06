@@ -3,6 +3,8 @@ import { Student, Teacher, ClassItem } from '../types';
 import { mockClasses } from '../data/mockData';
 import { getParentChildren, isParentChild, isSameClass } from '../src/utils/parentUtils';
 import { DirectorSignatureStamp } from './DirectorSignatureStamp';
+import { isTechnicalClass, calculateAnnualAverage, getDisciplineMarkFromStudent, getSubjectRankInClass, getStudentTrimesterAverage } from '../src/utils/academicUtils';
+import { getSubjectCoef } from './TransactionList';
 import { 
   Printer, FileText, Search, User, School, Edit3, ChevronRight, 
   BookOpen, Users, ArrowLeft, Check, Sparkles, GraduationCap, 
@@ -237,7 +239,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
   }, [teachers, selectedClassItem, selectedStudentForLivret]);
 
   // Editable Document General State
-  const [schoolName, setSchoolName] = useState<string>("COLLEGE FATOUMA BA YOPOUGON");
+  const [schoolName, setSchoolName] = useState<string>("Collège Faoummaba");
   const [schoolPhone, setSchoolPhone] = useState<string>("31 BP 144 ABIDJAN 31 - Tél.: 07 59 84 45 61");
   const [dreName, setDreName] = useState<string>("DIRECTION REGIONALE D'ABIDJAN 3");
   const [academicYear, setAcademicYear] = useState<string>("2025-2026");
@@ -254,6 +256,8 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
   const [photoUrl, setPhotoUrl] = useState<string>('https://i.pravatar.cc/150');
 
   const canPrint = currentUser?.role !== 'student' && currentUser?.accessLevel !== 1 && currentUser?.role !== 'teacher' && currentUser?.accessLevel !== 3;
+
+  const isTech = useMemo(() => isTechnicalClass(selectedStudentForLivret?.class || studentClass || selectedClassItem?.name), [selectedStudentForLivret, studentClass, selectedClassItem]);
 
   // Editable Recap Ranks & Decision
   const [rankT1, setRankT1] = useState<string>('');
@@ -291,15 +295,18 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
   ];
 
   const [disciplines, setDisciplines] = useState<DisciplineItem[]>(defaultDisciplines);
+  const [isDisciplinesEdited, setIsDisciplinesEdited] = useState<boolean>(false);
 
   // Sync when selected student changes
   useEffect(() => {
     if (selectedStudentForLivret) {
+      setIsDisciplinesEdited(false);
       setStudentName(selectedStudentForLivret.name);
       setStudentMatricule(selectedStudentForLivret.studentId || '');
       setStudentBirthDate(selectedStudentForLivret.birthDate || '');
       setStudentBirthPlace(selectedStudentForLivret.birthPlace || '');
-      setStudentClass(selectedStudentForLivret.class || selectedClassItem?.name || '');
+      const currentClass = selectedStudentForLivret.class || selectedClassItem?.name || '';
+      setStudentClass(currentClass);
       setIsAssigned(selectedStudentForLivret.assignedStatus === 'non_affecte' ? 'Non' : 'Oui');
       setPhotoUrl(selectedStudentForLivret.photoUrl || `https://i.pravatar.cc/150?u=${selectedStudentForLivret.id}`);
 
@@ -310,30 +317,69 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
       setDirectorSignature(selectedStudentForLivret.directorSignature || 'T. Kassim');
       setStampMode(selectedStudentForLivret.stampMode || 'blank');
 
-      // If student has explicit grades array from database/admin, use those
-      if (selectedStudentForLivret.grades && Array.isArray(selectedStudentForLivret.grades) && selectedStudentForLivret.grades.length > 0) {
-        setDisciplines(defaultDisciplines.map(item => {
-          const match = selectedStudentForLivret.grades?.find((g: any) => g.subject?.toLowerCase() === item.name.toLowerCase());
-          if (match) {
-            return {
-              ...item,
-              t1: match.t1 ?? null,
-              t2: match.t2 ?? null,
-              t3: match.t3 ?? null,
-              teacher: match.teacher || item.teacher,
-              appreciation: match.appreciation || ''
-            };
-          }
-          return { ...item, t1: null, t2: null, t3: null, appreciation: '' };
+      const studsInClass = allStudents ? allStudents.filter(s => s.class === (selectedStudentForLivret.class || currentClass)) : [];
+      if (studsInClass.length > 0) {
+        const calculateClassRank = (calcFn: (st: Student) => number | null) => {
+          const scores = studsInClass.map(st => ({ id: st.id, score: calcFn(st) }))
+            .filter(st => st.score !== null && !isNaN(st.score!));
+          const myScore = calcFn(selectedStudentForLivret);
+          if (myScore === null || isNaN(myScore)) return '';
+          const strictlyBetter = scores.filter(st => st.score! > myScore + 0.001).length;
+          const sameCount = scores.filter(st => Math.abs(st.score! - myScore) <= 0.001).length;
+          const rNum = strictlyBetter + 1;
+          const suffix = rNum === 1 ? 'er' : 'e';
+          const ex = sameCount > 1 ? 'ex' : '';
+          return `${rNum}${suffix}${ex} / ${scores.length}`;
+        };
+
+        setRankT1(calculateClassRank(st => getStudentTrimesterAverage(st, '1er trim')));
+        setRankT2(calculateClassRank(st => getStudentTrimesterAverage(st, '2ème trim')));
+        setRankT3(calculateClassRank(st => getStudentTrimesterAverage(st, '3ème trim')));
+        setRankAnnual(calculateClassRank(st => {
+          const m1 = getStudentTrimesterAverage(st, '1er trim');
+          const m2 = getStudentTrimesterAverage(st, '2ème trim');
+          const m3 = getStudentTrimesterAverage(st, '3ème trim');
+          return calculateAnnualAverage(m1, m2, m3, isTech);
         }));
-      } else {
-        setDisciplines(defaultDisciplines);
       }
+
+      setDisciplines(defaultDisciplines.map(item => {
+        const coef = getSubjectCoef(currentClass, item.name) || item.coef;
+
+        let t1 = getDisciplineMarkFromStudent(selectedStudentForLivret, '1er trim', item.name);
+        let t2 = getDisciplineMarkFromStudent(selectedStudentForLivret, '2ème trim', item.name);
+        let t3 = getDisciplineMarkFromStudent(selectedStudentForLivret, '3ème trim', item.name);
+
+        let teacher = item.teacher;
+        let appreciation = item.appreciation;
+
+        if (selectedStudentForLivret.grades && Array.isArray(selectedStudentForLivret.grades)) {
+          const match = selectedStudentForLivret.grades.find((g: any) => g.subject?.toLowerCase() === item.name.toLowerCase());
+          if (match) {
+            if (match.t1 !== undefined && match.t1 !== null && match.t1 !== '') t1 = Number(match.t1);
+            if (match.t2 !== undefined && match.t2 !== null && match.t2 !== '') t2 = Number(match.t2);
+            if (match.t3 !== undefined && match.t3 !== null && match.t3 !== '') t3 = Number(match.t3);
+            if (match.teacher) teacher = match.teacher;
+            if (match.appreciation) appreciation = match.appreciation;
+          }
+        }
+
+        return {
+          ...item,
+          coef,
+          t1,
+          t2,
+          t3,
+          teacher,
+          appreciation
+        };
+      }));
     }
-  }, [selectedStudentForLivret, selectedClassItem]);
+  }, [selectedStudentForLivret, selectedClassItem, allStudents, isTech, mainTeacher]);
 
   // Handle discipline updates
   const handleDisciplineChange = (id: string, field: keyof DisciplineItem, value: any) => {
+    setIsDisciplinesEdited(true);
     setDisciplines(prev => prev.map(item => {
       if (item.id === id) {
         return { ...item, [field]: value };
@@ -364,14 +410,44 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
     return totalCoef > 0 ? totalScore / totalCoef : 0;
   };
 
-  const trim1Avg = useMemo(() => calculateTrimAverage('t1'), [disciplines]);
-  const trim2Avg = useMemo(() => calculateTrimAverage('t2'), [disciplines]);
-  const trim3Avg = useMemo(() => calculateTrimAverage('t3'), [disciplines]);
+  const trim1Avg = useMemo(() => {
+    if (!isDisciplinesEdited && selectedStudentForLivret) {
+      const fromStudent = getStudentTrimesterAverage(selectedStudentForLivret, '1er trim');
+      if (fromStudent !== null && fromStudent !== undefined && !isNaN(fromStudent) && fromStudent > 0) {
+        return fromStudent;
+      }
+    }
+    return calculateTrimAverage('t1');
+  }, [selectedStudentForLivret, disciplines, isDisciplinesEdited]);
+
+  const trim2Avg = useMemo(() => {
+    if (!isDisciplinesEdited && selectedStudentForLivret) {
+      const fromStudent = getStudentTrimesterAverage(selectedStudentForLivret, '2ème trim');
+      if (fromStudent !== null && fromStudent !== undefined && !isNaN(fromStudent) && fromStudent > 0) {
+        return fromStudent;
+      }
+    }
+    return calculateTrimAverage('t2');
+  }, [selectedStudentForLivret, disciplines, isDisciplinesEdited]);
+
+  const trim3Avg = useMemo(() => {
+    if (!isDisciplinesEdited && selectedStudentForLivret) {
+      const fromStudent = getStudentTrimesterAverage(selectedStudentForLivret, '3ème trim');
+      if (fromStudent !== null && fromStudent !== undefined && !isNaN(fromStudent) && fromStudent > 0) {
+        return fromStudent;
+      }
+    }
+    return calculateTrimAverage('t3');
+  }, [selectedStudentForLivret, disciplines, isDisciplinesEdited]);
 
   const annualAvg = useMemo(() => {
-    const valid = [trim1Avg, trim2Avg, trim3Avg].filter(a => a > 0);
-    return valid.length > 0 ? valid.reduce((a, b) => a + b, 0) / valid.length : 0;
-  }, [trim1Avg, trim2Avg, trim3Avg]);
+    return calculateAnnualAverage(
+      trim1Avg > 0 ? trim1Avg : null,
+      trim2Avg > 0 ? trim2Avg : null,
+      trim3Avg > 0 ? trim3Avg : null,
+      isTech
+    ) || 0;
+  }, [trim1Avg, trim2Avg, trim3Avg, isTech]);
 
   // Category Bilans
   const getCategoryBilan = (cat: 'LETTRES' | 'SCIENCES') => {
@@ -438,8 +514,18 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
               <script src="https://cdn.tailwindcss.com"></script>
               <style>
                 @media print {
-                  @page { size: A4 landscape; margin: 2mm; }
+                  @page { size: A4 landscape; margin: 4mm; }
                   .no-print { display: none !important; }
+                  body { margin: 0 !important; padding: 0 !important; background: white !important; }
+                  #printable-livret-document {
+                    width: 100% !important;
+                    max-width: 100% !important;
+                    margin: 0 auto !important;
+                    padding: 2mm 3mm !important;
+                    box-sizing: border-box !important;
+                    zoom: 0.94 !important;
+                    font-size: 9.5px !important;
+                  }
                 }
                 body { 
                   background-color: white !important; 
@@ -506,25 +592,26 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
             display: none !important;
           }
           #printable-livret-document {
-            width: 100%;
-            height: 100%;
+            width: 100% !important;
+            max-width: 100% !important;
             display: flex;
             flex-direction: column;
             justify-content: flex-start;
             gap: 2px;
             margin: 0 auto !important;
-            padding: 2mm 5mm !important;
+            padding: 2mm 3mm !important;
             box-shadow: none !important;
             border: none !important;
             background: white !important;
             color: black !important;
-            font-size: 10px;
+            font-size: 9.5px;
             overflow: hidden;
             box-sizing: border-box;
+            zoom: 0.94;
           }
           @page {
             size: A4 landscape;
-            margin: 0;
+            margin: 4mm;
           }
         }
       `}</style>
@@ -1125,20 +1212,22 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
               {/* SECTION 3: Rangs & Décision finale */}
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                 <div>
-                  <h3 className="font-bold text-slate-800 uppercase mb-2">Rangs aux Trimestres</h3>
+                  <h3 className="font-bold text-slate-800 uppercase mb-2">{isTech ? 'Rangs aux Semestres' : 'Rangs aux Trimestres'}</h3>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="text-slate-500 block mb-0.5">Rang 1er Trim</label>
+                      <label className="text-slate-500 block mb-0.5">{isTech ? 'Rang 1er Sem' : 'Rang 1er Trim'}</label>
                       <input type="text" value={rankT1} onChange={(e) => setRankT1(e.target.value)} className="w-full p-1.5 bg-white border rounded font-semibold" />
                     </div>
                     <div>
-                      <label className="text-slate-500 block mb-0.5">Rang 2è Trim</label>
+                      <label className="text-slate-500 block mb-0.5">{isTech ? 'Rang 2è Sem' : 'Rang 2è Trim'}</label>
                       <input type="text" value={rankT2} onChange={(e) => setRankT2(e.target.value)} className="w-full p-1.5 bg-white border rounded font-semibold" />
                     </div>
-                    <div>
-                      <label className="text-slate-500 block mb-0.5">Rang 3è Trim</label>
-                      <input type="text" value={rankT3} onChange={(e) => setRankT3(e.target.value)} className="w-full p-1.5 bg-white border rounded font-semibold" />
-                    </div>
+                    {!isTech && (
+                      <div>
+                        <label className="text-slate-500 block mb-0.5">Rang 3è Trim</label>
+                        <input type="text" value={rankT3} onChange={(e) => setRankT3(e.target.value)} className="w-full p-1.5 bg-white border rounded font-semibold" />
+                      </div>
+                    )}
                     <div>
                       <label className="text-slate-500 block mb-0.5">Rang Annuel</label>
                       <input type="text" value={rankAnnual} onChange={(e) => setRankAnnual(e.target.value)} className="w-full p-1.5 bg-white border rounded font-bold text-blue-900" />
@@ -1191,6 +1280,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                         placeholder="Ex: Y. Arlon"
                         className="w-full p-2 bg-white border rounded-lg font-bold text-xs italic"
                       />
+                      <p className="text-[9px] text-slate-500 mt-1 leading-tight font-medium">Laissez vide pour signer manuellement au stylo (bic) après l'impression.</p>
                     </div>
                   </div>
 
@@ -1216,6 +1306,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                         placeholder="Ex: T. Kassim"
                         className="w-full p-2 bg-white border rounded-lg font-bold text-xs italic"
                       />
+                      <p className="text-[9px] text-slate-500 mt-1 leading-tight font-medium">Laissez vide pour signer manuellement au stylo (bic) après l'impression.</p>
                     </div>
                   </div>
 
@@ -1243,62 +1334,62 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
           <div className="flex justify-center">
             <div 
               id="printable-livret-document"
-              className="bg-white border print:border-none border-slate-300 p-6 print:p-0 shadow-xl print:shadow-none w-full max-w-[1100px] print:max-w-none text-slate-900 font-sans text-[11px] leading-tight flex flex-col justify-start gap-y-1 min-h-[700px] print:min-h-0 print:h-full print:overflow-hidden rounded-lg print:rounded-none"
+              className="bg-white border print:border-none border-slate-300 p-4 sm:p-5 print:p-0 shadow-xl print:shadow-none w-full max-w-[1060px] print:max-w-none text-slate-900 font-sans text-[10.5px] leading-tight flex flex-col justify-start gap-y-1.5 min-h-[640px] print:min-h-0 print:h-full print:overflow-hidden rounded-lg print:rounded-none"
             >
               {/* TOP OFFICIAL HEADER */}
               <div>
                 <div className="flex justify-between items-start mb-1 border-b-[1.5px] border-slate-900 pb-1">
-                  <div className="text-left font-bold text-[9px] uppercase space-y-0.5">
+                  <div className="text-left font-bold text-[8.5px] uppercase space-y-0.5">
                     <p className="text-slate-900">MINISTERE DE L'EDUCATION NATIONALE, DE L'ALPHABÉTISATION ET DE L'ENSEIGNEMENT TECHNIQUE</p>
-                    <p className="text-slate-600 text-[9px]">------------------</p>
+                    <p className="text-slate-600 text-[8.5px]">------------------</p>
                     <p className="text-slate-900">{dreName}</p>
                   </div>
                   <div className="text-right">
-                    <h1 className="text-xl font-black text-slate-900 tracking-tight uppercase inline-block border-b-2 border-slate-900 pb-0.5">
-                      EXTRAIT DU LIVRET SCOLAIRE <span className="text-sm font-bold text-slate-700 font-mono">Année Scolaire {academicYear}</span>
+                    <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight uppercase inline-block border-b-2 border-slate-900 pb-0.5">
+                      EXTRAIT DU LIVRET SCOLAIRE <span className="text-xs font-bold text-slate-700 font-mono">Année Scolaire {academicYear}</span>
                     </h1>
-                    <p className="text-[9px] font-bold text-slate-500 uppercase tracking-wider mt-1">NE PAS COLLER DANS LE LIVRET SCOLAIRE</p>
+                    <p className="text-[8.5px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">NE PAS COLLER DANS LE LIVRET SCOLAIRE</p>
                   </div>
                 </div>
 
                 {/* SCHOOL & STUDENT IDENTIFICATION BANNER */}
-                <div className="grid grid-cols-12 gap-2 mb-1.5 items-stretch">
+                <div className="grid grid-cols-12 gap-2 mb-1 items-stretch">
                   {/* School Info Box */}
-                  <div className="col-span-4 border border-slate-400 p-2 rounded bg-slate-50/50 flex flex-col justify-center">
-                    <h2 className="font-black text-sm text-slate-900 tracking-tight uppercase">{schoolName}</h2>
-                    <p className="text-[9px] font-semibold text-slate-600 mt-1">{schoolPhone}</p>
+                  <div className="col-span-4 border border-slate-400 p-1.5 rounded bg-slate-50/50 flex flex-col justify-center">
+                    <h2 className="font-black text-xs sm:text-sm text-slate-900 tracking-tight uppercase">{schoolName}</h2>
+                    <p className="text-[8.5px] font-semibold text-slate-600 mt-0.5">{schoolPhone}</p>
                   </div>
 
                   {/* Student Info Main Box */}
-                  <div className="col-span-6 border-[1.5px] border-blue-900 p-2 rounded bg-white relative">
+                  <div className="col-span-6 border-[1.5px] border-blue-900 p-1.5 rounded bg-white relative">
                     <div className="flex justify-between items-start">
                       <div>
-                        <h3 className="text-lg font-black text-blue-950 uppercase tracking-tight leading-tight">{studentName}</h3>
-                        <p className="text-[11px] font-semibold text-slate-700 mt-0.5">
+                        <h3 className="text-base font-black text-blue-950 uppercase tracking-tight leading-tight">{studentName}</h3>
+                        <p className="text-[10px] font-semibold text-slate-700 mt-0.5">
                           Né(e) le <span className="font-bold text-blue-900">{studentBirthDate}</span> à <span className="font-bold text-blue-900">{studentBirthPlace}</span>
                         </p>
-                        <div className="flex items-center gap-4 mt-1 text-[9px] font-bold text-slate-700 flex-wrap">
+                        <div className="flex items-center gap-3 mt-1 text-[8.5px] font-bold text-slate-700 flex-wrap">
                           <span>Redoublant: <strong className="text-blue-900">{isRedoublant}</strong></span>
                           <span>Boursier: <strong className="text-blue-900">{isBoursier}</strong></span>
                           <span>Affecté(e): <strong className="text-blue-900">{isAssigned}</strong></span>
                         </div>
                       </div>
                       <div className="text-right">
-                        <span className="text-[9px] font-bold text-slate-500 block">Classe</span>
-                        <span className="text-base font-black text-blue-900">{studentClass}</span>
+                        <span className="text-[8.5px] font-bold text-slate-500 block">Classe</span>
+                        <span className="text-sm font-black text-blue-900">{studentClass}</span>
                       </div>
                     </div>
-                    <div className="mt-1 pt-1 border-t border-slate-200 flex justify-between items-center text-[9px] font-bold">
+                    <div className="mt-0.5 pt-0.5 border-t border-slate-200 flex justify-between items-center text-[8.5px] font-bold">
                       <span>Matr.: <strong className="text-red-600 text-xs font-mono">{studentMatricule}</strong></span>
                     </div>
                   </div>
 
                   {/* Student Photo Box */}
                   <div className="col-span-2 border border-slate-400 p-1 rounded bg-white flex flex-col items-center justify-center text-center">
-                    <div className="w-14 h-16 bg-slate-200 rounded overflow-hidden mb-0.5 border border-slate-300">
+                    <div className="w-12 h-14 bg-slate-200 rounded overflow-hidden mb-0.5 border border-slate-300">
                       <img src={photoUrl || 'https://i.pravatar.cc/150'} alt={studentName} className="w-full h-full object-cover" />
                     </div>
-                    <span className="text-[7.5px] font-bold text-blue-800 uppercase">DBPix Evaluation</span>
+                    <span className="text-[7px] font-bold text-blue-800 uppercase">DBPix Evaluation</span>
                   </div>
                 </div>
 
@@ -1308,9 +1399,9 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                     <thead>
                       <tr className="bg-emerald-50 text-slate-900 font-bold border-b border-slate-900">
                         <th className="border border-slate-900 px-2 py-0.5 text-left w-48 text-[11px]">DISCIPLINES</th>
-                        <th colSpan={4} className="border border-slate-900 px-1 py-0.5 bg-emerald-100/60">1er TRIM.</th>
-                        <th colSpan={4} className="border border-slate-900 px-1 py-0.5 bg-emerald-100/60">2ème TRIM.</th>
-                        <th colSpan={4} className="border border-slate-900 px-1 py-0.5 bg-emerald-100/60">3ème TRIM.</th>
+                        <th colSpan={4} className="border border-slate-900 px-1 py-0.5 bg-emerald-100/60">{isTech ? '1er SEM.' : '1er TRIM.'}</th>
+                        <th colSpan={4} className="border border-slate-900 px-1 py-0.5 bg-emerald-100/60">{isTech ? '2ème SEM.' : '2ème TRIM.'}</th>
+                        <th colSpan={4} className="border border-slate-900 px-1 py-0.5 bg-emerald-100/60">{isTech ? 'N / A' : '3ème TRIM.'}</th>
                         <th colSpan={2} className="border-2 border-blue-900 px-1 py-0.5 bg-sky-100/80">Annuel</th>
                         <th className="border border-slate-900 px-2 py-0.5 text-left w-36">PROFESSEUR</th>
                         <th className="border border-slate-900 px-2 py-0.5 text-left w-32">APPRECIATION & VISA</th>
@@ -1337,7 +1428,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                     </thead>
                     <tbody className="divide-y divide-slate-800">
                       {/* LETTRES Category */}
-                      {disciplines.filter(d => d.category === 'LETTRES').map((item, idx) => {
+                      {disciplines.filter(d => d.category === 'LETTRES').map((item) => {
                         const coef = item.coef || 1;
                         const moy1 = item.t1;
                         const moy2 = item.t2;
@@ -1347,8 +1438,14 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                         const moyCoef2 = moy2 !== null ? (moy2 * coef) : null;
                         const moyCoef3 = moy3 !== null ? (moy3 * coef) : null;
 
-                        const validMoys = [moy1, moy2, moy3].filter(m => m !== null && m !== undefined) as number[];
-                        const moyAnn = validMoys.length > 0 ? (validMoys.reduce((a, b) => a + b, 0) / validMoys.length) : null;
+                        const moyAnn = calculateAnnualAverage(moy1, moy2, moy3, isTech);
+
+                        const studsInClass = allStudents ? allStudents.filter(s => s.class === (selectedStudentForLivret?.class || studentClass)) : [];
+                        const studId = selectedStudentForLivret?.id || '';
+                        const rank1 = moy1 !== null ? getSubjectRankInClass(studsInClass, studId, '1er trim', item.name) : '';
+                        const rank2 = moy2 !== null ? getSubjectRankInClass(studsInClass, studId, '2ème trim', item.name) : '';
+                        const rank3 = moy3 !== null ? getSubjectRankInClass(studsInClass, studId, '3ème trim', item.name) : '';
+                        const rankAnn = moyAnn !== null ? getSubjectRankInClass(studsInClass, studId, 'annuel', item.name) : '';
 
                         return (
                           <tr key={item.id} className="hover:bg-slate-50 text-[9px]">
@@ -1356,20 +1453,20 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                             <td className="border border-slate-900 px-1 py-0.5 font-bold">{fmt(moy1)}</td>
                             <td className="border border-slate-900 px-1 py-0.5 text-slate-600 font-mono">{moy1 !== null ? coef : ''}</td>
                             <td className="border border-slate-900 px-1 py-0.5 font-bold text-slate-800">{fmt(moyCoef1)}</td>
-                            <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{moy1 !== null ? `${idx + 2}ex` : ''}</td>
+                            <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{rank1}</td>
 
                             <td className="border border-slate-900 px-1 py-0.5 font-bold">{fmt(moy2)}</td>
                             <td className="border border-slate-900 px-1 py-0.5 text-slate-600 font-mono">{moy2 !== null ? coef : ''}</td>
                             <td className="border border-slate-900 px-1 py-0.5 font-bold text-slate-800">{fmt(moyCoef2)}</td>
-                            <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{moy2 !== null ? `${idx + 1}e` : ''}</td>
+                            <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{rank2}</td>
 
                             <td className="border border-slate-900 px-1 py-0.5 font-bold">{fmt(moy3)}</td>
                             <td className="border border-slate-900 px-1 py-0.5 text-slate-600 font-mono">{moy3 !== null ? coef : ''}</td>
                             <td className="border border-slate-900 px-1 py-0.5 font-bold text-slate-800">{fmt(moyCoef3)}</td>
-                            <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{moy3 !== null ? `${idx + 1}ex` : ''}</td>
+                            <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{rank3}</td>
 
                             <td className="border-x-2 border-blue-900 px-1 py-0.5 font-black text-blue-900 bg-sky-50">{fmt(moyAnn)}</td>
-                            <td className="border-r-2 border-blue-900 px-1 py-0.5 text-[9px] italic text-blue-800 font-bold bg-sky-50">{moyAnn !== null ? `${idx + 1}e` : ''}</td>
+                            <td className="border-r-2 border-blue-900 px-1 py-0.5 text-[9px] italic text-blue-800 font-bold bg-sky-50">{rankAnn}</td>
 
                             <td className="border border-slate-900 px-2 py-0.5 text-left font-bold text-[9.5px] uppercase text-slate-800">{item.teacher}</td>
                             <td className="border border-slate-900 px-2 py-0.5 text-left italic font-serif text-slate-800">{item.appreciation}</td>
@@ -1387,14 +1484,14 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                         <td className="border border-slate-900 px-1 py-0.5">{fmt(lettresBilan.t3)}</td>
                         <td colSpan={3} className="border border-slate-900"></td>
                         <td className="border-x-2 border-blue-900 px-1 py-0.5 bg-rose-100/60">
-                          {fmt(((lettresBilan.t1 || 0) + (lettresBilan.t2 || 0) + (lettresBilan.t3 || 0)) / 3)}
+                          {fmt(calculateAnnualAverage(lettresBilan.t1, lettresBilan.t2, lettresBilan.t3, isTech))}
                         </td>
                         <td className="border-r-2 border-blue-900"></td>
                         <td colSpan={2} className="border border-slate-900"></td>
                       </tr>
 
                       {/* SCIENCES Category */}
-                      {disciplines.filter(d => d.category === 'SCIENCES').map((item, idx) => {
+                      {disciplines.filter(d => d.category === 'SCIENCES').map((item) => {
                         const coef = item.coef || 1;
                         const moy1 = item.t1;
                         const moy2 = item.t2;
@@ -1404,8 +1501,14 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                         const moyCoef2 = moy2 !== null ? (moy2 * coef) : null;
                         const moyCoef3 = moy3 !== null ? (moy3 * coef) : null;
 
-                        const validMoys = [moy1, moy2, moy3].filter(m => m !== null && m !== undefined) as number[];
-                        const moyAnn = validMoys.length > 0 ? (validMoys.reduce((a, b) => a + b, 0) / validMoys.length) : null;
+                        const moyAnn = calculateAnnualAverage(moy1, moy2, moy3, isTech);
+
+                        const studsInClass = allStudents ? allStudents.filter(s => s.class === (selectedStudentForLivret?.class || studentClass)) : [];
+                        const studId = selectedStudentForLivret?.id || '';
+                        const rank1 = moy1 !== null ? getSubjectRankInClass(studsInClass, studId, '1er trim', item.name) : '';
+                        const rank2 = moy2 !== null ? getSubjectRankInClass(studsInClass, studId, '2ème trim', item.name) : '';
+                        const rank3 = moy3 !== null ? getSubjectRankInClass(studsInClass, studId, '3ème trim', item.name) : '';
+                        const rankAnn = moyAnn !== null ? getSubjectRankInClass(studsInClass, studId, 'annuel', item.name) : '';
 
                         return (
                           <tr key={item.id} className="hover:bg-slate-50 text-[9px]">
@@ -1413,20 +1516,20 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                             <td className="border border-slate-900 px-1 py-0.5 font-bold">{fmt(moy1)}</td>
                             <td className="border border-slate-900 px-1 py-0.5 text-slate-600 font-mono">{moy1 !== null ? coef : ''}</td>
                             <td className="border border-slate-900 px-1 py-0.5 font-bold text-slate-800">{fmt(moyCoef1)}</td>
-                            <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{moy1 !== null ? `${idx + 1}e` : ''}</td>
+                            <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{rank1}</td>
 
                             <td className="border border-slate-900 px-1 py-0.5 font-bold">{fmt(moy2)}</td>
                             <td className="border border-slate-900 px-1 py-0.5 text-slate-600 font-mono">{moy2 !== null ? coef : ''}</td>
                             <td className="border border-slate-900 px-1 py-0.5 font-bold text-slate-800">{fmt(moyCoef2)}</td>
-                            <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{moy2 !== null ? `${idx + 1}e` : ''}</td>
+                            <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{rank2}</td>
 
                             <td className="border border-slate-900 px-1 py-0.5 font-bold">{fmt(moy3)}</td>
                             <td className="border border-slate-900 px-1 py-0.5 text-slate-600 font-mono">{moy3 !== null ? coef : ''}</td>
                             <td className="border border-slate-900 px-1 py-0.5 font-bold text-slate-800">{fmt(moyCoef3)}</td>
-                            <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{moy3 !== null ? `${idx + 1}e` : ''}</td>
+                            <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{rank3}</td>
 
                             <td className="border-x-2 border-blue-900 px-1 py-0.5 font-black text-blue-900 bg-sky-50">{fmt(moyAnn)}</td>
-                            <td className="border-r-2 border-blue-900 px-1 py-0.5 text-[9px] italic text-blue-800 font-bold bg-sky-50">{moyAnn !== null ? `${idx + 1}e` : ''}</td>
+                            <td className="border-r-2 border-blue-900 px-1 py-0.5 text-[9px] italic text-blue-800 font-bold bg-sky-50">{rankAnn}</td>
 
                             <td className="border border-slate-900 px-2 py-0.5 text-left font-bold text-[9.5px] uppercase text-slate-800">{item.teacher}</td>
                             <td className="border border-slate-900 px-2 py-0.5 text-left italic font-serif text-slate-800">{item.appreciation}</td>
@@ -1444,14 +1547,14 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                         <td className="border border-slate-900 px-1 py-0.5">{fmt(sciencesBilan.t3)}</td>
                         <td colSpan={3} className="border border-slate-900"></td>
                         <td className="border-x-2 border-blue-900 px-1 py-0.5 bg-rose-100/60">
-                          {fmt(((sciencesBilan.t1 || 0) + (sciencesBilan.t2 || 0) + (sciencesBilan.t3 || 0)) / 3)}
+                          {fmt(calculateAnnualAverage(sciencesBilan.t1, sciencesBilan.t2, sciencesBilan.t3, isTech))}
                         </td>
                         <td className="border-r-2 border-blue-900"></td>
                         <td colSpan={2} className="border border-slate-900"></td>
                       </tr>
 
                       {/* AUTRES Category */}
-                      {disciplines.filter(d => d.category === 'AUTRES').map((item, idx) => {
+                      {disciplines.filter(d => d.category === 'AUTRES').map((item) => {
                         const coef = item.coef || 1;
                         const moy1 = item.t1;
                         const moy2 = item.t2;
@@ -1461,8 +1564,14 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                         const moyCoef2 = moy2 !== null ? (moy2 * coef) : null;
                         const moyCoef3 = moy3 !== null ? (moy3 * coef) : null;
 
-                        const validMoys = [moy1, moy2, moy3].filter(m => m !== null && m !== undefined) as number[];
-                        const moyAnn = validMoys.length > 0 ? (validMoys.reduce((a, b) => a + b, 0) / validMoys.length) : null;
+                        const moyAnn = calculateAnnualAverage(moy1, moy2, moy3, isTech);
+
+                        const studsInClass = allStudents ? allStudents.filter(s => s.class === (selectedStudentForLivret?.class || studentClass)) : [];
+                        const studId = selectedStudentForLivret?.id || '';
+                        const rank1 = moy1 !== null ? getSubjectRankInClass(studsInClass, studId, '1er trim', item.name) : '';
+                        const rank2 = moy2 !== null ? getSubjectRankInClass(studsInClass, studId, '2ème trim', item.name) : '';
+                        const rank3 = moy3 !== null ? getSubjectRankInClass(studsInClass, studId, '3ème trim', item.name) : '';
+                        const rankAnn = moyAnn !== null ? getSubjectRankInClass(studsInClass, studId, 'annuel', item.name) : '';
 
                         return (
                           <tr key={item.id} className="hover:bg-slate-50 text-[9px]">
@@ -1470,20 +1579,20 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                             <td className="border border-slate-900 px-1 py-0.5 font-bold">{fmt(moy1)}</td>
                             <td className="border border-slate-900 px-1 py-0.5 text-slate-600 font-mono">{moy1 !== null ? coef : ''}</td>
                             <td className="border border-slate-900 px-1 py-0.5 font-bold text-slate-800">{fmt(moyCoef1)}</td>
-                            <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{moy1 !== null ? `${idx + 1}e` : ''}</td>
+                            <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{rank1}</td>
 
                             <td className="border border-slate-900 px-1 py-0.5 font-bold">{fmt(moy2)}</td>
                             <td className="border border-slate-900 px-1 py-0.5 text-slate-600 font-mono">{moy2 !== null ? coef : ''}</td>
                             <td className="border border-slate-900 px-1 py-0.5 font-bold text-slate-800">{fmt(moyCoef2)}</td>
-                            <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{moy2 !== null ? `${idx + 1}e` : ''}</td>
+                            <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{rank2}</td>
 
                             <td className="border border-slate-900 px-1 py-0.5 font-bold">{fmt(moy3)}</td>
                             <td className="border border-slate-900 px-1 py-0.5 text-slate-600 font-mono">{moy3 !== null ? coef : ''}</td>
                             <td className="border border-slate-900 px-1 py-0.5 font-bold text-slate-800">{fmt(moyCoef3)}</td>
-                            <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{moy3 !== null ? `${idx + 1}ex` : ''}</td>
+                            <td className="border border-slate-900 px-1 py-0.5 text-[9px] italic text-slate-500">{rank3}</td>
 
                             <td className="border-x-2 border-blue-900 px-1 py-0.5 font-black text-blue-900 bg-sky-50">{fmt(moyAnn)}</td>
-                            <td className="border-r-2 border-blue-900 px-1 py-0.5 text-[9px] italic text-blue-800 font-bold bg-sky-50">{moyAnn !== null ? `${idx + 1}e` : ''}</td>
+                            <td className="border-r-2 border-blue-900 px-1 py-0.5 text-[9px] italic text-blue-800 font-bold bg-sky-50">{rankAnn}</td>
 
                             <td className="border border-slate-900 px-2 py-0.5 text-left font-bold text-[9.5px] uppercase text-slate-800">{item.teacher}</td>
                             <td className="border border-slate-900 px-2 py-0.5 text-left italic font-serif text-slate-800">{item.appreciation}</td>
@@ -1503,23 +1612,29 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                     </div>
                     <div className="p-1 space-y-0.5 text-[9px] font-bold">
                       <div className="flex justify-between items-center bg-yellow-50/50 px-1 py-0.5 rounded border border-yellow-200">
-                        <span>1er Trimestre</span>
+                        <span>{isTech ? '1er Semestre' : '1er Trimestre'}</span>
                         <span className="text-base font-black text-slate-900 font-mono">{fmt(trim1Avg)}</span>
                         <span className="text-[9px] text-slate-600 font-normal">Rang: <strong className="font-bold text-slate-900">{rankT1}</strong></span>
                       </div>
                       <div className="flex justify-between items-center bg-yellow-50/50 px-1 py-0.5 rounded border border-yellow-200">
-                        <span>2è Trimestre</span>
+                        <span>{isTech ? '2è Semestre' : '2è Trimestre'}</span>
                         <span className="text-base font-black text-slate-900 font-mono">{fmt(trim2Avg)}</span>
                         <span className="text-[9px] text-slate-600 font-normal">Rang: <strong className="font-bold text-slate-900">{rankT2}</strong></span>
                       </div>
-                      <div className="flex justify-between items-center bg-yellow-50/50 px-1 py-0.5 rounded border border-yellow-200">
-                        <span>3è Trimestre</span>
-                        <span className="text-base font-black text-slate-900 font-mono">{fmt(trim3Avg)}</span>
-                        <span className="text-[9px] text-slate-600 font-normal">Rang: <strong className="font-bold text-slate-900">{rankT3}</strong></span>
-                      </div>
-                      <div className="flex justify-between items-center bg-rose-100 px-1.5 py-0.5 rounded border-2 border-red-600 text-red-950">
+                      {!isTech && (
+                        <div className="flex justify-between items-center bg-yellow-50/50 px-1 py-0.5 rounded border border-yellow-200">
+                          <span>3è Trimestre</span>
+                          <span className="text-base font-black text-slate-900 font-mono">{fmt(trim3Avg)}</span>
+                          <span className="text-[9px] text-slate-600 font-normal">Rang: <strong className="font-bold text-slate-900">{rankT3}</strong></span>
+                        </div>
+                      )}
+                      <div className={`flex justify-between items-center px-1.5 py-0.5 rounded border-2 transition-colors ${
+                        annualAvg !== null && annualAvg >= 10
+                          ? 'bg-emerald-100/90 border-emerald-600 text-emerald-950'
+                          : 'bg-rose-100 border-red-600 text-red-950'
+                      }`}>
                         <span className="uppercase font-black text-[9px]">Moy. Annuelle</span>
-                        <span className="text-base font-black text-red-600 font-mono">{fmt(annualAvg)}</span>
+                        <span className={`text-base font-black font-mono ${annualAvg !== null && annualAvg >= 10 ? 'text-emerald-700' : 'text-red-600'}`}>{fmt(annualAvg)}</span>
                         <span className="text-[9px] font-bold">Rang: <strong>{rankAnnual}</strong></span>
                       </div>
                     </div>

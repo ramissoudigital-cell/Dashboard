@@ -271,7 +271,9 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
     country: "Côte d'Ivoire",
     nationality: "Ivoirienne",
     fatherPhone: '',
+    fatherEmail: '',
     motherPhone: '',
+    motherEmail: '',
     tutorPhone: '',
     parentPhone: '',
     studentPhone: '',
@@ -289,6 +291,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
     classes: [] as string[],
     isPrincipal: false,
     principalClasses: [] as string[],
+    authorizationDecision: '',
   });
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -342,7 +345,9 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
       studentId: studentForm.matricule,
       parentPhone: primaryParentPhone,
       fatherPhone: studentForm.fatherPhone,
+      fatherEmail: studentForm.fatherEmail,
       motherPhone: studentForm.motherPhone,
+      motherEmail: studentForm.motherEmail,
       tutorPhone: studentForm.tutorPhone,
       studentPhone: studentForm.studentPhone,
       country: studentForm.country || "Côte d'Ivoire",
@@ -376,7 +381,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
 
     onAddStudent(newStudent);
     setShowSuccess(true);
-    setStudentForm({ gender: 'M', firstName: '', lastName: '', class: '', birthDate: '', birthPlace: '', birthCertificateNumber: '', birthCertificateDate: '', birthCertificateCity: '', matricule: `2024-${Math.floor(1000 + Math.random() * 9000)}`, country: "Côte d'Ivoire", nationality: "Ivoirienne", fatherPhone: '', motherPhone: '', tutorPhone: '', parentPhone: '', studentPhone: '', assignedStatus: 'affecte' });
+    setStudentForm({ gender: 'M', firstName: '', lastName: '', class: '', birthDate: '', birthPlace: '', birthCertificateNumber: '', birthCertificateDate: '', birthCertificateCity: '', matricule: `2024-${Math.floor(1000 + Math.random() * 9000)}`, country: "Côte d'Ivoire", nationality: "Ivoirienne", fatherPhone: '', fatherEmail: '', motherPhone: '', motherEmail: '', tutorPhone: '', parentPhone: '', studentPhone: '', assignedStatus: 'affecte' });
     setPreviewImage(null);
     setTimeout(() => setShowSuccess(false), 3000);
   };
@@ -399,7 +404,8 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
       isPrincipal: teacherForm.isPrincipal,
       principalClasses: teacherForm.principalClasses,
       scheduleData: scheduleData,
-      status: 'Actif'
+      status: 'Actif',
+      authorizationDecision: teacherForm.authorizationDecision
     };
 
     // If teacher is appointed as Professeur Principal, add notification for each class
@@ -433,7 +439,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
     onAddTeacher(newTeacher);
     setShowSuccess(true);
     setScheduleData(getEmptySchedule());
-    setTeacherForm({ gender: 'M', firstName: '', lastName: '', subject: '', email: '', phone: '', classes: [], isPrincipal: false, principalClasses: [] });
+    setTeacherForm({ gender: 'M', firstName: '', lastName: '', subject: '', email: '', phone: '', classes: [], isPrincipal: false, principalClasses: [], authorizationDecision: '' });
     setPreviewImage(null);
     setTimeout(() => setShowSuccess(false), 3000);
   };
@@ -701,6 +707,30 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
                             </div>
                         </div>
 
+                        {/* Ligne 1.5 : Email du Père & Email de la Mère */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="space-y-2">
+                                <label className="text-sm font-bold text-gray-700">Email du Père <span className="text-gray-400 font-normal font-sans text-xs">(Optionnel)</span></label>
+                                <input 
+                                    type="email" 
+                                    className="w-full bg-gray-50 border border-transparent focus:bg-white focus:border-sky-500 rounded-xl px-4 py-3 outline-none transition-all font-medium text-gray-700"
+                                    placeholder="pere@example.com"
+                                    value={studentForm.fatherEmail}
+                                    onChange={(e) => setStudentForm({...studentForm, fatherEmail: e.target.value})}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-sm font-bold text-gray-700">Email de la Mère <span className="text-gray-400 font-normal font-sans text-xs">(Optionnel)</span></label>
+                                <input 
+                                    type="email" 
+                                    className="w-full bg-gray-50 border border-transparent focus:bg-white focus:border-sky-500 rounded-xl px-4 py-3 outline-none transition-all font-medium text-gray-700"
+                                    placeholder="mere@example.com"
+                                    value={studentForm.motherEmail}
+                                    onChange={(e) => setStudentForm({...studentForm, motherEmail: e.target.value})}
+                                />
+                            </div>
+                        </div>
+
                         {/* Ligne 2 : Téléphone Élève & Téléphone Tuteur */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-2">
@@ -832,6 +862,22 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
                                     />
                                 </motion.div>
                             )}
+                        </div>
+
+                        <div className="space-y-2">
+                            <label className="text-sm font-bold text-gray-700">Décision d'autorisation d'exercer (Enseignant/Éducateur)</label>
+                            <div className="relative">
+                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <FileText size={18} className="text-gray-400" />
+                                </div>
+                                <input 
+                                    type="text" 
+                                    className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-sky-500 focus:border-transparent outline-none transition-all text-sm font-medium" 
+                                    placeholder="N° de la décision ou référence..." 
+                                    value={teacherForm.authorizationDecision}
+                                    onChange={(e) => setTeacherForm({...teacherForm, authorizationDecision: e.target.value})}
+                                />
+                            </div>
                         </div>
 
                         <div className="flex justify-end">

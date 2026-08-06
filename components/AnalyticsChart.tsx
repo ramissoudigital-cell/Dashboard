@@ -3,6 +3,7 @@ import { AnalyticsData } from '../types';
 import { ChevronDown, Check } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { getSubjectCoef } from './TransactionList';
+import { isTechnicalClass, formatPeriodLabel, getPeriodOptions } from '../src/utils/academicUtils';
 
 interface AnalyticsChartProps {
     data: AnalyticsData[];
@@ -19,6 +20,8 @@ export const AnalyticsChart: React.FC<AnalyticsChartProps> = ({ data, gpa, total
   const [showTrimDropdown, setShowTrimDropdown] = useState(false);
 
   const selectedTrim = externalTrim || internalTrim;
+  const isTech = isTechnicalClass(studentClass);
+  const periodOpts = getPeriodOptions(studentClass);
 
   const handleSelectTrim = (trim: string) => {
     setInternalTrim(trim);
@@ -92,27 +95,29 @@ export const AnalyticsChart: React.FC<AnalyticsChartProps> = ({ data, gpa, total
   return (
     <div className="bg-white md:bg-transparent p-6 md:p-0 rounded-[2rem] md:rounded-none shadow-sm md:shadow-none w-full h-full flex flex-col">
       <div className="flex justify-between items-center mb-4">
-        <h2 className="text-xl font-bold text-gray-800">Moyennes par Matière (trimestrielle)</h2>
+        <h2 className="text-xl font-bold text-gray-800">
+          {isTech ? 'Moyennes par Matière (semestrielle)' : 'Moyennes par Matière (trimestrielle)'}
+        </h2>
         <div className="relative">
           <button 
             onClick={() => setShowTrimDropdown(!showTrimDropdown)}
             className="flex items-center gap-2 px-4 py-2 bg-sky-50 text-sky-600 rounded-xl text-sm font-semibold hover:bg-sky-100 transition-colors"
           >
-            {selectedTrim}
+            {formatPeriodLabel(selectedTrim, studentClass)}
             <ChevronDown size={16} className={`transition-transform duration-200 ${showTrimDropdown ? 'rotate-180' : ''}`} />
           </button>
           {showTrimDropdown && (
-            <div className="absolute right-0 mt-2 w-32 bg-white rounded-2xl shadow-xl border border-slate-100 py-1 z-50 animate-in fade-in slide-in-from-top-2">
-              {['1er trim', '2ème trim', '3ème trim'].map((trim) => (
+            <div className="absolute right-0 mt-2 w-36 bg-white rounded-2xl shadow-xl border border-slate-100 py-1 z-50 animate-in fade-in slide-in-from-top-2">
+              {periodOpts.map((opt) => (
                 <button
-                  key={trim}
-                  onClick={() => handleSelectTrim(trim)}
+                  key={opt.id}
+                  onClick={() => handleSelectTrim(opt.id)}
                   className={`w-full text-left px-4 py-2 text-xs font-semibold hover:bg-slate-50 transition-colors flex items-center justify-between ${
-                    selectedTrim === trim ? 'text-sky-600 bg-sky-50/50' : 'text-slate-700'
+                    selectedTrim === opt.id ? 'text-sky-600 bg-sky-50/50' : 'text-slate-700'
                   }`}
                 >
-                  <span>{trim}</span>
-                  {selectedTrim === trim && <Check size={14} className="text-sky-600" />}
+                  <span>{opt.shortLabel || opt.label}</span>
+                  {selectedTrim === opt.id && <Check size={14} className="text-sky-600" />}
                 </button>
               ))}
             </div>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, GraduationCap, Award, Calendar, School, CheckCircle2, Plus, Trash2, Edit3, Save, Printer, FileText, Sparkles, BookOpen, ShieldCheck, ArrowLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Student } from '../types';
+import { isTechnicalClass, calculateAnnualAverage } from '../src/utils/academicUtils';
 
 export interface CursusEntry {
   id: string;
@@ -23,6 +24,12 @@ interface StudentCursusModalProps {
 
 const getDefaultCursusForStudent = (student: Student): CursusEntry[] => {
   const currentClassName = student?.class || 'Terminale D';
+  const trim1 = student?.trimesters?.['1er trim']?.average ?? null;
+  const trim2 = student?.trimesters?.['2ème trim']?.average ?? null;
+  const trim3 = student?.trimesters?.['3ème trim']?.average ?? null;
+  const isTech = isTechnicalClass(currentClassName);
+  const computed = calculateAnnualAverage(trim1, trim2, trim3, isTech);
+  const annualAvgStr = computed !== null ? `${computed.toFixed(2)} / 20` : '15.10 / 20';
   
   // Default fallback progression
   return [
@@ -30,8 +37,8 @@ const getDefaultCursusForStudent = (student: Student): CursusEntry[] => {
       id: 'cur-1',
       year: '2025 - 2026',
       classLevel: currentClassName,
-      schoolName: 'Collège Fatoumata',
-      annualAverage: '15.10 / 20',
+      schoolName: 'Collège Faoummaba',
+      annualAverage: annualAvgStr,
       result: 'En cours',
       mention: 'Tableau d\'Honneur',
       observations: 'Élève assidu, excellents résultats en sciences.'
@@ -40,7 +47,7 @@ const getDefaultCursusForStudent = (student: Student): CursusEntry[] => {
       id: 'cur-2',
       year: '2024 - 2025',
       classLevel: '1ère D2',
-      schoolName: 'Collège Fatoumata',
+      schoolName: 'Collège Faoummaba',
       annualAverage: '14.85 / 20',
       result: 'Admis',
       mention: 'Félicitations',
@@ -50,7 +57,7 @@ const getDefaultCursusForStudent = (student: Student): CursusEntry[] => {
       id: 'cur-3',
       year: '2023 - 2024',
       classLevel: '2nde C',
-      schoolName: 'Collège Fatoumata',
+      schoolName: 'Collège Faoummaba',
       annualAverage: '14.50 / 20',
       result: 'Admis',
       mention: 'Encouragements',
@@ -60,7 +67,7 @@ const getDefaultCursusForStudent = (student: Student): CursusEntry[] => {
       id: 'cur-4',
       year: '2022 - 2023',
       classLevel: '3ème 1',
-      schoolName: 'Collège Fatoumata',
+      schoolName: 'Collège Faoummaba',
       annualAverage: '15.60 / 20',
       result: 'BEPC Obtenu',
       mention: 'Félicitations (Mention Bien)',
@@ -97,7 +104,7 @@ export const StudentCursusModal: React.FC<StudentCursusModalProps> = ({
   const [formData, setFormData] = useState<Partial<CursusEntry>>({
     year: '2026 - 2027',
     classLevel: '',
-    schoolName: 'Collège Fatoumata',
+    schoolName: 'Collège Faoummaba',
     annualAverage: '15.00 / 20',
     result: 'Admis',
     mention: 'Tableau d\'Honneur',
@@ -148,7 +155,7 @@ export const StudentCursusModal: React.FC<StudentCursusModalProps> = ({
     setFormData({
       year: '2026 - 2027',
       classLevel: student.class || '',
-      schoolName: 'Collège Fatoumata',
+      schoolName: 'Collège Faoummaba',
       annualAverage: '14.50 / 20',
       result: 'Admis',
       mention: 'Tableau d\'Honneur',
@@ -200,7 +207,7 @@ export const StudentCursusModal: React.FC<StudentCursusModalProps> = ({
         id: `cur-${Date.now()}`,
         year: formData.year || '2025 - 2026',
         classLevel: formData.classLevel || student.class,
-        schoolName: formData.schoolName || 'Collège Fatoumata',
+        schoolName: formData.schoolName || 'Collège Faoummaba',
         annualAverage: formData.annualAverage || '15.00 / 20',
         result: (formData.result as any) || 'Admis',
         mention: formData.mention || 'Tableau d\'Honneur',
@@ -331,7 +338,7 @@ export const StudentCursusModal: React.FC<StudentCursusModalProps> = ({
             <div className="bg-slate-50 border border-slate-200/90 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-slate-800">
               <div className="flex items-center gap-2">
                 <School size={18} className="text-sky-600 shrink-0" />
-                <span>Établissement actuel : <strong>Collège Fatoumata</strong></span>
+                <span>Établissement actuel : <strong>Collège Faoummaba</strong></span>
               </div>
               <div className="flex items-center gap-3 text-xs">
                 <span className="flex items-center gap-1.5 text-emerald-800 font-extrabold bg-emerald-100/90 px-3 py-1 rounded-full border border-emerald-200">
@@ -572,7 +579,7 @@ export const StudentCursusModal: React.FC<StudentCursusModalProps> = ({
                 <label className="block text-xs font-extrabold text-slate-700 mb-1">Établissement</label>
                 <input
                   type="text"
-                  placeholder="Ex: Collège Fatoumata"
+                  placeholder="Ex: Collège Faoummaba"
                   value={formData.schoolName || ''}
                   onChange={(e) => setFormData({ ...formData, schoolName: e.target.value })}
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
@@ -719,7 +726,7 @@ export const StudentCursusModal: React.FC<StudentCursusModalProps> = ({
                   <img src="/logo.png" alt="Logo" className="w-12 h-12 object-contain" />
                 </div>
                 <div className="text-[9px] font-bold leading-snug">
-                  <p className="text-[10.5px] font-extrabold uppercase">COLLEGE FATOUMABA</p>
+                  <p className="text-[10.5px] font-extrabold uppercase">COLLÈGE FAOUMMABA</p>
                   <p>Yopougon Niangon Sud Carrefour</p>
                   <p>Tél: 27 23 45 61 11 / 05 05 96 70 80</p>
                   <p>zangabeh@gmail.com • 31 BP 144 Abidjan 31</p>
@@ -783,7 +790,7 @@ export const StudentCursusModal: React.FC<StudentCursusModalProps> = ({
 
             <div className="col-span-8 p-1.5 flex gap-1 border-t border-black">
               <span className="font-bold">Établissement Actuel :</span>
-              <span className="font-bold text-sky-950">Collège Fatoumata (Collège "Les Phalènes II")</span>
+              <span className="font-bold text-sky-950">Collège Faoummaba</span>
             </div>
             <div className="col-span-4 p-1.5 flex gap-1 border-t border-black">
               <span className="font-bold">Assiduité :</span>
@@ -871,7 +878,7 @@ export const StudentCursusModal: React.FC<StudentCursusModalProps> = ({
               
               {/* Stamp Circle Simulation */}
               <div className="w-20 h-20 rounded-full border-2 border-blue-800 text-blue-900 flex flex-col items-center justify-center p-1 text-[7px] font-black uppercase text-center leading-none opacity-90 my-1 transform -rotate-6">
-                <span>COLLEGE FATOUMABA</span>
+                <span>C. FAOUMMABA</span>
                 <span className="my-0.5 border-t border-b border-blue-800 px-1 py-0.5">LE DIRECTEUR</span>
                 <span>ABIDJAN</span>
               </div>
@@ -883,7 +890,7 @@ export const StudentCursusModal: React.FC<StudentCursusModalProps> = ({
 
           {/* FOOTER DISCLOSURE */}
           <div className="border-t-2 border-black pt-1 text-center text-[8.5px] font-bold space-y-0.5">
-            <p className="uppercase tracking-wide">AVEC FATOUMABA, VOLEZ VERS LE SUCCES !</p>
+            <p className="uppercase tracking-wide">AVEC COLLÈGE FAOUMMABA, VOLEZ VERS LE SUCCÈS !</p>
             <p className="italic font-normal text-slate-700">Document Officiel Informatisé. Certifié par la Direction de l'Établissement.</p>
           </div>
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { PenLine, Trash2, Shield, Globe, Award, Sparkles, PhoneCall, Phone, AlertTriangle, UserCheck, Wifi, Eye, CheckCircle2, CreditCard, Clock, ArrowRight, MessageSquare, Send } from 'lucide-react';
+import { PenLine, Trash2, Shield, Globe, Award, Sparkles, PhoneCall, Phone, AlertTriangle, UserCheck, Wifi, Eye, CheckCircle2, CreditCard, Clock, ArrowRight, MessageSquare, Send, Camera } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Student } from '../types';
 import { getCountryConfig } from '../data/countries';
@@ -19,7 +19,7 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
   onEdit,
   onDelete,
   readOnly = false,
-  schoolName = 'Collège Fatoumata',
+  schoolName = 'Collège Faoummaba',
   onNavigate,
   hideTuitionCard = false
 }) => {
@@ -351,12 +351,26 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
                       <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black shadow-sm ${theme.genderBg}`}>
                         {student.gender || 'M'}
                       </div>
-                      <div className={`w-14 h-14 md:w-16 md:h-16 rounded-full border-2 overflow-hidden bg-white shrink-0 shadow-md ${theme.photoBorder}`}>
+                      <div 
+                        onClick={(e) => {
+                          if (!readOnly && onEdit) {
+                            e.stopPropagation();
+                            onEdit();
+                          }
+                        }}
+                        className={`w-14 h-14 md:w-16 md:h-16 rounded-full border-2 overflow-hidden bg-white shrink-0 shadow-md ${theme.photoBorder} relative group ${!readOnly && onEdit ? 'cursor-pointer' : ''}`}
+                        title={!readOnly && onEdit ? "Cliquer pour modifier la photo" : undefined}
+                      >
                         <img
                           src={student.photoUrl || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=256&h=256&q=80'}
                           alt={student.name}
                           className="w-full h-full object-cover"
                         />
+                        {!readOnly && onEdit && (
+                          <div className="absolute inset-0 bg-black/40 backdrop-blur-[1px] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                            <Camera size={18} />
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>

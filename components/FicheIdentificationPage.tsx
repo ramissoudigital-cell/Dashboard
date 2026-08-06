@@ -3,6 +3,7 @@ import { Student, Teacher, ClassItem } from '../types';
 import { mockClasses } from '../data/mockData';
 import { DirectorSignatureStamp } from './DirectorSignatureStamp';
 import { getParentChildren, isParentChild, isSameClass } from '../src/utils/parentUtils';
+import { isTechnicalClass, calculateAnnualAverage } from '../src/utils/academicUtils';
 import { 
   User, Search, Printer, FileText, ArrowLeft, Edit3, School, 
   Phone, Mail, Calendar, MapPin, ShieldCheck, AlertCircle, 
@@ -258,7 +259,9 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
     parentName: '',
     parentPhone: '',
     fatherPhone: '',
+    fatherEmail: '',
     motherPhone: '',
+    motherEmail: '',
     parentEmail: '',
     parentProfession: '',
     parentAddress: '',
@@ -274,7 +277,15 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
     teacherSignature: '',
     directorName: '',
     directorSignature: '',
-    stampMode: 'blank'
+    stampMode: 'blank',
+    medicalHistory: '',
+    maritalStatus: 'unis',
+    fatherName: '',
+    fatherDeceased: false,
+    fatherProfession: '',
+    motherName: '',
+    motherDeceased: false,
+    motherProfession: ''
   });
 
   const [isEditing, setIsEditing] = useState<boolean>(false);
@@ -307,7 +318,9 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
         parentName: selectedStudent.parentName || (selectedStudent.parentPhone ? ('Parent / Tuteur de ' + selectedStudent.name) : ''),
         parentPhone: selectedStudent.parentPhone || selectedStudent.fatherPhone || selectedStudent.motherPhone || '',
         fatherPhone: selectedStudent.fatherPhone || '',
+        fatherEmail: selectedStudent.fatherEmail || '',
         motherPhone: selectedStudent.motherPhone || '',
+        motherEmail: selectedStudent.motherEmail || '',
         parentEmail: selectedStudent.parentEmail || '',
         parentProfession: selectedStudent.parentProfession || '',
         parentAddress: selectedStudent.parentAddress || '',
@@ -323,7 +336,15 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
         teacherSignature: selectedStudent.teacherSignature || defaultTeacher.split(' ').pop(),
         directorName: selectedStudent.directorName || 'M. TRAORÉ KASSIM',
         directorSignature: selectedStudent.directorSignature || 'T. Kassim',
-        stampMode: selectedStudent.stampMode || 'blank'
+        stampMode: selectedStudent.stampMode || 'blank',
+        medicalHistory: selectedStudent.medicalHistory || selectedStudent.antecedents || '',
+        maritalStatus: selectedStudent.maritalStatus || 'unis',
+        fatherName: selectedStudent.fatherName || '',
+        fatherDeceased: selectedStudent.fatherDeceased || false,
+        fatherProfession: selectedStudent.fatherProfession || (selectedStudent.parentProfession || ''),
+        motherName: selectedStudent.motherName || '',
+        motherDeceased: selectedStudent.motherDeceased || false,
+        motherProfession: selectedStudent.motherProfession || ''
       });
     }
   }, [selectedStudent, selectedClassItem, mainTeacher]);
@@ -332,12 +353,12 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
   const studentAverages = useMemo(() => {
     if (!selectedStudent) return { t1: null, t2: null, t3: null, annual: null, rank: '' };
 
-    const t1 = selectedStudent.trimesters?.['1er trim']?.average ?? selectedStudent.performance?.[0]?.studentScore ?? null;
-    const t2 = selectedStudent.trimesters?.['2ème trim']?.average ?? selectedStudent.performance?.[1]?.studentScore ?? null;
-    const t3 = selectedStudent.trimesters?.['3ème trim']?.average ?? selectedStudent.performance?.[2]?.studentScore ?? null;
+    const t1 = selectedStudent.trimesters?.['1er trim']?.average ?? null;
+    const t2 = selectedStudent.trimesters?.['2ème trim']?.average ?? null;
+    const t3 = selectedStudent.trimesters?.['3ème trim']?.average ?? null;
 
-    const valid = [t1, t2, t3].filter(v => typeof v === 'number' && !isNaN(v) && v > 0) as number[];
-    const annual = valid.length > 0 ? (valid.reduce((a, b) => a + b, 0) / valid.length) : null;
+    const isTech = isTechnicalClass(selectedStudent?.class);
+    const annual = calculateAnnualAverage(t1, t2, t3, isTech);
 
     return {
       t1: t1 !== null ? Number(t1.toFixed(2)) : null,
@@ -388,7 +409,9 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
       assignedStatus: studentForm.assignedStatus,
       parentPhone: studentForm.parentPhone,
       fatherPhone: studentForm.fatherPhone,
+      fatherEmail: studentForm.fatherEmail,
       motherPhone: studentForm.motherPhone,
+      motherEmail: studentForm.motherEmail,
       parentName: studentForm.parentName,
       parentAddress: studentForm.parentAddress,
       parentEmail: studentForm.parentEmail,
@@ -398,7 +421,15 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
       teacherSignature: studentForm.teacherSignature,
       directorName: studentForm.directorName,
       directorSignature: studentForm.directorSignature,
-      stampMode: studentForm.stampMode
+      stampMode: studentForm.stampMode,
+      medicalHistory: studentForm.medicalHistory,
+      maritalStatus: studentForm.maritalStatus,
+      fatherName: studentForm.fatherName,
+      fatherDeceased: studentForm.fatherDeceased,
+      fatherProfession: studentForm.fatherProfession,
+      motherName: studentForm.motherName,
+      motherDeceased: studentForm.motherDeceased,
+      motherProfession: studentForm.motherProfession
     };
 
     if (onUpdateStudent) {
@@ -898,6 +929,43 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                <div className="col-span-1 sm:col-span-2 lg:col-span-4 bg-emerald-50/50 p-3 rounded-xl border border-emerald-100 flex flex-wrap items-center gap-4">
+                  <div className="w-14 h-16 rounded-lg overflow-hidden border border-emerald-500 shrink-0 bg-white shadow-xs">
+                    <img src={studentForm.photoUrl || `https://i.pravatar.cc/150?u=${selectedStudent.id}`} alt="" className="w-full h-full object-cover" />
+                  </div>
+                  <div className="flex-1 min-w-[200px] space-y-1">
+                    <label className="font-bold text-slate-800 block">Photo Officielle de l'Élève</label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={studentForm.photoUrl || ''}
+                        onChange={(e) => setStudentForm({ ...studentForm, photoUrl: e.target.value })}
+                        placeholder="Lien URL de la photo (ex: https://...)"
+                        className="flex-1 p-2 bg-white border rounded-lg text-xs"
+                      />
+                      <label htmlFor="fiche-photo-upload" className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-xs cursor-pointer shrink-0">
+                        Uploader
+                      </label>
+                      <input
+                        id="fiche-photo-upload"
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            const reader = new FileReader();
+                            reader.onloadend = () => {
+                              setStudentForm(prev => ({ ...prev, photoUrl: reader.result as string }));
+                            };
+                            reader.readAsDataURL(file);
+                          }
+                        }}
+                        className="hidden"
+                      />
+                    </div>
+                  </div>
+                </div>
+
                 <div>
                   <label className="font-bold text-slate-600 block mb-1">Nom & Prénoms</label>
                   <input
@@ -986,7 +1054,79 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-600 block mb-1">Nom du Parent/Tuteur</label>
+                  <label className="font-bold text-slate-600 block mb-1 text-blue-600">Email du Père</label>
+                  <input
+                    type="email"
+                    value={studentForm.fatherEmail}
+                    onChange={(e) => setStudentForm({ ...studentForm, fatherEmail: e.target.value })}
+                    className="w-full p-2 bg-slate-50 border border-blue-200 rounded-lg font-bold"
+                    placeholder="Email du père"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1 text-rose-500">Email de la Mère</label>
+                  <input
+                    type="email"
+                    value={studentForm.motherEmail}
+                    onChange={(e) => setStudentForm({ ...studentForm, motherEmail: e.target.value })}
+                    className="w-full p-2 bg-slate-50 border border-rose-200 rounded-lg font-bold"
+                    placeholder="Email de la mère"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-blue-600 block mb-1">Nom et Prénoms du Père</label>
+                  <input
+                    type="text"
+                    value={studentForm.fatherName}
+                    onChange={(e) => setStudentForm({ ...studentForm, fatherName: e.target.value })}
+                    className="w-full p-2 bg-slate-50 border border-blue-200 rounded-lg font-bold"
+                    placeholder="Nom du père"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Profession du Père</label>
+                  <input
+                    type="text"
+                    value={studentForm.fatherProfession}
+                    onChange={(e) => setStudentForm({ ...studentForm, fatherProfession: e.target.value })}
+                    className="w-full p-2 bg-slate-50 border rounded-lg"
+                    placeholder="Profession"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-rose-500 block mb-1">Nom et Prénoms de la Mère</label>
+                  <input
+                    type="text"
+                    value={studentForm.motherName}
+                    onChange={(e) => setStudentForm({ ...studentForm, motherName: e.target.value })}
+                    className="w-full p-2 bg-slate-50 border border-rose-200 rounded-lg font-bold"
+                    placeholder="Nom de la mère"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Profession de la Mère</label>
+                  <input
+                    type="text"
+                    value={studentForm.motherProfession}
+                    onChange={(e) => setStudentForm({ ...studentForm, motherProfession: e.target.value })}
+                    className="w-full p-2 bg-slate-50 border rounded-lg"
+                    placeholder="Profession"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Situation des Parents</label>
+                  <select
+                    value={studentForm.maritalStatus}
+                    onChange={(e) => setStudentForm({ ...studentForm, maritalStatus: e.target.value })}
+                    className="w-full p-2 bg-slate-50 border rounded-lg font-bold"
+                  >
+                    <option value="unis">Parents unis</option>
+                    <option value="separes">Parents séparés</option>
+                    <option value="parent_unique">Parent unique</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Nom du Parent / Tuteur Légal</label>
                   <input
                     type="text"
                     value={studentForm.parentName}
@@ -994,13 +1134,23 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
                     className="w-full p-2 bg-slate-50 border rounded-lg"
                   />
                 </div>
-                <div>
+                <div className="col-span-1 sm:col-span-2">
                   <label className="font-bold text-slate-600 block mb-1">Adresse de Résidence</label>
                   <input
                     type="text"
                     value={studentForm.parentAddress}
                     onChange={(e) => setStudentForm({ ...studentForm, parentAddress: e.target.value })}
                     className="w-full p-2 bg-slate-50 border rounded-lg"
+                  />
+                </div>
+                <div className="col-span-1 sm:col-span-2 lg:col-span-4">
+                  <label className="font-bold text-slate-600 block mb-1">Antécédents médicaux, psychologiques, familiaux ou autres</label>
+                  <textarea
+                    rows={2}
+                    value={studentForm.medicalHistory}
+                    onChange={(e) => setStudentForm({ ...studentForm, medicalHistory: e.target.value })}
+                    placeholder="Saisir les antécédents médicaux, psychologiques, familiaux ou autres..."
+                    className="w-full p-2 bg-slate-50 border rounded-lg text-xs"
                   />
                 </div>
               </div>
@@ -1035,6 +1185,7 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
                         placeholder="Ex: Y. Arlon"
                         className="w-full p-2 bg-white border rounded-lg font-bold text-xs italic"
                       />
+                      <p className="text-[9px] text-slate-500 mt-1 leading-tight font-medium">Laissez vide pour signer manuellement au stylo (bic) après l'impression.</p>
                     </div>
                   </div>
 
@@ -1060,6 +1211,7 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
                         placeholder="Ex: T. Kassim"
                         className="w-full p-2 bg-white border rounded-lg font-bold text-xs italic"
                       />
+                      <p className="text-[9px] text-slate-500 mt-1 leading-tight font-medium">Laissez vide pour signer manuellement au stylo (bic) après l'impression.</p>
                     </div>
                   </div>
 
@@ -1088,70 +1240,92 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
 
           {/* MAIN SCREEN DISPLAY & PRINTABLE DOCUMENT CONTAINER */}
           <div className="flex justify-center">
+            <style>{`
+              @media print {
+                @page {
+                  size: A4 portrait;
+                  margin: 4mm 6mm !important;
+                }
+                body {
+                  background: #ffffff !important;
+                  -webkit-print-color-adjust: exact !important;
+                  print-color-adjust: exact !important;
+                }
+                #printable-fiche-identite {
+                  width: 100% !important;
+                  max-width: 100% !important;
+                  margin: 0 !important;
+                  padding: 0 !important;
+                  border: none !important;
+                  box-shadow: none !important;
+                  border-radius: 0 !important;
+                }
+              }
+            `}</style>
             <div 
               id="printable-fiche-identite"
-              className="bg-white border print:border-none border-slate-300 p-8 print:p-2 shadow-xl print:shadow-none w-full max-w-[960px] print:max-w-none text-slate-900 rounded-2xl print:rounded-none space-y-6 print:space-y-2 print:text-[11px]"
+              className="bg-white border print:border-none border-slate-300 p-8 print:p-2 shadow-xl print:shadow-none w-full max-w-[960px] print:max-w-none text-slate-900 rounded-2xl print:rounded-none space-y-5 print:space-y-3 print:text-[11px]"
             >
               {/* HEADER OFFICIAL REPUBLIC OF IVORY COAST */}
-              <div className="flex justify-between items-start border-b-2 border-slate-900 pb-4">
-                <div className="text-left space-y-0.5 text-[10px] font-bold uppercase">
-                  <p className="text-slate-900 font-extrabold text-xs">RÉPUBLIQUE DE CÔTE D'IVOIRE</p>
-                  <p className="text-slate-500 text-[9px]">Union - Discipline - Travail</p>
-                  <p className="text-emerald-800 font-black mt-1">MINISTÈRE DE L'ÉDUCATION NATIONALE</p>
+              <div className="flex justify-between items-start border-b-2 border-slate-900 pb-3 print:pb-2">
+                <div className="text-left space-y-0.5 text-[10px] print:text-[10px] font-bold uppercase">
+                  <p className="text-slate-900 font-extrabold text-xs print:text-[11px]">RÉPUBLIQUE DE CÔTE D'IVOIRE</p>
+                  <p className="text-slate-500 text-[9px] print:text-[9px]">Union - Discipline - Travail</p>
+                  <p className="text-emerald-800 font-black mt-0.5">MINISTÈRE DE L'ÉDUCATION NATIONALE</p>
                   <p className="text-slate-700">ET DE L'ALPHABÉTISATION (MENA)</p>
-                  <p className="text-slate-600 text-[9px]">DRE: ABIDJAN 3 - YOPOUGON</p>
+                  <p className="text-slate-600 text-[9px] print:text-[9px]">DRE: ABIDJAN 3 - YOPOUGON</p>
                 </div>
 
                 <div className="text-center">
-                  <div className="inline-block px-4 py-1.5 bg-emerald-700 text-white rounded-lg font-black text-sm tracking-wide uppercase shadow-sm">
+                  <div className="inline-block px-4 py-1.5 print:px-3 print:py-1 bg-emerald-700 text-white rounded-lg font-black text-sm print:text-sm tracking-wide uppercase shadow-2xs">
                     FICHE D'IDENTIFICATION DE L'ÉLÈVE
                   </div>
-                  <p className="text-[10px] font-mono font-bold text-slate-500 mt-1">Année Scolaire 2025 - 2026</p>
-                  <p className="text-[9px] font-bold text-emerald-900 uppercase tracking-widest mt-0.5">DOSSIER SCOLAIRE PERMANENT</p>
+                  <p className="text-[10px] print:text-[10px] font-mono font-bold text-slate-500 mt-0.5">Année Scolaire 2025 - 2026</p>
+                  <p className="text-[9px] print:text-[9px] font-bold text-emerald-900 uppercase tracking-widest mt-0.5">DOSSIER SCOLAIRE PERMANENT</p>
                 </div>
 
-                <div className="text-right text-[10px] space-y-0.5">
-                  <h3 className="font-black text-xs text-slate-900 uppercase">COLLÈGE FATOUMA BA</h3>
-                  <p className="text-slate-600 text-[9px]">Yopougon Sicogi - Abidjan</p>
-                  <p className="text-slate-600 text-[9px]">Tél.: 07 59 84 45 61 / 27 23 45 67</p>
-                  <p className="font-mono font-bold text-slate-800 text-[9px] mt-1">Code Établissement: 014892</p>
+                <div className="text-right text-[10px] print:text-[10px] space-y-0.5">
+                  <h3 className="font-black text-xs print:text-[11px] text-slate-900 uppercase">Collège Faoummaba</h3>
+                  <p className="text-slate-600 text-[9px] print:text-[9px]">Yopougon Sicogi - Abidjan</p>
+                  <p className="text-slate-600 text-[9px] print:text-[9px]">Tél.: 07 59 84 45 61 / 27 23 45 67</p>
+                  <p className="font-mono font-bold text-slate-800 text-[9px] print:text-[9px] mt-0.5">Code Établissement: 014892</p>
                 </div>
               </div>
 
               {/* TOP HERO PROFILE SECTION */}
-              <div className="grid grid-cols-12 gap-6 print:gap-4 items-start bg-slate-50/80 p-5 print:p-3 rounded-xl print:rounded-lg border border-slate-200">
+              <div className="grid grid-cols-12 gap-5 print:gap-4 items-start bg-slate-50/80 p-4 print:p-3 rounded-xl print:rounded-md border border-slate-200">
                 {/* Photo & Badge */}
-                <div className="col-span-12 sm:col-span-3 flex flex-col items-center justify-center text-center border-r-0 sm:border-r border-slate-200 pr-0 sm:pr-4">
-                  <div className="w-32 h-36 print:w-24 print:h-28 rounded-2xl print:rounded-lg overflow-hidden border-2 print:border border-emerald-600 shadow-md bg-white mb-2 relative">
+                <div className="col-span-12 sm:col-span-3 flex flex-col items-center justify-center text-center border-r-0 sm:border-r border-slate-200 pr-0 sm:pr-3">
+                  <div className="w-28 h-32 print:w-20 print:h-24 rounded-xl print:rounded-md overflow-hidden border-2 print:border border-emerald-600 shadow-2xs bg-white mb-1 relative">
                     <img 
                       src={studentForm.photoUrl || `https://i.pravatar.cc/150?u=${selectedStudent.id}`} 
                       alt={studentForm.name} 
                       className="w-full h-full object-cover" 
                     />
-                    <div className="absolute bottom-0 left-0 right-0 bg-emerald-700/90 text-white text-[9px] font-bold py-0.5">
+                    <div className="absolute bottom-0 left-0 right-0 bg-emerald-700/90 text-white text-[8px] print:text-[8px] font-bold py-0.5">
                       PHOTO OFFICIELLE
                     </div>
                   </div>
-                  <span className="text-xs font-mono font-black text-emerald-950 bg-emerald-100 px-3 py-1 rounded-full border border-emerald-300">
+                  <span className="text-xs print:text-[10px] font-mono font-black text-emerald-950 bg-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-300">
                     {studentForm.studentId}
                   </span>
-                  <span className="text-[10px] font-bold text-slate-500 mt-1">Matricule National</span>
+                  <span className="text-[9.5px] print:text-[9px] font-bold text-slate-500 mt-0.5">Matricule National</span>
                 </div>
 
                 {/* Identity Summary */}
-                <div className="col-span-12 sm:col-span-9 space-y-3">
-                  <div className="flex flex-wrap justify-between items-start gap-2 border-b border-slate-200 pb-2">
+                <div className="col-span-12 sm:col-span-9 space-y-2 print:space-y-2">
+                  <div className="flex flex-wrap justify-between items-start gap-2 border-b border-slate-200 pb-1.5 print:pb-2">
                     <div>
-                      <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">{studentForm.name}</h2>
-                      <p className="text-xs font-semibold text-slate-600 mt-0.5 flex items-center gap-2">
-                        <span>Classe: <strong className="text-emerald-700 font-bold text-sm">{studentForm.class}</strong></span>
+                      <h2 className="text-xl print:text-lg font-black text-slate-900 tracking-tight uppercase">{studentForm.name}</h2>
+                      <p className="text-xs print:text-xs font-semibold text-slate-600 mt-0.5 flex items-center gap-2">
+                        <span>Classe: <strong className="text-emerald-700 font-bold text-sm print:text-sm">{studentForm.class}</strong></span>
                         <span>•</span>
                         <span>Prof. Principal: <strong>{mainTeacher ? mainTeacher.name : 'M. Yale Arlon'}</strong></span>
                       </p>
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className={`px-3 py-1 rounded-lg text-xs font-black uppercase tracking-wider ${
+                      <span className={`px-2.5 py-0.5 rounded-md text-xs print:text-[10px] font-black uppercase tracking-wider ${
                         studentForm.assignedStatus === 'non_affecte' 
                           ? 'bg-amber-100 text-amber-900 border border-amber-300' 
                           : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
@@ -1162,41 +1336,41 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
                   </div>
 
                   {/* Key Details Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 print:gap-x-3 print:gap-y-1.5 text-xs print:text-[11px]">
                     <div>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase block">Date & Lieu de Naissance</span>
+                      <span className="text-[9.5px] print:text-[9px] font-bold text-slate-400 uppercase block">Date & Lieu de Naissance</span>
                       <p className="font-bold text-slate-800">{studentForm.birthDate} à {studentForm.birthPlace}</p>
                     </div>
 
                     <div>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase block">Acte de Naissance</span>
+                      <span className="text-[9.5px] print:text-[9px] font-bold text-slate-400 uppercase block">Acte de Naissance</span>
                       <p className="font-bold text-slate-800">
                         {studentForm.birthCertificateNumber || '-'}
                       </p>
                     </div>
 
                     <div>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase block">Genre & Nationalité</span>
+                      <span className="text-[9.5px] print:text-[9px] font-bold text-slate-400 uppercase block">Genre & Nationalité</span>
                       <p className="font-bold text-slate-800">{studentForm.gender === 'F' ? 'Féminin (F)' : 'Masculin (M)'} • {studentForm.nationality || '-'}</p>
                     </div>
 
                     <div>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase block">Régime Scolaire</span>
+                      <span className="text-[9.5px] print:text-[9px] font-bold text-slate-400 uppercase block">Régime Scolaire</span>
                       <p className="font-bold text-slate-800">{studentForm.regime || '-'}</p>
                     </div>
 
                     <div>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase block">Redoublant(e)</span>
+                      <span className="text-[9.5px] print:text-[9px] font-bold text-slate-400 uppercase block">Redoublant(e)</span>
                       <p className="font-bold text-slate-800">{studentForm.isRedoublant || 'Non'}</p>
                     </div>
 
                     <div>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase block">Statut Boursier</span>
+                      <span className="text-[9.5px] print:text-[9px] font-bold text-slate-400 uppercase block">Statut Boursier</span>
                       <p className="font-bold text-slate-800">{studentForm.isBoursier || 'Non'}</p>
                     </div>
 
                     <div>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase block">Année d'Entrée</span>
+                      <span className="text-[9.5px] print:text-[9px] font-bold text-slate-400 uppercase block">Année d'Entrée</span>
                       <p className="font-bold text-slate-800">{studentForm.entryYear || '-'}</p>
                     </div>
                   </div>
@@ -1204,44 +1378,46 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
               </div>
 
               {/* SECTION 1: PARENTS & GUARDIANS CONTACTS */}
-              <div className="border border-slate-300 rounded-xl print:rounded-lg p-4 print:p-2 bg-white space-y-3 print:space-y-2">
-                <h3 className="text-xs font-black text-emerald-900 uppercase tracking-wider border-b border-slate-200 pb-1.5 flex items-center gap-2">
-                  <Phone size={15} className="text-emerald-700" />
+              <div className="border border-slate-300 rounded-xl print:rounded-md p-3.5 print:p-3 bg-white space-y-2 print:space-y-3">
+                <h3 className="text-xs print:text-[11px] font-black text-emerald-900 uppercase tracking-wider border-b border-slate-200 pb-1 print:pb-1 flex items-center gap-2">
+                  <Phone size={14} className="text-emerald-700" />
                   Informations Générales sur la Famille & Contacts Tuteur
                 </h3>
 
-                <div className="grid grid-cols-1 sm:grid-cols-4 print:grid-cols-4 gap-4 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-4 print:grid-cols-4 gap-3 print:gap-3 text-xs print:text-xs">
                   <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Nom du Parent / Tuteur Légal</span>
+                    <span className="text-[9.5px] print:text-[9px] font-bold text-slate-400 uppercase block">Nom du Parent / Tuteur Légal</span>
                     <p className="font-bold text-slate-900">{studentForm.parentName || '-'}</p>
-                    <p className="text-[11px] text-slate-500">{studentForm.parentProfession || ''}</p>
+                    <p className="text-[10px] print:text-[9px] text-slate-500">{studentForm.parentProfession || ''}</p>
                   </div>
 
                   <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Téléphone Principal</span>
-                    <p className="font-mono font-bold text-emerald-800 text-sm">{studentForm.parentPhone || '-'}</p>
-                    <p className="text-[11px] text-slate-500">{studentForm.parentEmail || ''}</p>
+                    <span className="text-[9.5px] print:text-[9px] font-bold text-slate-400 uppercase block">Téléphone Principal</span>
+                    <p className="font-mono font-bold text-emerald-800 text-xs print:text-[11px]">{studentForm.parentPhone || '-'}</p>
+                    <p className="text-[10px] print:text-[9px] text-slate-500">{studentForm.parentEmail || ''}</p>
                   </div>
 
                   <div>
-                    <span className="text-[10px] font-bold text-blue-500 uppercase block">Téléphone du Père</span>
-                    <p className="font-mono font-bold text-blue-900 text-sm">{studentForm.fatherPhone || '-'}</p>
+                    <span className="text-[9.5px] print:text-[9px] font-bold text-blue-500 uppercase block">Contact du Père</span>
+                    <p className="font-mono font-bold text-blue-900 text-xs print:text-[11px]">{studentForm.fatherPhone || '-'}</p>
+                    {studentForm.fatherEmail && <p className="text-[10px] print:text-[9px] text-slate-500">{studentForm.fatherEmail}</p>}
                   </div>
 
                   <div>
-                    <span className="text-[10px] font-bold text-rose-500 uppercase block">Téléphone de la Mère</span>
-                    <p className="font-mono font-bold text-rose-900 text-sm">{studentForm.motherPhone || '-'}</p>
+                    <span className="text-[9.5px] print:text-[9px] font-bold text-rose-500 uppercase block">Contact de la Mère</span>
+                    <p className="font-mono font-bold text-rose-900 text-xs print:text-[11px]">{studentForm.motherPhone || '-'}</p>
+                    {studentForm.motherEmail && <p className="text-[10px] print:text-[9px] text-slate-500">{studentForm.motherEmail}</p>}
                   </div>
 
-                  <div className="sm:col-span-4 print:col-span-4 border-t border-slate-100 pt-1.5 mt-0.5">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Adresse Domicile</span>
+                  <div className="sm:col-span-4 print:col-span-4 border-t border-slate-100 pt-1">
+                    <span className="text-[9.5px] print:text-[9px] font-bold text-slate-400 uppercase block">Adresse Domicile</span>
                     <p className="font-bold text-slate-800">{studentForm.parentAddress || '-'}</p>
                   </div>
                 </div>
 
-                <div className="bg-amber-50 border border-amber-200 rounded-lg p-2.5 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2 text-amber-900 font-bold">
-                    <AlertCircle size={16} className="text-amber-600 shrink-0" />
+                <div className="bg-amber-50 border border-amber-200 rounded-lg print:rounded-md p-2 print:p-2 flex items-center justify-between text-xs print:text-xs">
+                  <div className="flex items-center gap-1.5 text-amber-900 font-bold">
+                    <AlertCircle size={14} className="text-amber-600 shrink-0" />
                     <span>Contact en cas d'Urgence médicale ou disciplinaire:</span>
                   </div>
                   <div className="font-mono font-bold text-slate-900">
@@ -1250,84 +1426,255 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
                 </div>
               </div>
 
-              {/* SECTION 2: ACADEMIC HISTORY & TRIMESTER RESULTS */}
-              <div className="border border-slate-300 rounded-xl print:rounded-lg p-4 print:p-2 bg-white space-y-3 print:space-y-2">
-                <h3 className="text-xs font-black text-emerald-900 uppercase tracking-wider border-b border-slate-200 pb-1.5 flex items-center justify-between">
-                  <span className="flex items-center gap-2">
-                    <Award size={15} className="text-emerald-700" />
-                    Bilan des Résultats Académiques (Année 2025-2026)
-                  </span>
-                  <span className="text-[10px] font-bold text-slate-500">Rang Actuel: <strong className="text-emerald-900">{studentAverages.rank || '-'}</strong></span>
-                </h3>
-
-                <div className="grid grid-cols-4 gap-3 text-center">
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                    <span className="text-[10px] font-bold text-slate-500 uppercase block">Moyenne T1</span>
-                    <span className="text-lg font-black text-slate-900 font-mono">{studentAverages.t1 !== null ? `${studentAverages.t1} / 20` : '-'}</span>
+              {/* NOUVEAUX TABLEAUX : ANTECEDENTS & PARENTS BIOLOGIQUES */}
+              <div className="space-y-3 print:space-y-3">
+                {/* TABLEAU 1: Antécédents + Situation des parents */}
+                <div className="border border-slate-300 rounded-xl print:rounded-md bg-white shadow-2xs overflow-hidden">
+                  <div className="grid grid-cols-12 border-b border-slate-200 bg-slate-50/90 text-xs print:text-[11px] font-black text-emerald-900 uppercase tracking-wider">
+                    <div className="col-span-8 p-2 print:p-2 border-r border-slate-200 flex items-center gap-1.5">
+                      <Activity size={14} className="text-emerald-700 shrink-0" />
+                      <span>Antécédents médicaux, psychologiques, familiaux ou autres</span>
+                    </div>
+                    <div className="col-span-4 p-2 print:p-2 flex items-center gap-1.5 justify-center">
+                      <Users size={14} className="text-emerald-700 shrink-0" />
+                      <span>Situation des parents</span>
+                    </div>
                   </div>
 
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                    <span className="text-[10px] font-bold text-slate-500 uppercase block">Moyenne T2</span>
-                    <span className="text-lg font-black text-slate-900 font-mono">{studentAverages.t2 !== null ? `${studentAverages.t2} / 20` : '-'}</span>
-                  </div>
+                  <div className="grid grid-cols-12 text-xs print:text-xs">
+                    {/* Antécédents input / display */}
+                    <div className="col-span-8 p-2.5 print:p-2 border-r border-slate-200">
+                      {isEditing ? (
+                        <textarea
+                          rows={2}
+                          value={studentForm.medicalHistory}
+                          onChange={(e) => setStudentForm({ ...studentForm, medicalHistory: e.target.value })}
+                          placeholder="Saisir les antécédents médicaux, psychologiques, familiaux ou autres..."
+                          className="w-full h-full p-1.5 border border-slate-300 rounded-md text-xs bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all"
+                        />
+                      ) : (
+                        <div className="min-h-[40px] print:min-h-[40px] whitespace-pre-wrap font-medium text-slate-800 leading-snug">
+                          {studentForm.medicalHistory || <span className="text-slate-400 italic">Aucun antécédent particulier signalé.</span>}
+                        </div>
+                      )}
+                    </div>
 
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                    <span className="text-[10px] font-bold text-slate-500 uppercase block">Moyenne T3</span>
-                    <span className="text-lg font-black text-slate-900 font-mono">{studentAverages.t3 !== null ? `${studentAverages.t3} / 20` : '-'}</span>
-                  </div>
+                    {/* Checkboxes Situation des parents */}
+                    <div className="col-span-4 p-1.5 print:p-2 bg-slate-50/40 flex flex-col justify-center gap-1 text-xs print:text-[10px] font-bold">
+                      <div 
+                        onClick={() => setStudentForm({ ...studentForm, maritalStatus: 'unis' })}
+                        className={`p-1.5 print:p-1 rounded-md border transition-all flex items-center justify-between cursor-pointer ${
+                          studentForm.maritalStatus === 'unis' 
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-900 shadow-2xs' 
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        <span className="font-bold">Parents unis</span>
+                        <input 
+                          type="checkbox" 
+                          checked={studentForm.maritalStatus === 'unis'} 
+                          onChange={() => setStudentForm({ ...studentForm, maritalStatus: 'unis' })}
+                          className="w-3.5 h-3.5 accent-emerald-700 cursor-pointer"
+                        />
+                      </div>
 
-                  <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-300">
-                    <span className="text-[10px] font-bold text-emerald-800 uppercase block">Moyenne Annuelle</span>
-                    <span className="text-lg font-black text-emerald-900 font-mono">{studentAverages.annual !== null ? `${studentAverages.annual} / 20` : '-'}</span>
+                      <div 
+                        onClick={() => setStudentForm({ ...studentForm, maritalStatus: 'separes' })}
+                        className={`p-1.5 print:p-1 rounded-md border transition-all flex items-center justify-between cursor-pointer ${
+                          studentForm.maritalStatus === 'separes' 
+                            ? 'bg-amber-50 border-amber-300 text-amber-900 shadow-2xs' 
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        <span className="font-bold">Parents séparés</span>
+                        <input 
+                          type="checkbox" 
+                          checked={studentForm.maritalStatus === 'separes'} 
+                          onChange={() => setStudentForm({ ...studentForm, maritalStatus: 'separes' })}
+                          className="w-3.5 h-3.5 accent-emerald-700 cursor-pointer"
+                        />
+                      </div>
+
+                      <div 
+                        onClick={() => setStudentForm({ ...studentForm, maritalStatus: 'parent_unique' })}
+                        className={`p-1.5 print:p-1 rounded-md border transition-all flex items-center justify-between cursor-pointer ${
+                          studentForm.maritalStatus === 'parent_unique' 
+                            ? 'bg-purple-50 border-purple-300 text-purple-900 shadow-2xs' 
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        <span className="font-bold">Parent unique</span>
+                        <input 
+                          type="checkbox" 
+                          checked={studentForm.maritalStatus === 'parent_unique'} 
+                          onChange={() => setStudentForm({ ...studentForm, maritalStatus: 'parent_unique' })}
+                          className="w-3.5 h-3.5 accent-emerald-700 cursor-pointer"
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {/* SECTION 3: ATTENDANCE & CONDUCT */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Attendance Summary */}
-                <div className="border border-slate-300 rounded-xl p-4 bg-white space-y-2">
-                  <h4 className="text-xs font-black text-slate-900 uppercase flex items-center gap-2 border-b border-slate-200 pb-1">
-                    <Clock size={15} className="text-emerald-700" />
-                    Assiduité & Absences
-                  </h4>
-                  <div className="flex items-center justify-between text-xs py-1">
-                    <span className="text-slate-600 font-medium">Cumul Absences:</span>
-                    <span className={`font-mono font-bold ${selectedStudent.absences > 10 ? 'text-red-600' : 'text-slate-900'}`}>
-                      {selectedStudent.absences || 0} heure(s)
-                    </span>
+                {/* TABLEAU 2: Parents biologiques */}
+                <div className="border border-slate-300 rounded-xl print:rounded-md bg-white shadow-2xs overflow-hidden">
+                  {/* Header Title */}
+                  <div className="p-2 print:p-2 bg-slate-50/90 border-b border-slate-200 text-xs print:text-[11px] font-black text-emerald-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <Users size={14} className="text-emerald-700 shrink-0" />
+                    <span>Parents Biologiques</span>
                   </div>
-                  <div className="flex items-center justify-between text-xs py-1">
-                    <span className="text-slate-600 font-medium">Historique Récent:</span>
-                    <span className="text-slate-500 text-[11px]">
-                      {selectedStudent.attendanceHistory?.length || 0} évènement(s) enregistré(s)
-                    </span>
-                  </div>
-                </div>
 
-                {/* Conduct & Medical */}
-                <div className="border border-slate-300 rounded-xl p-4 bg-white space-y-2">
-                  <h4 className="text-xs font-black text-slate-900 uppercase flex items-center gap-2 border-b border-slate-200 pb-1">
-                    <ShieldCheck size={15} className="text-emerald-700" />
-                    Discipline & Santé
-                  </h4>
-                  <div className="flex items-center justify-between text-xs py-1">
-                    <span className="text-slate-600 font-medium">Appréciation Conduite:</span>
-                    <span className="font-bold text-emerald-800">{studentForm.conductRating || '-'}</span>
+                  {/* Column Headers */}
+                  <div className="grid grid-cols-12 border-b border-slate-200 bg-slate-100/70 text-[11px] print:text-[10px] font-bold text-slate-700 text-center py-1.5 print:py-1.5 px-1">
+                    <div className="col-span-2 border-r border-slate-200">Parent</div>
+                    <div className="col-span-4 border-r border-slate-200">Nom et prénoms</div>
+                    <div className="col-span-1 border-r border-slate-200">Feu(e)</div>
+                    <div className="col-span-2 border-r border-slate-200">Profession</div>
+                    <div className="col-span-2 border-r border-slate-200">Contact</div>
+                    <div className="col-span-1">Signature</div>
                   </div>
-                  <div className="flex items-center justify-between text-xs py-1">
-                    <span className="text-slate-600 font-medium">Groupe Sanguin:</span>
-                    <span className="font-mono font-bold text-red-600">{studentForm.bloodType || '-'}</span>
+
+                  {/* Ligne Père */}
+                  <div className="grid grid-cols-12 border-b border-slate-200 items-center text-xs print:text-xs py-1.5 print:py-1.5 px-1 hover:bg-slate-50/50 transition-colors">
+                    <div className="col-span-2 text-center border-r border-slate-200 px-1">
+                      <span className="inline-block px-2 py-0.5 rounded bg-blue-100 text-blue-900 font-black text-[10px] print:text-[9.5px]">
+                        Père
+                      </span>
+                    </div>
+
+                    <div className="col-span-4 border-r border-slate-200 px-1.5 font-bold text-slate-900">
+                      {isEditing ? (
+                        <input 
+                          type="text" 
+                          value={studentForm.fatherName} 
+                          onChange={(e) => setStudentForm({ ...studentForm, fatherName: e.target.value })} 
+                          placeholder="Nom et prénoms du père"
+                          className="w-full p-1 border border-slate-300 rounded text-xs bg-slate-50 focus:bg-white font-bold"
+                        />
+                      ) : (
+                        studentForm.fatherName || <span className="text-slate-400 font-normal italic">-</span>
+                      )}
+                    </div>
+
+                    <div className="col-span-1 border-r border-slate-200 text-center flex items-center justify-center">
+                      <label className="flex items-center gap-0.5 cursor-pointer">
+                        <input 
+                          type="checkbox" 
+                          checked={!!studentForm.fatherDeceased} 
+                          onChange={(e) => setStudentForm({ ...studentForm, fatherDeceased: e.target.checked })}
+                          className="w-3.5 h-3.5 accent-slate-800 cursor-pointer"
+                        />
+                        {studentForm.fatherDeceased && <span className="text-[9px] font-bold text-red-600">Décédé</span>}
+                      </label>
+                    </div>
+
+                    <div className="col-span-2 border-r border-slate-200 px-1.5 text-slate-800 font-medium">
+                      {isEditing ? (
+                        <input 
+                          type="text" 
+                          value={studentForm.fatherProfession} 
+                          onChange={(e) => setStudentForm({ ...studentForm, fatherProfession: e.target.value })} 
+                          placeholder="Profession"
+                          className="w-full p-1 border border-slate-300 rounded text-xs bg-slate-50 focus:bg-white"
+                        />
+                      ) : (
+                        studentForm.fatherProfession || <span className="text-slate-400 font-normal italic">-</span>
+                      )}
+                    </div>
+
+                    <div className="col-span-2 border-r border-slate-200 px-1.5 font-mono font-bold text-emerald-800">
+                      {isEditing ? (
+                        <input 
+                          type="text" 
+                          value={studentForm.fatherPhone} 
+                          onChange={(e) => setStudentForm({ ...studentForm, fatherPhone: e.target.value })} 
+                          placeholder="Téléphone"
+                          className="w-full p-1 border border-slate-300 rounded text-xs bg-slate-50 focus:bg-white font-mono"
+                        />
+                      ) : (
+                        studentForm.fatherPhone || <span className="text-slate-400 font-normal italic">-</span>
+                      )}
+                    </div>
+
+                    <div className="col-span-1 text-center text-[9px] text-slate-300 font-serif italic">
+                      {/* Zone signature */}
+                    </div>
+                  </div>
+
+                  {/* Ligne Mère */}
+                  <div className="grid grid-cols-12 items-center text-xs print:text-xs py-1.5 print:py-1.5 px-1 hover:bg-slate-50/50 transition-colors">
+                    <div className="col-span-2 text-center border-r border-slate-200 px-1">
+                      <span className="inline-block px-2 py-0.5 rounded bg-rose-100 text-rose-900 font-black text-[10px] print:text-[9.5px]">
+                        Mère
+                      </span>
+                    </div>
+
+                    <div className="col-span-4 border-r border-slate-200 px-1.5 font-bold text-slate-900">
+                      {isEditing ? (
+                        <input 
+                          type="text" 
+                          value={studentForm.motherName} 
+                          onChange={(e) => setStudentForm({ ...studentForm, motherName: e.target.value })} 
+                          placeholder="Nom et prénoms de la mère"
+                          className="w-full p-1 border border-slate-300 rounded text-xs bg-slate-50 focus:bg-white font-bold"
+                        />
+                      ) : (
+                        studentForm.motherName || <span className="text-slate-400 font-normal italic">-</span>
+                      )}
+                    </div>
+
+                    <div className="col-span-1 border-r border-slate-200 text-center flex items-center justify-center">
+                      <label className="flex items-center gap-0.5 cursor-pointer">
+                        <input 
+                          type="checkbox" 
+                          checked={!!studentForm.motherDeceased} 
+                          onChange={(e) => setStudentForm({ ...studentForm, motherDeceased: e.target.checked })}
+                          className="w-3.5 h-3.5 accent-slate-800 cursor-pointer"
+                        />
+                        {studentForm.motherDeceased && <span className="text-[9px] font-bold text-red-600">Décédée</span>}
+                      </label>
+                    </div>
+
+                    <div className="col-span-2 border-r border-slate-200 px-1.5 text-slate-800 font-medium">
+                      {isEditing ? (
+                        <input 
+                          type="text" 
+                          value={studentForm.motherProfession} 
+                          onChange={(e) => setStudentForm({ ...studentForm, motherProfession: e.target.value })} 
+                          placeholder="Profession"
+                          className="w-full p-1 border border-slate-300 rounded text-xs bg-slate-50 focus:bg-white"
+                        />
+                      ) : (
+                        studentForm.motherProfession || <span className="text-slate-400 font-normal italic">-</span>
+                      )}
+                    </div>
+
+                    <div className="col-span-2 border-r border-slate-200 px-1.5 font-mono font-bold text-emerald-800">
+                      {isEditing ? (
+                        <input 
+                          type="text" 
+                          value={studentForm.motherPhone} 
+                          onChange={(e) => setStudentForm({ ...studentForm, motherPhone: e.target.value })} 
+                          placeholder="Téléphone"
+                          className="w-full p-1 border border-slate-300 rounded text-xs bg-slate-50 focus:bg-white font-mono"
+                        />
+                      ) : (
+                        studentForm.motherPhone || <span className="text-slate-400 font-normal italic">-</span>
+                      )}
+                    </div>
+
+                    <div className="col-span-1 text-center text-[9px] text-slate-300 font-serif italic">
+                      {/* Zone signature */}
+                    </div>
                   </div>
                 </div>
               </div>
 
               {/* OBSERVATIONS & SIGNATURES */}
-              <div className="border border-slate-300 rounded-xl p-4 bg-slate-50/50 space-y-3">
-                <h4 className="text-xs font-black text-slate-900 uppercase border-b border-slate-200 pb-1">
+              <div className="border border-slate-300 rounded-xl print:rounded-md p-3.5 print:p-3 bg-slate-50/50 space-y-2 print:space-y-2">
+                <h4 className="text-xs print:text-xs font-black text-slate-900 uppercase border-b border-slate-200 pb-0.5 print:pb-1">
                   Observations de l'Établissement & Visa du Directeur
                 </h4>
-                <p className="text-xs italic text-slate-700 bg-white p-3 rounded-lg border border-slate-200">
+                <p className="text-xs print:text-xs italic text-slate-700 bg-white p-2 print:p-2 rounded-md border border-slate-200">
                   {studentForm.observation ? `"${studentForm.observation}"` : 'Aucune observation saisie pour le moment.'}
                 </p>
 
@@ -1337,13 +1684,13 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
                   directorName={studentForm.directorName || 'M. TRAORÉ KASSIM'} 
                   directorSignature={studentForm.directorSignature}
                   stampMode={studentForm.stampMode || 'blank'}
-                  className="pt-2"
+                  className="pt-1 print:pt-1"
                 />
               </div>
 
               {/* FOOTER BARCODE */}
-              <div className="pt-2 border-t border-slate-200 flex justify-between items-center text-[9px] font-mono text-slate-400">
-                <span>DOCUMENT OFFICIEL GÉNÉRÉ PAR SYSTÈME DE GESTION SCOLAIRE - COLLÈGE FATOUMA BA</span>
+              <div className="pt-1 print:pt-1 border-t border-slate-200 flex justify-between items-center text-[9px] print:text-[9px] font-mono text-slate-400">
+                <span>DOCUMENT OFFICIEL GÉNÉRÉ PAR SYSTÈME DE GESTION SCOLAIRE - COLLÈGE FAOUMMABA</span>
                 <span>ID SYSTEM: STU-{selectedStudent.id}</span>
               </div>
             </div>

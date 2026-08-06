@@ -15,15 +15,15 @@ export const DirectorSignatureStamp: React.FC<DirectorSignatureStampProps> = ({
   date,
   directorName = "M. TRAORÉ KASSIM",
   directorSignature,
-  schoolName = "COLLÈGE FATOUMA BA",
+  schoolName = "DASHBOARD",
   className = "",
   teacherName = "M. YALE ARLON",
   teacherSignature,
   stampMode = 'blank'
 }) => {
   const currentDate = date || new Date().toLocaleDateString('fr-FR');
-  const displayTeacherSig = teacherSignature || teacherName.split(' ').pop() || 'Y. Arlon';
-  const displayDirectorSig = directorSignature || 'T. Kassim';
+  const displayTeacherSig = teacherSignature === "" ? "" : (teacherSignature || (teacherName ? teacherName.split(' ').pop() : '') || 'Y. Arlon');
+  const displayDirectorSig = directorSignature === "" ? "" : (directorSignature || 'T. Kassim');
 
   return (
     <div className={`grid grid-cols-1 md:grid-cols-3 print:grid-cols-3 gap-4 items-center border-t-[1.5px] border-slate-900 pt-1 text-slate-900 ${className}`}>
@@ -35,14 +35,18 @@ export const DirectorSignatureStamp: React.FC<DirectorSignatureStampProps> = ({
         </div>
         
         <div className="my-1.5 flex items-center justify-center min-h-[38px]">
-          {displayTeacherSig.startsWith('data:image') || displayTeacherSig.startsWith('http') ? (
-            <img src={displayTeacherSig} alt="Signature Professeur" className="max-h-10 max-w-[130px] object-contain" />
+          {displayTeacherSig ? (
+            displayTeacherSig.startsWith('data:image') || displayTeacherSig.startsWith('http') ? (
+              <img src={displayTeacherSig} alt="Signature Professeur" className="max-h-10 max-w-[130px] object-contain" />
+            ) : (
+              <div className="font-serif italic text-blue-900 font-bold transform -rotate-2 select-none">
+                <span style={{ fontFamily: "'Caveat', 'Brush Script MT', 'Dancing Script', cursive" }} className="text-xl text-blue-800">
+                  {displayTeacherSig}
+                </span>
+              </div>
+            )
           ) : (
-            <div className="font-serif italic text-blue-900 font-bold transform -rotate-2 select-none">
-              <span style={{ fontFamily: "'Caveat', 'Brush Script MT', 'Dancing Script', cursive" }} className="text-xl text-blue-800">
-                {displayTeacherSig}
-              </span>
-            </div>
+            <div className="h-10" />
           )}
         </div>
 
@@ -96,14 +100,18 @@ export const DirectorSignatureStamp: React.FC<DirectorSignatureStampProps> = ({
         </div>
 
         <div className="my-1.5 flex items-center justify-center min-h-[38px]">
-          {displayDirectorSig.startsWith('data:image') || displayDirectorSig.startsWith('http') ? (
-            <img src={displayDirectorSig} alt="Signature Directeur" className="max-h-10 max-w-[130px] object-contain" />
+          {displayDirectorSig ? (
+            displayDirectorSig.startsWith('data:image') || displayDirectorSig.startsWith('http') ? (
+              <img src={displayDirectorSig} alt="Signature Directeur" className="max-h-10 max-w-[130px] object-contain" />
+            ) : (
+              <div className="relative font-serif italic text-blue-900 font-bold transform -rotate-2 select-none">
+                <span style={{ fontFamily: "'Caveat', 'Brush Script MT', 'Dancing Script', cursive" }} className="text-xl text-blue-900">
+                  {displayDirectorSig}
+                </span>
+              </div>
+            )
           ) : (
-            <div className="relative font-serif italic text-blue-900 font-bold transform -rotate-2 select-none">
-              <span style={{ fontFamily: "'Caveat', 'Brush Script MT', 'Dancing Script', cursive" }} className="text-xl text-blue-900">
-                {displayDirectorSig}
-              </span>
-            </div>
+            <div className="h-10" />
           )}
         </div>
 

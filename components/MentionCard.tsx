@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 
 interface MentionCardProps { 
     canEdit?: boolean;
@@ -6,6 +7,8 @@ interface MentionCardProps {
     onDistinctionToggle?: (distinction: string) => void;
     selectedSanctions?: string[];
     onSanctionToggle?: (sanction: string) => void;
+    isCustomMentions?: boolean;
+    onResetMentionsToAuto?: () => void;
 }
 
 export const MentionCard: React.FC<MentionCardProps> = ({ 
@@ -13,7 +16,9 @@ export const MentionCard: React.FC<MentionCardProps> = ({
     selectedDistinctions: propSelectedDistinctions,
     onDistinctionToggle,
     selectedSanctions: propSelectedSanctions,
-    onSanctionToggle
+    onSanctionToggle,
+    isCustomMentions,
+    onResetMentionsToAuto
 }) => {
     const [localDistinctions, setLocalDistinctions] = useState<string[]>([]);
     const [localSanctions, setLocalSanctions] = useState<string[]>([]);
@@ -56,7 +61,28 @@ export const MentionCard: React.FC<MentionCardProps> = ({
 
     return (
         <div className="p-5 bg-white border border-slate-100 rounded-[24px] flex flex-col gap-4">
-            <span className="text-sm font-bold text-slate-700">Mention du conseil de classe</span>
+            <div className="flex items-center justify-between flex-wrap gap-2">
+                <span className="text-sm font-bold text-slate-700">Mention du conseil de classe</span>
+                {canEdit && (
+                    <div>
+                        {isCustomMentions ? (
+                            <button
+                                type="button"
+                                onClick={() => onResetMentionsToAuto && onResetMentionsToAuto()}
+                                className="text-xs bg-amber-50 border border-amber-200 text-amber-800 px-2.5 py-1 rounded-full font-bold hover:bg-amber-100 transition-colors flex items-center gap-1 cursor-pointer"
+                                title="Revenir aux mentions automatiques"
+                            >
+                                <RefreshCw size={11} />
+                                <span>Modifié (Remettre Auto)</span>
+                            </button>
+                        ) : (
+                            <span className="text-[11px] font-extrabold bg-sky-50 text-sky-700 border border-sky-100 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                                Automatique
+                            </span>
+                        )}
+                    </div>
+                )}
+            </div>
             
             <div className="flex flex-col gap-2">
                 <span className="text-[13px] font-black text-emerald-800 tracking-wider">DISTINCTION</span>

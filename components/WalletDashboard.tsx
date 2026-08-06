@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Minus, FileText, Printer, ChevronDown, ArrowUpRight, CheckCircle2, Clock, BookOpen, ChevronRight, X, XCircle, Plus, PenLine, Trash2, Save, Megaphone, TrendingUp, UserPlus, AlertOctagon, Settings, Check, ShoppingBag, Bell, Users, Building2, Crown, Award, HeartHandshake, GraduationCap } from 'lucide-react';
+import { Search, Minus, FileText, Printer, ChevronDown, ArrowUpRight, CheckCircle2, Clock, BookOpen, ChevronRight, X, XCircle, Plus, PenLine, Trash2, Save, Megaphone, TrendingUp, UserPlus, AlertOctagon, Settings, Check, ShoppingBag, Bell, Users, Building2, Crown, Award, HeartHandshake, GraduationCap, Camera, Upload, Image } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SpendsChart } from './SpendsChart';
 import { AppreciationCard } from './AppreciationCard';
@@ -12,6 +12,7 @@ import { Student } from '../types';
 import { checkIsPrincipalForClass, getClassPrincipalTeacherSignature } from '../src/utils/teacherUtils';
 import { getSubjectCoef } from './TransactionList';
 import { COUNTRIES_DATA } from '../data/countries';
+import { isTechnicalClass, formatPeriodLabel, getPeriodOptions } from '../src/utils/academicUtils';
 
 interface WalletDashboardProps {
   readOnly?: boolean;
@@ -51,6 +52,12 @@ interface WalletDashboardProps {
   onSignatureTextChange?: (val: string) => void;
   stampImage?: string | null;
   onStampImageChange?: (val: string | null) => void;
+  isCustomRank?: boolean;
+  onRankChange?: (newRank: number | null) => void;
+  isCustomAppreciation?: boolean;
+  onResetAppreciationToAuto?: () => void;
+  isCustomMentions?: boolean;
+  onResetMentionsToAuto?: () => void;
 }
 
 export default function WalletDashboard({ 
@@ -90,7 +97,13 @@ export default function WalletDashboard({
   signatureText,
   onSignatureTextChange,
   stampImage,
-  onStampImageChange
+  onStampImageChange,
+  isCustomRank,
+  onRankChange,
+  isCustomAppreciation,
+  onResetAppreciationToAuto,
+  isCustomMentions,
+  onResetMentionsToAuto
 }: WalletDashboardProps) {
   const [showAbsenceModal, setShowAbsenceModal] = useState(false);
   const [showEditStudentModal, setShowEditStudentModal] = useState(false);
@@ -143,47 +156,39 @@ export default function WalletDashboard({
     setShowTrimDropdown(false);
   };
 
-  const [studentInfo, setStudentInfo] = useState({
+   const [studentInfo, setStudentInfo] = useState({
       name: student?.name || "Alice Martin",
       matricule: student?.studentId || "2023-MAT-0012",
       dob: student?.birthDate || "14 Mai 2008",
       birthPlace: student?.birthPlace || "Abidjan",
       className: student?.class || "Seconde C1",
-      school: "COLLÈGE FATOUMABA",
+      school: "Collège Faoummaba",
       country: student?.country || "Côte d'Ivoire",
       nationality: student?.nationality || "Ivoirienne",
       parentPhone: student?.parentPhone || "+225 07 08 09 10 11",
-      studentPhone: student?.studentPhone || "+225 05 64 23 89 10"
+      studentPhone: student?.studentPhone || "+225 05 64 23 89 10",
+      photoUrl: student?.photoUrl || "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=256&h=256&q=80"
   });
 
   const [editStudentForm, setEditStudentForm] = useState(studentInfo);
 
   useEffect(() => {
     if (student) {
-        setStudentInfo({
+        const info = {
             name: student.name,
             matricule: student.studentId,
             dob: student.birthDate,
             birthPlace: student.birthPlace || "Abidjan",
             className: student.class,
-            school: "COLLÈGE FATOUMABA",
+            school: "Collège Faoummaba",
             country: student.country || "Côte d'Ivoire",
             nationality: student.nationality || "Ivoirienne",
             parentPhone: student.parentPhone || "+225 07 08 09 10 11",
-            studentPhone: student.studentPhone || "+225 05 64 23 89 10"
-        });
-        setEditStudentForm({
-            name: student.name,
-            matricule: student.studentId,
-            dob: student.birthDate,
-            birthPlace: student.birthPlace || "Abidjan",
-            className: student.class,
-            school: "COLLÈGE FATOUMABA",
-            country: student.country || "Côte d'Ivoire",
-            nationality: student.nationality || "Ivoirienne",
-            parentPhone: student.parentPhone || "+225 07 08 09 10 11",
-            studentPhone: student.studentPhone || "+225 05 64 23 89 10"
-        });
+            studentPhone: student.studentPhone || "+225 05 64 23 89 10",
+            photoUrl: student.photoUrl || "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=256&h=256&q=80"
+        };
+        setStudentInfo(info);
+        setEditStudentForm(info);
     }
   }, [student]);
   const [floatingMenuOpen, setFloatingMenuOpen] = useState(false);
@@ -995,15 +1000,21 @@ export default function WalletDashboard({
             <StudentCardSlider 
               student={student ? {
                 ...student,
+                name: studentInfo.name,
+                class: studentInfo.className,
+                studentId: studentInfo.matricule,
+                birthDate: studentInfo.dob,
+                birthPlace: studentInfo.birthPlace,
                 country: studentInfo.country,
                 nationality: studentInfo.nationality,
                 parentPhone: studentInfo.parentPhone,
-                studentPhone: studentInfo.studentPhone
+                studentPhone: studentInfo.studentPhone,
+                photoUrl: studentInfo.photoUrl || student.photoUrl
               } : { 
                 id: '1', 
                 name: studentInfo.name, 
                 class: studentInfo.className, 
-                photoUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=256&h=256&q=80', 
+                photoUrl: studentInfo.photoUrl || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=256&h=256&q=80', 
                 studentId: studentInfo.matricule, 
                 birthDate: studentInfo.dob, 
                 birthPlace: studentInfo.birthPlace, 
@@ -1032,7 +1043,7 @@ export default function WalletDashboard({
          {/* Solde disponible & Chart */}
          <div className="flex justify-between items-start mb-8 relative z-50">
             <div>
-               <p className="text-slate-500 text-[13px] font-medium mb-1">Moyenne Générale ({selectedTrim})</p>
+               <p className="text-slate-500 text-[13px] font-medium mb-1">Moyenne Générale ({formatPeriodLabel(selectedTrim, student?.class)})</p>
                <h2 className="text-slate-900 text-[32px] font-bold tracking-tight leading-none">
                  {average}<span className="text-[20px] text-slate-400 font-semibold">/20</span>
                </h2>
@@ -1042,7 +1053,7 @@ export default function WalletDashboard({
          {/* Chart */}
          <div className="relative h-[260px] sm:h-[280px] w-full mb-10 flex w-[calc(100%+3rem)] mt-[2px] -ml-[69px] overflow-hidden">
             <div className="scale-75 origin-top w-[133%] h-[133%] pointer-events-none">
-                <SpendsChart data={student?.performance || []} overallAverage={average} />
+                <SpendsChart data={student?.performance || []} overallAverage={average} studentClass={student?.class} />
             </div>
          </div>
 
@@ -1157,27 +1168,29 @@ export default function WalletDashboard({
          {/* Moyennes par Matière Widget */}
          <div className="mt-8 md:bg-white md:rounded-[28px] md:p-6 md:shadow-[0_8px_30px_rgba(0,0,0,0.04)] md:border md:border-slate-100">
             <div className="flex justify-between items-center mb-6">
-               <h2 className="text-slate-900 text-[18px] font-bold tracking-wide">Moyennes par Matière (trimestrielle)</h2>
+               <h2 className="text-slate-900 text-[18px] font-bold tracking-wide">
+                  {isTechnicalClass(student?.class) ? 'Moyennes par Matière (semestrielle)' : 'Moyennes par Matière (trimestrielle)'}
+               </h2>
                <div className="relative">
                   <button 
                      onClick={() => setShowTrimDropdown(!showTrimDropdown)}
                      className="flex items-center space-x-1.5 bg-[#e0f2fe] text-[#0ea5e9] px-3.5 py-1.5 rounded-full hover:bg-[#bae6fd] transition-colors text-[13px] font-semibold"
                   >
-                     <span>{selectedTrim}</span>
+                     <span>{formatPeriodLabel(selectedTrim, student?.class)}</span>
                      <ChevronDown className={`w-4 h-4 text-[#0ea5e9] transition-transform duration-200 ${showTrimDropdown ? 'rotate-180' : ''}`} />
                   </button>
                   {showTrimDropdown && (
-                     <div className="absolute right-0 mt-2 w-32 bg-white rounded-2xl shadow-xl border border-slate-100 py-1 z-50 animate-in fade-in slide-in-from-top-2">
-                        {['1er trim', '2ème trim', '3ème trim'].map((trim) => (
+                     <div className="absolute right-0 mt-2 w-36 bg-white rounded-2xl shadow-xl border border-slate-100 py-1 z-50 animate-in fade-in slide-in-from-top-2">
+                        {getPeriodOptions(student?.class).map((opt) => (
                            <button
-                              key={trim}
-                              onClick={() => handleTrimChange(trim)}
+                              key={opt.id}
+                              onClick={() => handleTrimChange(opt.id)}
                               className={`w-full text-left px-4 py-2 text-xs font-semibold hover:bg-slate-50 transition-colors flex items-center justify-between ${
-                                 selectedTrim === trim ? 'text-sky-600 bg-sky-50/50' : 'text-slate-700'
+                                 selectedTrim === opt.id ? 'text-sky-600 bg-sky-50/50' : 'text-slate-700'
                               }`}
                            >
-                              <span>{trim}</span>
-                              {selectedTrim === trim && <Check size={14} className="text-sky-600" />}
+                              <span>{opt.shortLabel || opt.label}</span>
+                              {selectedTrim === opt.id && <Check size={14} className="text-sky-600" />}
                            </button>
                         ))}
                      </div>
@@ -1265,6 +1278,10 @@ export default function WalletDashboard({
                teacherSignature={teacherSignature || student?.teacherSignature}
                onSaveSignature={onSaveSignature}
                onDeleteSignature={onDeleteSignature}
+               isCustomRank={isCustomRank}
+               onRankChange={onRankChange}
+               isCustomAppreciation={isCustomAppreciation}
+               onResetAppreciationToAuto={onResetAppreciationToAuto}
             />
             <MentionCard 
                canEdit={canEditAppreciation} 
@@ -1272,6 +1289,8 @@ export default function WalletDashboard({
                onDistinctionToggle={onDistinctionToggle}
                selectedSanctions={selectedSanctions}
                onSanctionToggle={onSanctionToggle}
+               isCustomMentions={isCustomMentions}
+               onResetMentionsToAuto={onResetMentionsToAuto}
             />
             <ClassResultsCard 
                minAverage={minAverage} 
@@ -1293,7 +1312,7 @@ export default function WalletDashboard({
 
          {/* School Slogan */}
          <div className="mt-12 mb-6 text-center border-t border-slate-100 pt-8">
-            <p className="text-xs uppercase tracking-[0.2em] font-bold text-slate-400">Collège Fatoumaba</p>
+            <p className="text-xs uppercase tracking-[0.2em] font-bold text-slate-400">Dashboard</p>
             <p className="text-base font-extrabold text-slate-700 mt-1.5 italic">« Discipline • Travail • Réussite »</p>
             <p className="text-[11px] font-medium text-slate-400 mt-1">L'excellence au service de l'avenir de nos enfants</p>
          </div>
@@ -1716,6 +1735,66 @@ export default function WalletDashboard({
                   </div>
 
                   <div className="space-y-4 overflow-y-auto custom-scrollbar pr-2 pb-6">
+                      {/* Photo de profil de l'élève */}
+                      <div className="flex flex-col items-center justify-center p-4 bg-slate-50/80 rounded-2xl border border-slate-200/80 mb-2">
+                          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-3">Photo de Profil (Carte Étudiant)</label>
+                          <div className="relative group mb-3">
+                              <div className="w-24 h-24 rounded-2xl overflow-hidden border-2 border-[#0ea5e9] shadow-md bg-white">
+                                  <img 
+                                      src={editStudentForm.photoUrl || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=256&h=256&q=80'} 
+                                      alt={editStudentForm.name} 
+                                      className="w-full h-full object-cover"
+                                  />
+                              </div>
+                              <label 
+                                  htmlFor="student-photo-file-input" 
+                                  className="absolute inset-0 bg-black/40 backdrop-blur-[1px] opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center text-white cursor-pointer transition-opacity rounded-2xl"
+                              >
+                                  <Camera size={22} />
+                                  <span className="text-[10px] font-bold mt-1">Changer</span>
+                              </label>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-center gap-2 w-full max-w-sm">
+                              <label 
+                                  htmlFor="student-photo-file-input" 
+                                  className="py-2 px-3.5 bg-[#0ea5e9] hover:bg-sky-600 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-sm transition-colors"
+                              >
+                                  <Upload size={14} />
+                                  <span>Uploader une photo</span>
+                              </label>
+                              <input 
+                                  id="student-photo-file-input" 
+                                  type="file" 
+                                  accept="image/*" 
+                                  onChange={(e) => {
+                                      const file = e.target.files?.[0];
+                                      if (file) {
+                                          const reader = new FileReader();
+                                          reader.onloadend = () => {
+                                              setEditStudentForm(prev => ({ ...prev, photoUrl: reader.result as string }));
+                                          };
+                                          reader.readAsDataURL(file);
+                                      }
+                                  }} 
+                                  className="hidden" 
+                              />
+                          </div>
+
+                          <div className="mt-2.5 w-full max-w-sm">
+                              <div className="relative">
+                                  <input 
+                                      type="text" 
+                                      value={editStudentForm.photoUrl || ''} 
+                                      onChange={(e) => setEditStudentForm({ ...editStudentForm, photoUrl: e.target.value })}
+                                      placeholder="Ou lien URL photo (ex: https://...)" 
+                                      className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white"
+                                  />
+                                  <Image size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                              </div>
+                          </div>
+                      </div>
+
                       <div>
                           <label className="block text-sm font-semibold text-gray-700 mb-1">Nom Complet</label>
                           <input 
@@ -1819,9 +1898,24 @@ export default function WalletDashboard({
                   <button 
                       onClick={() => {
                           setStudentInfo(editStudentForm);
+                          if (student && onUpdateStudent) {
+                              onUpdateStudent({
+                                  ...student,
+                                  name: editStudentForm.name,
+                                  studentId: editStudentForm.matricule,
+                                  class: editStudentForm.className,
+                                  birthDate: editStudentForm.dob,
+                                  birthPlace: editStudentForm.birthPlace,
+                                  country: editStudentForm.country,
+                                  nationality: editStudentForm.nationality,
+                                  parentPhone: editStudentForm.parentPhone,
+                                  studentPhone: editStudentForm.studentPhone,
+                                  photoUrl: editStudentForm.photoUrl
+                              });
+                          }
                           setShowEditStudentModal(false);
                       }} 
-                      className="mt-2 w-full py-3.5 bg-[#0ea5e9] hover:bg-sky-600 text-white rounded-xl font-bold transition-colors shadow-lg shadow-sky-200 shrink-0 flex items-center justify-center gap-2"
+                      className="mt-2 w-full py-3.5 bg-[#0ea5e9] hover:bg-sky-600 text-white rounded-xl font-bold transition-colors shadow-lg shadow-sky-200 shrink-0 flex items-center justify-center gap-2 cursor-pointer"
                   >
                       <Save size={18} />
                       Enregistrer

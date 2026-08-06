@@ -44,6 +44,8 @@ export interface AttendanceRecord {
   justified?: boolean;
   subject?: string; // Nouveau champ
   timeSlot?: string; // Nouveau champ
+  exactTime?: string;
+  teacherName?: string;
 }
 
 export interface TrimesterData {
@@ -59,7 +61,9 @@ export interface Student {
   studentId: string; 
   parentPhone?: string; 
   fatherPhone?: string;
+  fatherEmail?: string;
   motherPhone?: string;
+  motherEmail?: string;
   tutorPhone?: string;
   parentEmail?: string;
   studentPhone?: string; 
@@ -106,6 +110,7 @@ export interface Teacher {
   isPrincipal?: boolean;
   principalClasses?: string[];
   scheduleData?: any[];
+  authorizationDecision?: string;
 }
 
 export interface ClassItem {

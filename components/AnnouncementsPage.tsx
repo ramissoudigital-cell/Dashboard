@@ -23,7 +23,15 @@ import {
   Megaphone, 
   Bookmark, 
   Share2,
-  Info
+  Info,
+  BookOpen,
+  Layers,
+  Award,
+  CalendarDays,
+  Briefcase,
+  Check,
+  Building2,
+  CalendarRange
 } from 'lucide-react';
 import { User } from '../types';
 import { CustomSelect } from './CustomSelect';
@@ -55,8 +63,23 @@ export interface Announcement {
   isPinned?: boolean;
   author: string;
   createdAt: string;
-  notes?: string; // Additional info like "Tenue correcte exigée", "Autorisation requise"
+  notes?: string;
   likesCount?: number;
+}
+
+export interface DutyScheduleItem {
+  id: string;
+  stream: 'general' | 'technique';
+  period: 'T1' | 'T2' | 'T3' | 'S1' | 'S2';
+  className: string; // e.g. "6ème", "3ème", "Terminale D", "1ère G2", "Toutes les classes"
+  dayOfWeek: 'Lundi' | 'Mardi' | 'Mercredi' | 'Jeudi' | 'Vendredi' | 'Samedi';
+  subject: string;
+  title: string; // e.g. "Devoir Surveillé N°1", "Interrogation Écrite", "TP Pratique", "Devoir de Synthèse"
+  time?: string; // e.g. "08h00 - 10h00"
+  location?: string; // e.g. "Salle 12", "Amphi A", "Labo"
+  coefficient?: number;
+  teacher?: string;
+  notes?: string;
 }
 
 interface AnnouncementsPageProps {
@@ -66,9 +89,261 @@ interface AnnouncementsPageProps {
 
 const DEFAULT_ANNOUNCEMENTS: Announcement[] = [];
 
+const DEFAULT_DUTY_ITEMS: DutyScheduleItem[] = [
+  // ================= GENERAL STREAM (3 TRIMESTRES) =================
+  // Trimestre 1 - Général
+  {
+    id: 'duty-gen-t1-1',
+    stream: 'general',
+    period: 'T1',
+    className: '3ème & Terminale D',
+    dayOfWeek: 'Lundi',
+    subject: 'Mathématiques',
+    title: 'Devoir Surveillé N°1',
+    time: '08h00 - 10h00',
+    location: 'Salles Examen 1 & 2',
+    coefficient: 4,
+    teacher: 'M. KOUASSI',
+    notes: 'Calculatrice scientifique autorisée.'
+  },
+  {
+    id: 'duty-gen-t1-2',
+    stream: 'general',
+    period: 'T1',
+    className: '6ème & 5ème',
+    dayOfWeek: 'Lundi',
+    subject: 'Français',
+    title: 'Dictée & Orthographe / Redaction',
+    time: '10h00 - 11h30',
+    location: 'Salles habituelles',
+    coefficient: 2,
+    teacher: 'Mme TAHIRI',
+    notes: 'Révision de la conjugaison et règles de grammaire.'
+  },
+  {
+    id: 'duty-gen-t1-3',
+    stream: 'general',
+    period: 'T1',
+    className: 'Toutes les classes (Général)',
+    dayOfWeek: 'Mardi',
+    subject: 'Histoire-Géographie',
+    title: 'Devoir de Niveau T1',
+    time: '08h00 - 10h00',
+    location: 'Bâtiment B',
+    coefficient: 3,
+    teacher: 'M. YAO',
+    notes: 'Apporter crayons de couleur pour le croquis.'
+  },
+  {
+    id: 'duty-gen-t1-4',
+    stream: 'general',
+    period: 'T1',
+    className: '4ème, 3ème, 2nde C, 1ère D, Tle D',
+    dayOfWeek: 'Mercredi',
+    subject: 'Physique-Chimie',
+    title: 'Interrogation Écrite & TP',
+    time: '08h00 - 10h00',
+    location: 'Laboratoire de Sciences',
+    coefficient: 3,
+    teacher: 'M. BÉHI',
+    notes: 'Blouse blanche obligatoire.'
+  },
+  {
+    id: 'duty-gen-t1-5',
+    stream: 'general',
+    period: 'T1',
+    className: '1ère A & Terminale A',
+    dayOfWeek: 'Jeudi',
+    subject: 'Philosophie & Littérature',
+    title: 'Dissertation Philosophique N°1',
+    time: '08h00 - 12h00',
+    location: 'Grande Salle de Conférence',
+    coefficient: 5,
+    teacher: 'Dr. DIABATÉ',
+    notes: 'Analyse méthodique de texte.'
+  },
+  {
+    id: 'duty-gen-t1-6',
+    stream: 'general',
+    period: 'T1',
+    className: 'Toutes les classes (Général)',
+    dayOfWeek: 'Vendredi',
+    subject: 'Anglais & LV2 (Allemand / Espagnol)',
+    title: 'Devoir de Compréhension & Expression',
+    time: '10h00 - 12h00',
+    location: 'Salles de cours',
+    coefficient: 2,
+    teacher: 'Mme KONÉ',
+    notes: 'Épreuve orale et écrite combinée.'
+  },
+  {
+    id: 'duty-gen-t1-7',
+    stream: 'general',
+    period: 'T1',
+    className: '3ème & Terminale',
+    dayOfWeek: 'Samedi',
+    subject: 'SVT (Sciences de la Vie et de la Terre)',
+    title: 'Devoir de Synthèse T1',
+    time: '08h00 - 11h00',
+    location: 'Amphithéâtre Principal',
+    coefficient: 4,
+    teacher: 'M. COULIBALY',
+    notes: 'Exercices de génétique et biologie.'
+  },
+
+  // Trimestre 2 - Général
+  {
+    id: 'duty-gen-t2-1',
+    stream: 'general',
+    period: 'T2',
+    className: 'Toutes les classes (Général)',
+    dayOfWeek: 'Lundi',
+    subject: 'Français / Composition',
+    title: 'Devoir Surveillé T2',
+    time: '08h00 - 11h00',
+    location: 'Salles de classe',
+    coefficient: 3,
+    teacher: 'Mme TAHIRI'
+  },
+  {
+    id: 'duty-gen-t2-2',
+    stream: 'general',
+    period: 'T2',
+    className: '3ème & Terminale',
+    dayOfWeek: 'Mercredi',
+    subject: 'Mathématiques & Sciences',
+    title: 'Examen Blanc Régional / Pré-Bac',
+    time: '08h00 - 12h00',
+    location: 'Centre d\'Examen',
+    coefficient: 5,
+    teacher: 'Équipe Pédagogique'
+  },
+
+  // Trimestre 3 - Général
+  {
+    id: 'duty-gen-t3-1',
+    stream: 'general',
+    period: 'T3',
+    className: '3ème & Terminale',
+    dayOfWeek: 'Lundi',
+    subject: 'Toutes les Matières',
+    title: 'Examens Blancs Nationaux (BEPC / BAC)',
+    time: '07h30 - 16h30',
+    location: 'Centre d\'Examen Agréé',
+    coefficient: 5,
+    teacher: 'Jury d\'Examen'
+  },
+
+  // ================= TECHNICAL & PROFESSIONAL STREAM (2 SEMESTRES) =================
+  // Semestre 1 - Technique
+  {
+    id: 'duty-tech-s1-1',
+    stream: 'technique',
+    period: 'S1',
+    className: '1ère G1, 1ère G2, Tle G1, Tle G2, BT Compta',
+    dayOfWeek: 'Lundi',
+    subject: 'Comptabilité Générale & Analytique',
+    title: 'Devoir de Synthèse S1',
+    time: '08h00 - 11h00',
+    location: 'Salle Informatique & Gestion',
+    coefficient: 4,
+    teacher: 'M. SANOGO',
+    notes: 'Calculatrice non programmable et plan comptable SYSCOHADA requis.'
+  },
+  {
+    id: 'duty-tech-s1-2',
+    stream: 'technique',
+    period: 'S1',
+    className: '2nde ST, 1ère G1, Tle G1',
+    dayOfWeek: 'Mardi',
+    subject: 'Bureautique & Communication Administrative',
+    title: 'TP Évaluation Pratique sur Ordinateur',
+    time: '08h00 - 11h00',
+    location: 'Salle Multimédia 1',
+    coefficient: 3,
+    teacher: 'Mme N\'GUESSAN',
+    notes: 'Traitement de texte Word, Excel et saisie rapide.'
+  },
+  {
+    id: 'duty-tech-s1-3',
+    stream: 'technique',
+    period: 'S1',
+    className: 'Toutes les filières Techniques (G1, G2, F, BT, CAP)',
+    dayOfWeek: 'Mercredi',
+    subject: 'Droit commercial & Économie d\'Entreprise',
+    title: 'Devoir Surveillé de Mi-Semestre S1',
+    time: '08h00 - 10h00',
+    location: 'Amphi B',
+    coefficient: 3,
+    teacher: 'Me KASSI',
+    notes: 'Étude de cas juridique et analyse de contrat.'
+  },
+  {
+    id: 'duty-tech-s1-4',
+    stream: 'technique',
+    period: 'S1',
+    className: '1ère F1, F2, F3 & BT Électrotechnique / Mécanique',
+    dayOfWeek: 'Jeudi',
+    subject: 'Dessin Technique & Schéma Électrique',
+    title: 'Épreuve Pratique en Atelier',
+    time: '08h00 - 12h00',
+    location: 'Atelier Industriel',
+    coefficient: 5,
+    teacher: 'M. TRAORÉ',
+    notes: 'Tenue de sécurité et matériel de dessin complets.'
+  },
+  {
+    id: 'duty-tech-s1-5',
+    stream: 'technique',
+    period: 'S1',
+    className: 'Toutes filières Techniques',
+    dayOfWeek: 'Vendredi',
+    subject: 'Français Professionnel & Anglais Commercial',
+    title: 'Devoir d\'Expression & Correspondance',
+    time: '09h00 - 11h00',
+    location: 'Salles de cours',
+    coefficient: 2,
+    teacher: 'Mme CISSE'
+  },
+
+  // Semestre 2 - Technique
+  {
+    id: 'duty-tech-s2-1',
+    stream: 'technique',
+    period: 'S2',
+    className: 'BT, CAP, Terminales Techniques',
+    dayOfWeek: 'Lundi',
+    subject: 'Pratique Professionnelle / Projet Tutoré',
+    title: 'Soutenance de Stage & Épreuve Pratique S2',
+    time: '08h00 - 14h00',
+    location: 'Ateliers & Salles de Jury',
+    coefficient: 6,
+    teacher: 'Jury Professionnel'
+  }
+];
+
 export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUser, onNavigate }) => {
 
   const isPrimary = currentUser?.section === 'Primaire';
+
+  // Navigation tab state: 'announcements' or 'duty_schedule'
+  const [activeTab, setActiveTab] = useState<'announcements' | 'duty_schedule'>('announcements');
+
+  // Duty Schedule Specific States
+  const [dutyStream, setDutyStream] = useState<'general' | 'technique'>('general');
+  const [dutyPeriod, setDutyPeriod] = useState<'T1' | 'T2' | 'T3' | 'S1' | 'S2'>('T1');
+  const [dutyClassFilter, setDutyClassFilter] = useState<string>('all');
+  const [dutyViewMode, setDutyViewMode] = useState<'weekly' | 'list'>('weekly');
+  const [dutySearch, setDutySearch] = useState('');
+
+  // Automatically adjust duty period when switching stream
+  useEffect(() => {
+    if (dutyStream === 'general' && !['T1', 'T2', 'T3'].includes(dutyPeriod)) {
+      setDutyPeriod('T1');
+    } else if (dutyStream === 'technique' && !['S1', 'S2'].includes(dutyPeriod)) {
+      setDutyPeriod('S1');
+    }
+  }, [dutyStream]);
 
   const AUDIENCE_FILTER_OPTIONS = isPrimary ? [
     { label: 'Toutes les cibles', value: 'all' },
@@ -133,7 +408,19 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
     return DEFAULT_ANNOUNCEMENTS;
   });
 
-  // Filters & Search
+  // Duty Schedules State
+  const [dutyItems, setDutyItems] = useState<DutyScheduleItem[]>(() => {
+    const saved = localStorage.getItem('school_db_duty_schedules');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch (e) {}
+    }
+    return DEFAULT_DUTY_ITEMS;
+  });
+
+  // Filters & Search for Announcements
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedAudience, setSelectedAudience] = useState<string>('all');
@@ -142,12 +429,17 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
     return saved ? JSON.parse(saved) : [];
   });
 
-  // Modal State
+  // Modals State
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null);
   const [announcementToDelete, setAnnouncementToDelete] = useState<Announcement | null>(null);
 
-  // Form State
+  // Duty Modal State
+  const [showDutyModal, setShowDutyModal] = useState(false);
+  const [editingDutyItem, setEditingDutyItem] = useState<DutyScheduleItem | null>(null);
+  const [dutyToDelete, setDutyToDelete] = useState<DutyScheduleItem | null>(null);
+
+  // Announcement Form State
   const [formData, setFormData] = useState({
     title: '',
     category: 'info' as Announcement['category'],
@@ -161,11 +453,36 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
     isPinned: false
   });
 
-  // Realtime Sync & LocalStorage
+  // Duty Form State
+  const [dutyFormData, setDutyFormData] = useState<Omit<DutyScheduleItem, 'id'>>({
+    stream: 'general',
+    period: 'T1',
+    className: 'Toutes les classes',
+    dayOfWeek: 'Lundi',
+    subject: '',
+    title: 'Devoir Surveillé',
+    time: '08h00 - 10h00',
+    location: 'Salles de cours',
+    coefficient: 2,
+    teacher: '',
+    notes: ''
+  });
+
+  // Realtime Sync & LocalStorage for Announcements
   useEffect(() => {
     const unsub = subscribeToRealtimeCollection<Announcement>('announcements', (items) => {
       if (items && items.length > 0) {
         setAnnouncements(items);
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  // Realtime Sync & LocalStorage for Duty Schedules
+  useEffect(() => {
+    const unsub = subscribeToRealtimeCollection<DutyScheduleItem>('duty_schedules', (items) => {
+      if (items && items.length > 0) {
+        setDutyItems(items);
       }
     });
     return () => unsub();
@@ -176,12 +493,16 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
   }, [announcements]);
 
   useEffect(() => {
+    localStorage.setItem('school_db_duty_schedules', JSON.stringify(dutyItems));
+  }, [dutyItems]);
+
+  useEffect(() => {
     localStorage.setItem('school_bookmarked_announcements', JSON.stringify(bookmarkedIds));
   }, [bookmarkedIds]);
 
-  // Handle bottom navigation hiding/showing when modal/bottom sheet is open
+  // Handle bottom navigation hiding/showing when modal is open
   useEffect(() => {
-    if (showAddModal || !!announcementToDelete) {
+    if (showAddModal || showDutyModal || !!announcementToDelete || !!dutyToDelete) {
       window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: true } }));
       window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: true } }));
     } else {
@@ -193,7 +514,7 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
       window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: false } }));
       window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: false } }));
     };
-  }, [showAddModal, announcementToDelete]);
+  }, [showAddModal, showDutyModal, announcementToDelete, dutyToDelete]);
 
   const allowedLevels = [2, 3, 4, 5];
   const canManage = currentUser ? (
@@ -319,7 +640,84 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
     setShowAddModal(false);
   };
 
-  // Filtered List
+  // Duty Schedule Handlers
+  const handleOpenAddDuty = () => {
+    setEditingDutyItem(null);
+    setDutyFormData({
+      stream: dutyStream,
+      period: dutyPeriod,
+      className: 'Toutes les classes',
+      dayOfWeek: 'Lundi',
+      subject: '',
+      title: 'Devoir Surveillé',
+      time: '08h00 - 10h00',
+      location: 'Salles de classe',
+      coefficient: 2,
+      teacher: '',
+      notes: ''
+    });
+    setShowDutyModal(true);
+  };
+
+  const handleOpenEditDuty = (duty: DutyScheduleItem, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setEditingDutyItem(duty);
+    setDutyFormData({
+      stream: duty.stream,
+      period: duty.period,
+      className: duty.className,
+      dayOfWeek: duty.dayOfWeek,
+      subject: duty.subject,
+      title: duty.title,
+      time: duty.time || '',
+      location: duty.location || '',
+      coefficient: duty.coefficient || 2,
+      teacher: duty.teacher || '',
+      notes: duty.notes || ''
+    });
+    setShowDutyModal(true);
+  };
+
+  const handleDeleteDuty = (duty: DutyScheduleItem, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setDutyToDelete(duty);
+  };
+
+  const confirmDeleteDuty = () => {
+    if (!dutyToDelete) return;
+    const idToDelete = dutyToDelete.id;
+    setDutyItems(prev => prev.filter(d => d.id !== idToDelete));
+    deleteRealtimeDocument('duty_schedules', idToDelete).catch(console.error);
+    setDutyToDelete(null);
+  };
+
+  const handleSubmitDuty = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dutyFormData.subject.trim() || !dutyFormData.title.trim()) {
+      alert('Veuillez préciser la matière et le titre du devoir.');
+      return;
+    }
+
+    if (editingDutyItem) {
+      const updatedDuty: DutyScheduleItem = {
+        ...editingDutyItem,
+        ...dutyFormData
+      };
+      setDutyItems(prev => prev.map(d => d.id === editingDutyItem.id ? updatedDuty : d));
+      saveRealtimeDocument('duty_schedules', editingDutyItem.id, updatedDuty).catch(console.error);
+    } else {
+      const newDuty: DutyScheduleItem = {
+        id: `duty-${Date.now()}`,
+        ...dutyFormData
+      };
+      setDutyItems(prev => [newDuty, ...prev]);
+      saveRealtimeDocument('duty_schedules', newDuty.id, newDuty).catch(console.error);
+    }
+
+    setShowDutyModal(false);
+  };
+
+  // Filtered Announcements List
   const filteredAnnouncements = announcements.filter(ann => {
     const matchesSearch = ann.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
                           ann.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -336,14 +734,31 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
     return matchesSearch && matchesCategory && matchesAudience;
   });
 
-  // Sort pinned first, then by date descending
   const sortedAnnouncements = [...filteredAnnouncements].sort((a, b) => {
     if (a.isPinned && !b.isPinned) return -1;
     if (!a.isPinned && b.isPinned) return 1;
     return new Date(b.date).getTime() - new Date(a.date).getTime();
   });
 
-  // Category Configuration Helper
+  // Filtered Duty Schedules
+  const filteredDutyItems = dutyItems.filter(duty => {
+    if (duty.stream !== dutyStream) return false;
+    if (duty.period !== dutyPeriod) return false;
+    if (dutyClassFilter !== 'all' && !duty.className.toLowerCase().includes(dutyClassFilter.toLowerCase())) {
+      return false;
+    }
+    if (dutySearch.trim()) {
+      const q = dutySearch.toLowerCase();
+      const matchesSubject = duty.subject.toLowerCase().includes(q);
+      const matchesTitle = duty.title.toLowerCase().includes(q);
+      const matchesClass = duty.className.toLowerCase().includes(q);
+      const matchesTeacher = duty.teacher ? duty.teacher.toLowerCase().includes(q) : false;
+      return matchesSubject || matchesTitle || matchesClass || matchesTeacher;
+    }
+    return true;
+  });
+
+  // Category Badge Config
   const getCategoryBadge = (category: Announcement['category']) => {
     switch (category) {
       case 'examen':
@@ -406,296 +821,749 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
     }
   };
 
+  const DAYS_OF_WEEK: ('Lundi' | 'Mardi' | 'Mercredi' | 'Jeudi' | 'Vendredi' | 'Samedi')[] = [
+    'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'
+  ];
+
   return (
-    <div className="flex flex-col h-full animate-in fade-in duration-300 relative z-10 bg-[#BFDBFE] pt-12 md:pt-8 overflow-hidden">
+    <div className="flex-1 flex flex-col h-full animate-in fade-in duration-300 relative z-10 bg-[#BFDBFE] overflow-hidden">
       
       {/* Desktop Header */}
-      <div className="hidden md:flex justify-between items-center mb-6 px-8 shrink-0">
+      <div className="hidden md:flex justify-between items-center py-4 px-8 shrink-0">
         <div>
           <h1 className="text-white text-[28px] font-bold tracking-tight flex items-center gap-3">
             <Bell className="text-white" size={32} />
-            Annonces & Événements Scolaires
+            Annonces & Calendrier des Devoirs
           </h1>
           <p className="text-white/80 text-sm mt-1">
-            Examens, sorties, remise de bulletins, fêtes et réunions d'établissement.
+            Notes d'information, événements scolaires et jours fixes de devoirs (3 Trimestres Général / 2 Semestres Technique).
           </p>
         </div>
 
         {canManage && (
-          <button
-            onClick={handleOpenAdd}
-            className="flex items-center gap-2 bg-white text-sky-700 hover:bg-sky-50 px-5 py-3 rounded-2xl font-bold shadow-lg hover:shadow-xl transition-all transform active:scale-95"
-          >
-            <Plus size={20} />
-            <span>Publier une Annonce</span>
-          </button>
-        )}
-      </div>
-
-      {/* Mobile Header */}
-      <div className="md:hidden flex justify-between items-center mb-6 px-6 shrink-0">
-        <div>
-          <h1 className="text-white text-[26px] font-extrabold tracking-tight flex items-center gap-2">
-            <Bell size={24} />
-            Annonces
-          </h1>
-          <p className="text-white/80 text-xs">Événements & Notes d'information</p>
-        </div>
-
-        {canManage && (
-          <button
-            onClick={handleOpenAdd}
-            className="p-3 bg-white text-sky-600 rounded-full shadow-lg active:scale-95 transition-all"
-            title="Publier"
-          >
-            <Plus size={20} />
-          </button>
-        )}
-      </div>
-
-      {/* Main Glass Content Body */}
-      <div className="flex-1 bg-white rounded-t-[40px] px-4 pt-6 pb-28 md:px-8 md:pt-8 md:pb-20 shadow-2xl relative overflow-y-auto custom-scrollbar border-t border-white/50 md:border-none flex flex-col gap-6">
-
-        {/* Filters & Search Header */}
-        <div className="space-y-4">
-          
-          {/* Top Row: Search input & Quick Badges */}
-          <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-            {/* Search input */}
-            <div className="relative flex-1">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-              <input 
-                type="text" 
-                placeholder="Rechercher un événement, examen, sortie, classe..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-11 pr-4 py-3 bg-white border border-slate-200 rounded-2xl text-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 font-medium transition-all shadow-sm"
-              />
-              {searchTerm && (
-                <button 
-                  onClick={() => setSearchTerm('')} 
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
-                >
-                  <X size={16} />
-                </button>
-              )}
-            </div>
-
-            {/* Audience filter dropdown */}
-            <div className="shrink-0 min-w-[210px]">
-              <CustomSelect
-                value={selectedAudience}
-                onChange={(val) => setSelectedAudience(val)}
-                placeholder="Toutes les cibles"
-                icon={<Filter size={16} />}
-                className="bg-white border-slate-200 focus:border-sky-500 rounded-2xl shadow-sm text-sm"
-                items={AUDIENCE_FILTER_OPTIONS}
-              />
-            </div>
-          </div>
-
-          {/* Category Chips Bar */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 custom-scrollbar scrollbar-none">
-            {[
-              { id: 'all', label: 'Toutes', icon: <Megaphone size={14} /> },
-              { id: 'examen', label: 'Examens', icon: <GraduationCap size={14} /> },
-              { id: 'remise_bulletin', label: 'Bulletins', icon: <FileCheck size={14} /> },
-              { id: 'sortie', label: 'Sorties', icon: <Bus size={14} /> },
-              { id: 'fete', label: 'Fêtes & Sport', icon: <PartyPopper size={14} /> },
-              { id: 'reunion', label: 'Réunions', icon: <Users size={14} /> },
-              { id: 'bookmarked', label: `Enregistrées (${bookmarkedIds.length})`, icon: <Bookmark size={14} /> },
-            ].map((cat) => {
-              const active = selectedCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  onClick={() => setSelectedCategory(cat.id)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs md:text-sm font-bold transition-all whitespace-nowrap shrink-0 ${
-                    active
-                      ? 'bg-sky-600 text-white shadow-md shadow-sky-500/20 scale-105'
-                      : 'bg-white text-slate-600 border border-slate-200 hover:border-sky-300 hover:bg-slate-50'
-                  }`}
-                >
-                  {cat.icon}
-                  <span>{cat.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Announcements Cards Feed */}
-        {sortedAnnouncements.length > 0 ? (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {sortedAnnouncements.map((ann) => {
-              const catInfo = getCategoryBadge(ann.category);
-              const isBookmarked = bookmarkedIds.includes(ann.id);
-
-              return (
-                <div
-                  key={ann.id}
-                  className={`relative bg-white rounded-3xl p-5 md:p-6 border transition-all duration-300 hover:shadow-xl flex flex-col justify-between group ${
-                    ann.isUrgent
-                      ? 'border-rose-300 ring-2 ring-rose-500/10 shadow-lg shadow-rose-500/5'
-                      : 'border-slate-200 shadow-sm'
-                  }`}
-                >
-                  {/* Top Badges & Actions Bar */}
-                  <div>
-                    <div className="flex items-start justify-between gap-3 mb-3">
-                      {/* Category Badge & Urgent Tag */}
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold border ${catInfo.bgColor}`}>
-                          {catInfo.icon}
-                          <span>{catInfo.label}</span>
-                        </span>
-
-                        {ann.isUrgent && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-rose-500 text-white animate-pulse">
-                            <AlertTriangle size={12} />
-                            <span>URGENT</span>
-                          </span>
-                        )}
-
-                        {ann.isPinned && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-amber-500 text-white">
-                            <Pin size={12} />
-                            <span>À LA UNE</span>
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Top Right Action Icons */}
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={(e) => toggleBookmark(ann.id, e)}
-                          className={`p-2 rounded-xl transition-colors ${
-                            isBookmarked
-                              ? 'bg-amber-100 text-amber-600'
-                              : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'
-                          }`}
-                          title={isBookmarked ? 'Retirer des favoris' : 'Enregistrer'}
-                        >
-                          <Bookmark size={18} className={isBookmarked ? 'fill-amber-500' : ''} />
-                        </button>
-
-                        {canManage && (
-                          <>
-                            <button
-                              onClick={(e) => handleOpenEdit(ann, e)}
-                              className="p-2 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-xl transition-colors"
-                              title="Modifier"
-                            >
-                              <Edit3 size={17} />
-                            </button>
-                            <button
-                              onClick={(e) => handleDelete(ann, e)}
-                              className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
-                              title="Supprimer"
-                            >
-                              <Trash2 size={17} />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Event Title */}
-                    <h3 className="text-slate-900 font-extrabold text-lg md:text-xl leading-snug mb-2 group-hover:text-sky-600 transition-colors">
-                      {ann.title}
-                    </h3>
-
-                    {/* Metadata Pill Box (Date, Time, Location, Target) */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 my-3 p-3 rounded-2xl bg-slate-50 border border-slate-150/80 text-xs font-semibold text-slate-700">
-                      <div className="flex items-center gap-2 text-slate-800">
-                        <Calendar size={15} className="text-sky-600 shrink-0" />
-                        <span>{formatDate(ann.date)}</span>
-                      </div>
-
-                      {ann.time && (
-                        <div className="flex items-center gap-2 text-slate-700">
-                          <Clock size={15} className="text-amber-500 shrink-0" />
-                          <span>{ann.time}</span>
-                        </div>
-                      )}
-
-                      {ann.location && (
-                        <div className="flex items-center gap-2 text-slate-700">
-                          <MapPin size={15} className="text-rose-500 shrink-0" />
-                          <span className="truncate">{ann.location}</span>
-                        </div>
-                      )}
-
-                      <div className="flex items-center gap-2 text-slate-700">
-                        <Users size={15} className="text-indigo-500 shrink-0" />
-                        <span className="truncate font-bold text-indigo-900">{ann.targetAudience}</span>
-                      </div>
-                    </div>
-
-                    {/* Description */}
-                    <p className="text-slate-600 text-sm leading-relaxed mb-4 whitespace-pre-line">
-                      {ann.description}
-                    </p>
-
-                    {/* Special Instructions Note */}
-                    {ann.notes && (
-                      <div className="mb-4 p-3 rounded-2xl bg-amber-500/10 border border-amber-300/40 text-amber-900 text-xs flex items-start gap-2.5">
-                        <Info size={16} className="text-amber-600 shrink-0 mt-0.5" />
-                        <div>
-                          <span className="font-extrabold uppercase tracking-wide block text-[10px] text-amber-700 mb-0.5">Instruction Importante</span>
-                          <span>{ann.notes}</span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Bottom Footer Row */}
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400 font-medium">
-                    <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-full bg-slate-200 flex items-center justify-center text-slate-700 font-bold text-[10px]">
-                        {ann.author.charAt(0)}
-                      </div>
-                      <span>Publié par <strong className="text-slate-700">{ann.author}</strong></span>
-                    </div>
-
-                    <button
-                      onClick={(e) => toggleLike(ann.id, e)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-sky-50 text-slate-600 hover:text-sky-600 font-bold transition-all active:scale-95"
-                    >
-                      <Sparkles size={14} className="text-amber-500" />
-                      <span>{ann.likesCount || 0} Intéressé(s)</span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          /* Empty State */
-          <div className="bg-slate-50 border-2 border-dashed border-slate-200 rounded-3xl p-12 text-center flex flex-col items-center justify-center my-8">
-            <div className="w-16 h-16 bg-sky-100 text-sky-600 rounded-full flex items-center justify-center mb-4">
-              <Bell size={32} />
-            </div>
-            <h3 className="text-lg font-bold text-slate-800 mb-1">Aucune annonce trouvée</h3>
-            <p className="text-slate-500 text-sm max-w-sm mb-6">
-              Aucune publication ne correspond à vos critères de recherche ou de filtre.
-            </p>
-            {canManage && (
+          <div className="flex items-center gap-3">
+            {activeTab === 'duty_schedule' ? (
+              <button
+                onClick={handleOpenAddDuty}
+                className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-2xl font-bold shadow-lg hover:shadow-xl transition-all transform active:scale-95"
+              >
+                <Plus size={20} />
+                <span>Programmer un Devoir</span>
+              </button>
+            ) : (
               <button
                 onClick={handleOpenAdd}
-                className="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl text-sm transition-all shadow-md"
+                className="flex items-center gap-2 bg-white text-sky-700 hover:bg-sky-50 px-5 py-2.5 rounded-2xl font-bold shadow-lg hover:shadow-xl transition-all transform active:scale-95"
               >
-                Créer une nouvelle annonce
+                <Plus size={20} />
+                <span>Publier une Annonce</span>
               </button>
             )}
           </div>
         )}
       </div>
 
-      {/* --- ADD / EDIT ANNOUNCEMENT MODAL --- */}
+      {/* Mobile Header */}
+      <div className="md:hidden flex justify-between items-center py-3.5 px-6 shrink-0">
+        <div>
+          <h1 className="text-white text-[22px] font-extrabold tracking-tight flex items-center gap-2">
+            <Bell size={22} />
+            Annonces & Devoirs
+          </h1>
+          <p className="text-white/80 text-xs">Événements & Jours de devoirs</p>
+        </div>
+
+        {canManage && (
+          <button
+            onClick={activeTab === 'duty_schedule' ? handleOpenAddDuty : handleOpenAdd}
+            className={`p-2.5 rounded-full shadow-lg active:scale-95 transition-all ${
+              activeTab === 'duty_schedule' ? 'bg-emerald-600 text-white' : 'bg-white text-sky-600'
+            }`}
+            title="Ajouter"
+          >
+            <Plus size={20} />
+          </button>
+        )}
+      </div>
+
+      {/* TOP LEVEL TAB SELECTOR (In Blue Header App Bar) */}
+      <div className="px-6 sm:px-8 pb-3.5 shrink-0 overflow-x-auto custom-scrollbar">
+        <div className="inline-flex items-center gap-2 p-1.5 bg-white/20 backdrop-blur-md rounded-2xl border border-white/30 shadow-sm">
+          <button
+            onClick={() => setActiveTab('announcements')}
+            className={`flex items-center gap-2.5 px-5 py-2.5 rounded-xl font-bold text-xs md:text-sm transition-all whitespace-nowrap ${
+              activeTab === 'announcements'
+                ? 'bg-white text-sky-800 shadow-md scale-[1.02]'
+                : 'text-white/90 hover:bg-white/15 hover:text-white'
+            }`}
+          >
+            <Megaphone size={16} />
+            <span>Annonces & Événements</span>
+            {announcements.length > 0 && (
+              <span className={`px-2 py-0.5 text-[11px] font-extrabold rounded-full transition-colors ${
+                activeTab === 'announcements'
+                  ? 'bg-sky-100 text-sky-800'
+                  : 'bg-white/25 text-white'
+              }`}>
+                {announcements.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('duty_schedule')}
+            className={`flex items-center gap-2.5 px-5 py-2.5 rounded-xl font-bold text-xs md:text-sm transition-all whitespace-nowrap ${
+              activeTab === 'duty_schedule'
+                ? 'bg-white text-emerald-800 shadow-md scale-[1.02]'
+                : 'text-white/90 hover:bg-white/15 hover:text-white'
+            }`}
+          >
+            <CalendarDays size={16} />
+            <span>Jours de Devoirs & Évaluations</span>
+            <span className={`px-2 py-0.5 text-[11px] font-extrabold rounded-full transition-colors ${
+              activeTab === 'duty_schedule'
+                ? 'bg-emerald-100 text-emerald-800'
+                : 'bg-white/25 text-white'
+            }`}>
+              Général (3 Trim.) / Tech (2 Sem.)
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* Main Glass Content Body */}
+      <div className="flex-1 bg-white rounded-t-[32px] sm:rounded-t-[40px] px-4 sm:px-8 pt-6 sm:pt-8 pb-32 md:pb-24 shadow-2xl relative overflow-y-auto custom-scrollbar border-t border-white/50 md:border-none flex flex-col gap-6">
+
+        {/* TAB 1: ANNOUNCEMENTS FEED */}
+        {activeTab === 'announcements' && (
+          <div className="space-y-6">
+            
+            {/* Filters & Search Header */}
+            <div className="space-y-4">
+              <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+                {/* Search input */}
+                <div className="relative flex-1">
+                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                  <input 
+                    type="text" 
+                    placeholder="Rechercher un événement, examen, sortie, classe..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full pl-11 pr-4 py-3 bg-white border border-slate-200 rounded-2xl text-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 font-medium transition-all shadow-sm"
+                  />
+                  {searchTerm && (
+                    <button 
+                      onClick={() => setSearchTerm('')} 
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                    >
+                      <X size={16} />
+                    </button>
+                  )}
+                </div>
+
+                {/* Audience filter dropdown */}
+                <div className="shrink-0 min-w-[210px]">
+                  <CustomSelect
+                    value={selectedAudience}
+                    onChange={(val) => setSelectedAudience(val)}
+                    placeholder="Toutes les cibles"
+                    icon={<Filter size={16} />}
+                    className="bg-white border-slate-200 focus:border-sky-500 rounded-2xl shadow-sm text-sm"
+                    items={AUDIENCE_FILTER_OPTIONS}
+                  />
+                </div>
+              </div>
+
+              {/* Category Chips Bar */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 custom-scrollbar scrollbar-none">
+                {[
+                  { id: 'all', label: 'Toutes', icon: <Megaphone size={14} /> },
+                  { id: 'examen', label: 'Examens', icon: <GraduationCap size={14} /> },
+                  { id: 'remise_bulletin', label: 'Bulletins', icon: <FileCheck size={14} /> },
+                  { id: 'sortie', label: 'Sorties', icon: <Bus size={14} /> },
+                  { id: 'fete', label: 'Fêtes & Sport', icon: <PartyPopper size={14} /> },
+                  { id: 'reunion', label: 'Réunions', icon: <Users size={14} /> },
+                  { id: 'bookmarked', label: `Enregistrées (${bookmarkedIds.length})`, icon: <Bookmark size={14} /> },
+                ].map((cat) => {
+                  const active = selectedCategory === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      onClick={() => setSelectedCategory(cat.id)}
+                      className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs md:text-sm font-bold transition-all whitespace-nowrap shrink-0 ${
+                        active
+                          ? 'bg-sky-600 text-white shadow-md shadow-sky-500/20 scale-105'
+                          : 'bg-white text-slate-600 border border-slate-200 hover:border-sky-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      {cat.icon}
+                      <span>{cat.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Announcements Cards Feed */}
+            {sortedAnnouncements.length > 0 ? (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {sortedAnnouncements.map((ann) => {
+                  const catInfo = getCategoryBadge(ann.category);
+                  const isBookmarked = bookmarkedIds.includes(ann.id);
+
+                  return (
+                    <div
+                      key={ann.id}
+                      className={`relative bg-white rounded-3xl p-5 md:p-6 border transition-all duration-300 hover:shadow-xl flex flex-col justify-between group ${
+                        ann.isUrgent
+                          ? 'border-rose-300 ring-2 ring-rose-500/10 shadow-lg shadow-rose-500/5'
+                          : 'border-slate-200 shadow-sm'
+                      }`}
+                    >
+                      <div>
+                        {/* Top Badges & Actions */}
+                        <div className="flex items-start justify-between gap-3 mb-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold border ${catInfo.bgColor}`}>
+                              {catInfo.icon}
+                              <span>{catInfo.label}</span>
+                            </span>
+
+                            {ann.isUrgent && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-rose-500 text-white animate-pulse">
+                                <AlertTriangle size={12} />
+                                <span>URGENT</span>
+                              </span>
+                            )}
+
+                            {ann.isPinned && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-amber-500 text-white">
+                                <Pin size={12} />
+                                <span>À LA UNE</span>
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={(e) => toggleBookmark(ann.id, e)}
+                              className={`p-2 rounded-xl transition-colors ${
+                                isBookmarked
+                                  ? 'bg-amber-100 text-amber-600'
+                                  : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'
+                              }`}
+                              title={isBookmarked ? 'Retirer des favoris' : 'Enregistrer'}
+                            >
+                              <Bookmark size={18} className={isBookmarked ? 'fill-amber-500' : ''} />
+                            </button>
+
+                            {canManage && (
+                              <>
+                                <button
+                                  onClick={(e) => handleOpenEdit(ann, e)}
+                                  className="p-2 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-xl transition-colors"
+                                  title="Modifier"
+                                >
+                                  <Edit3 size={17} />
+                                </button>
+                                <button
+                                  onClick={(e) => handleDelete(ann, e)}
+                                  className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
+                                  title="Supprimer"
+                                >
+                                  <Trash2 size={17} />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Title */}
+                        <h2 className="text-lg md:text-xl font-extrabold text-slate-900 tracking-tight leading-snug mb-2 group-hover:text-sky-700 transition-colors">
+                          {ann.title}
+                        </h2>
+
+                        {/* Details Metadata */}
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-slate-500 mb-4 bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                          <div className="flex items-center gap-1.5 text-slate-700">
+                            <Calendar size={14} className="text-sky-600" />
+                            <span>{formatDate(ann.date)}</span>
+                          </div>
+
+                          {ann.time && (
+                            <div className="flex items-center gap-1.5 text-slate-700">
+                              <Clock size={14} className="text-sky-600" />
+                              <span>{ann.time}</span>
+                            </div>
+                          )}
+
+                          {ann.location && (
+                            <div className="flex items-center gap-1.5 text-slate-700">
+                              <MapPin size={14} className="text-sky-600" />
+                              <span>{ann.location}</span>
+                            </div>
+                          )}
+
+                          <div className="flex items-center gap-1.5 text-indigo-700 font-bold bg-indigo-50 px-2.5 py-0.5 rounded-lg border border-indigo-100">
+                            <Users size={13} />
+                            <span>{ann.targetAudience}</span>
+                          </div>
+                        </div>
+
+                        {/* Description */}
+                        <p className="text-slate-600 text-sm leading-relaxed mb-4 whitespace-pre-line">
+                          {ann.description}
+                        </p>
+
+                        {/* Notes / Special Instructions */}
+                        {ann.notes && (
+                          <div className="flex items-start gap-2 text-xs font-semibold text-amber-800 bg-amber-50/80 border border-amber-200/80 p-3 rounded-2xl mb-4">
+                            <Info size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                            <span>{ann.notes}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Footer: Author & Likes */}
+                      <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
+                        <span className="font-medium">
+                          Publié par <strong className="text-slate-700">{ann.author}</strong>
+                        </span>
+
+                        <div className="flex items-center gap-3">
+                          <button
+                            onClick={(e) => toggleLike(ann.id, e)}
+                            className="flex items-center gap-1.5 hover:text-rose-600 transition-colors bg-slate-50 px-2.5 py-1 rounded-xl border border-slate-200/60"
+                          >
+                            <span>❤️</span>
+                            <span className="font-bold text-slate-700">{ann.likesCount || 0}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="text-center py-16 bg-slate-50 rounded-3xl border border-dashed border-slate-200">
+                <div className="w-16 h-16 bg-sky-100 text-sky-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <Megaphone size={28} />
+                </div>
+                <h3 className="text-lg font-bold text-slate-800 mb-1">Aucune annonce trouvée</h3>
+                <p className="text-slate-500 text-sm max-w-md mx-auto mb-6">
+                  Aucune information ne correspond à vos critères de recherche pour le moment.
+                </p>
+                {canManage && (
+                  <button
+                    onClick={handleOpenAdd}
+                    className="inline-flex items-center gap-2 bg-sky-600 hover:bg-sky-700 text-white px-5 py-2.5 rounded-xl font-bold shadow-md transition-all text-sm"
+                  >
+                    <Plus size={18} />
+                    <span>Créer une annonce</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 2: DUTY SCHEDULE & EVALUATION DAYS */}
+        {activeTab === 'duty_schedule' && (
+          <div className="space-y-6">
+
+            {/* Banner info */}
+            <div className="bg-gradient-to-r from-emerald-600 to-teal-700 text-white rounded-3xl p-5 md:p-6 shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+              <div>
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-white/20 text-white font-extrabold text-xs mb-2 backdrop-blur-sm">
+                  <Sparkles size={14} />
+                  <span>Jours de Devoirs & Évaluations Officiels</span>
+                </div>
+                <h2 className="text-xl md:text-2xl font-black tracking-tight">
+                  Organisation des Devoirs par Filière & Période
+                </h2>
+                <p className="text-white/90 text-xs md:text-sm mt-1 max-w-2xl">
+                  Les classes de l'<strong>Enseignement Général</strong> sont organisées en <strong>3 Trimestres (T1, T2, T3)</strong>. 
+                  Les classes de l'<strong>Enseignement Technique & Professionnel</strong> sont organisées en <strong>2 Semestres (S1, S2)</strong>.
+                </p>
+              </div>
+
+              {canManage && (
+                <button
+                  onClick={handleOpenAddDuty}
+                  className="shrink-0 flex items-center gap-2 bg-white text-emerald-800 hover:bg-emerald-50 px-4 py-2.5 rounded-xl font-bold text-xs md:text-sm shadow-md transition-all"
+                >
+                  <Plus size={18} />
+                  <span>Ajouter un Devoir</span>
+                </button>
+              )}
+            </div>
+
+            {/* STREAM SWITCHER: GENERAL (3 Trimestres) vs TECHNIQUE (2 Semestres) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <button
+                onClick={() => setDutyStream('general')}
+                className={`p-4 md:p-5 rounded-2xl border text-left transition-all flex items-center justify-between ${
+                  dutyStream === 'general'
+                    ? 'bg-sky-50/80 border-sky-500 ring-2 ring-sky-500/20 shadow-md'
+                    : 'bg-white border-slate-200 hover:border-sky-300 hover:bg-slate-50'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className={`p-3 rounded-2xl ${dutyStream === 'general' ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                    <GraduationCap size={24} />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-sky-800 uppercase tracking-wider block">
+                      Filière Classique / Collège & Lycée
+                    </span>
+                    <h3 className="text-base md:text-lg font-black text-slate-900">
+                      Enseignement Général
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Régime pédagogique sur <strong>3 Trimestres</strong> (T1, T2, T3)
+                    </p>
+                  </div>
+                </div>
+                {dutyStream === 'general' && (
+                  <CheckCircle2 size={22} className="text-sky-600 shrink-0" />
+                )}
+              </button>
+
+              <button
+                onClick={() => setDutyStream('technique')}
+                className={`p-4 md:p-5 rounded-2xl border text-left transition-all flex items-center justify-between ${
+                  dutyStream === 'technique'
+                    ? 'bg-emerald-50/80 border-emerald-500 ring-2 ring-emerald-500/20 shadow-md'
+                    : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-slate-50'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className={`p-3 rounded-2xl ${dutyStream === 'technique' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                    <Briefcase size={24} />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider block">
+                      Filière Technique & Métiers (G, F, BT, CAP)
+                    </span>
+                    <h3 className="text-base md:text-lg font-black text-slate-900">
+                      Enseignement Technique
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Régime pédagogique sur <strong>2 Semestres</strong> (S1, S2)
+                    </p>
+                  </div>
+                </div>
+                {dutyStream === 'technique' && (
+                  <CheckCircle2 size={22} className="text-emerald-600 shrink-0" />
+                )}
+              </button>
+            </div>
+
+            {/* PERIOD TABS & FILTERS BAR */}
+            <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 bg-slate-50 p-4 rounded-3xl border border-slate-200">
+              
+              {/* Period Selector */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0 custom-scrollbar">
+                <span className="text-xs font-extrabold text-slate-500 uppercase tracking-wider shrink-0 mr-1">
+                  Période:
+                </span>
+
+                {dutyStream === 'general' ? (
+                  <>
+                    {[
+                      { id: 'T1', label: '1er Trimestre (T1)' },
+                      { id: 'T2', label: '2ème Trimestre (T2)' },
+                      { id: 'T3', label: '3ème Trimestre (T3)' },
+                    ].map(period => (
+                      <button
+                        key={period.id}
+                        onClick={() => setDutyPeriod(period.id as 'T1' | 'T2' | 'T3')}
+                        className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all whitespace-nowrap ${
+                          dutyPeriod === period.id
+                            ? 'bg-sky-600 text-white shadow-md shadow-sky-500/20 scale-105'
+                            : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {period.label}
+                      </button>
+                    ))}
+                  </>
+                ) : (
+                  <>
+                    {[
+                      { id: 'S1', label: '1er Semestre (S1)' },
+                      { id: 'S2', label: '2ème Semestre (S2)' },
+                    ].map(period => (
+                      <button
+                        key={period.id}
+                        onClick={() => setDutyPeriod(period.id as 'S1' | 'S2')}
+                        className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all whitespace-nowrap ${
+                          dutyPeriod === period.id
+                            ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/20 scale-105'
+                            : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {period.label}
+                      </button>
+                    ))}
+                  </>
+                )}
+              </div>
+
+              {/* Controls: Search & View Mode Toggle */}
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Matière, classe, prof..."
+                    value={dutySearch}
+                    onChange={(e) => setDutySearch(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium outline-none focus:border-sky-500"
+                  />
+                  {dutySearch && (
+                    <button onClick={() => setDutySearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400">
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center p-1 bg-white border border-slate-200 rounded-xl shrink-0">
+                  <button
+                    onClick={() => setDutyViewMode('weekly')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                      dutyViewMode === 'weekly'
+                        ? 'bg-slate-900 text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <CalendarDays size={14} />
+                    <span>Hebdomadaire</span>
+                  </button>
+                  <button
+                    onClick={() => setDutyViewMode('list')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                      dutyViewMode === 'list'
+                        ? 'bg-slate-900 text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <FileCheck size={14} />
+                    <span>Liste</span>
+                  </button>
+                </div>
+              </div>
+
+            </div>
+
+            {/* WEEKLY VIEW GRID */}
+            {dutyViewMode === 'weekly' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {DAYS_OF_WEEK.map((day) => {
+                  const dayDuties = filteredDutyItems.filter(d => d.dayOfWeek === day);
+
+                  return (
+                    <div 
+                      key={day}
+                      className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden flex flex-col"
+                    >
+                      {/* Day Header */}
+                      <div className={`p-4 border-b flex items-center justify-between ${
+                        dayDuties.length > 0 
+                          ? dutyStream === 'general' ? 'bg-sky-50/70 border-sky-100 text-sky-950' : 'bg-emerald-50/70 border-emerald-100 text-emerald-950'
+                          : 'bg-slate-50 border-slate-100 text-slate-700'
+                      }`}>
+                        <div className="flex items-center gap-2">
+                          <span className={`w-3 h-3 rounded-full ${
+                            dayDuties.length > 0 
+                              ? dutyStream === 'general' ? 'bg-sky-500' : 'bg-emerald-500'
+                              : 'bg-slate-300'
+                          }`} />
+                          <h3 className="font-extrabold text-base tracking-tight">{day}</h3>
+                        </div>
+                        <span className="text-xs font-bold bg-white/80 px-2.5 py-1 rounded-xl border border-slate-200/60">
+                          {dayDuties.length} devoir{dayDuties.length > 1 ? 's' : ''}
+                        </span>
+                      </div>
+
+                      {/* Day Duties Content */}
+                      <div className="p-4 space-y-3 flex-1 overflow-y-auto max-h-[420px] custom-scrollbar bg-slate-50/30">
+                        {dayDuties.length > 0 ? (
+                          dayDuties.map((duty) => (
+                            <div 
+                              key={duty.id}
+                              className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm hover:shadow-md transition-all relative group"
+                            >
+                              <div className="flex items-start justify-between gap-2 mb-2">
+                                <div>
+                                  <span className="inline-block px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white mb-1">
+                                    {duty.className}
+                                  </span>
+                                  <h4 className="font-black text-slate-900 text-sm leading-snug">
+                                    {duty.subject}
+                                  </h4>
+                                </div>
+
+                                {duty.coefficient && (
+                                  <span className="shrink-0 text-xs font-black px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 border border-amber-200">
+                                    Coeff {duty.coefficient}
+                                  </span>
+                                )}
+                              </div>
+
+                              <p className="text-xs font-bold text-sky-800 mb-2">
+                                📋 {duty.title}
+                              </p>
+
+                              <div className="space-y-1 text-[11px] font-semibold text-slate-600 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                                {duty.time && (
+                                  <div className="flex items-center gap-1.5 text-slate-700">
+                                    <Clock size={13} className="text-slate-400" />
+                                    <span>{duty.time}</span>
+                                  </div>
+                                )}
+                                {duty.location && (
+                                  <div className="flex items-center gap-1.5 text-slate-700">
+                                    <MapPin size={13} className="text-slate-400" />
+                                    <span>{duty.location}</span>
+                                  </div>
+                                )}
+                                {duty.teacher && (
+                                  <div className="flex items-center gap-1.5 text-slate-700">
+                                    <Users size={13} className="text-slate-400" />
+                                    <span>Prof. {duty.teacher}</span>
+                                  </div>
+                                )}
+                              </div>
+
+                              {duty.notes && (
+                                <p className="text-[11px] text-amber-800 bg-amber-50/70 p-2 rounded-xl border border-amber-200/60 mt-2 font-medium">
+                                  💡 {duty.notes}
+                                </p>
+                              )}
+
+                              {canManage && (
+                                <div className="pt-2 mt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                                  <button
+                                    onClick={(e) => handleOpenEditDuty(duty, e)}
+                                    className="p-1.5 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors"
+                                    title="Modifier"
+                                  >
+                                    <Edit3 size={15} />
+                                  </button>
+                                  <button
+                                    onClick={(e) => handleDeleteDuty(duty, e)}
+                                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                                    title="Supprimer"
+                                  >
+                                    <Trash2 size={15} />
+                                  </button>
+                                </div>
+                              )}
+
+                            </div>
+                          ))
+                        ) : (
+                          <div className="text-center py-8 text-slate-400 text-xs font-medium">
+                            Aucun devoir programmé pour ce jour.
+                          </div>
+                        )}
+                      </div>
+
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* DETAILED LIST VIEW */}
+            {dutyViewMode === 'list' && (
+              <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
+                <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                  <h3 className="font-extrabold text-slate-900 text-sm">
+                    Planning Complet ({filteredDutyItems.length} évaluation{filteredDutyItems.length > 1 ? 's' : ''})
+                  </h3>
+                  <span className="text-xs font-bold text-slate-500">
+                    Filière: {dutyStream === 'general' ? 'Général (3 Trimestres)' : 'Technique (2 Semestres)'} - {dutyPeriod}
+                  </span>
+                </div>
+
+                {filteredDutyItems.length > 0 ? (
+                  <div className="divide-y divide-slate-100">
+                    {filteredDutyItems.map((duty) => (
+                      <div key={duty.id} className="p-4 md:p-5 hover:bg-slate-50/80 transition-colors flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                        <div className="flex items-start gap-4">
+                          <div className={`p-3 rounded-2xl shrink-0 font-black text-center min-w-[70px] ${
+                            dutyStream === 'general' ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800'
+                          }`}>
+                            <span className="text-xs uppercase block font-extrabold">{duty.dayOfWeek}</span>
+                            <span className="text-base">{duty.className}</span>
+                          </div>
+
+                          <div>
+                            <div className="flex items-center gap-2 mb-1">
+                              <h4 className="font-extrabold text-slate-900 text-base">{duty.subject}</h4>
+                              <span className="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                                {duty.title}
+                              </span>
+                              {duty.coefficient && (
+                                <span className="px-2 py-0.5 rounded-lg text-xs font-bold bg-amber-100 text-amber-800">
+                                  Coeff {duty.coefficient}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 font-medium">
+                              {duty.time && <span>🕒 {duty.time}</span>}
+                              {duty.location && <span>📍 {duty.location}</span>}
+                              {duty.teacher && <span>👨‍🏫 Prof. {duty.teacher}</span>}
+                            </div>
+
+                            {duty.notes && (
+                              <p className="text-xs text-amber-800 bg-amber-50 p-2 rounded-xl mt-2 border border-amber-200/60">
+                                💡 {duty.notes}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {canManage && (
+                          <div className="flex items-center gap-2 self-end md:self-center">
+                            <button
+                              onClick={(e) => handleOpenEditDuty(duty, e)}
+                              className="px-3 py-1.5 bg-slate-100 hover:bg-sky-50 text-slate-600 hover:text-sky-700 rounded-xl font-bold text-xs transition-colors"
+                            >
+                              Modifier
+                            </button>
+                            <button
+                              onClick={(e) => handleDeleteDuty(duty, e)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-12 text-slate-400 text-sm font-medium">
+                    Aucun devoir répertorié pour cette sélection.
+                  </div>
+                )}
+              </div>
+            )}
+
+          </div>
+        )}
+
+      </div>
+
+      {/* MODAL ANNONCES ADD/EDIT */}
       <AnimatePresence>
         {showAddModal && (
-          <div className="fixed inset-0 z-[110] flex flex-col justify-end md:justify-center items-center p-0 md:p-4">
+          <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4">
             <motion.div 
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -705,97 +1573,79 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
             />
 
             <motion.div 
-              initial={{ y: "100%", opacity: 0 }}
+              initial={{ y: '100%', opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              exit={{ y: "100%", opacity: 0 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 220 }}
-              className="bg-white rounded-t-[2.5rem] md:rounded-3xl w-full max-w-2xl max-h-[92vh] md:max-h-[90vh] shadow-2xl relative flex flex-col overflow-hidden z-10"
+              exit={{ y: '100%', opacity: 0 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+              className="bg-white rounded-t-[32px] sm:rounded-3xl max-w-2xl w-full max-h-[92vh] sm:max-h-[90vh] shadow-2xl relative z-10 overflow-hidden flex flex-col border-t sm:border border-slate-100"
             >
-              {/* Top Handle for mobile dragging */}
-              <motion.div 
-                drag="y"
-                dragConstraints={{ top: 0, bottom: 0 }}
-                dragElastic={0.1}
-                onDragEnd={(e, info) => {
-                  if (info.offset.y > 100 || info.velocity.y > 300) {
-                    setShowAddModal(false);
-                  }
-                }}
-                className="w-full flex justify-center py-3.5 md:hidden shrink-0 cursor-grab active:cursor-grabbing"
-              >
-                <div className="w-12 h-1.5 bg-slate-200 rounded-full pointer-events-none" />
-              </motion.div>
-
-              {/* Scrollable Form Content wrapper */}
-              <div className="p-6 md:p-8 pt-2 md:pt-8 overflow-y-auto custom-scrollbar flex-1">
-                {/* Modal Header */}
-                <div className="flex justify-between items-center pb-4 border-b border-slate-100 mb-6">
+              {/* Header */}
+              <div className="bg-slate-900 text-white p-5 sm:p-6 flex flex-col justify-between">
+                <div className="w-12 h-1.5 bg-white/30 rounded-full mx-auto mb-3 sm:hidden shrink-0" />
+                <div className="flex justify-between items-center w-full">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center font-bold">
-                      <Bell size={20} />
+                    <div className="p-2.5 bg-white/10 rounded-2xl">
+                      <Megaphone size={22} className="text-sky-400" />
                     </div>
                     <div>
-                      <h2 className="text-base xs:text-lg sm:text-xl font-bold text-slate-800 whitespace-nowrap">
+                      <h3 className="text-lg font-bold">
                         {editingAnnouncement ? 'Modifier l\'Annonce' : 'Nouvelle Annonce Scolaire'}
-                      </h2>
-                      <p className="text-xs text-slate-400">
-                        Visibilité immédiate pour les élèves, parents et professeurs.
-                      </p>
+                      </h3>
+                      <p className="text-xs text-slate-400">Diffusion aux élèves, professeurs et parents</p>
                     </div>
                   </div>
-
-                  <button
+                  <button 
                     type="button"
                     onClick={() => setShowAddModal(false)}
-                    className="p-2 text-slate-400 hover:text-slate-700 rounded-full bg-slate-100 transition-colors"
+                    className="text-slate-400 hover:text-white p-2 rounded-xl hover:bg-white/10 transition-colors"
                   >
                     <X size={20} />
                   </button>
                 </div>
+              </div>
 
-                {/* Form */}
+              {/* Form Body */}
+              <div className="p-6 overflow-y-auto custom-scrollbar flex-1">
                 <form onSubmit={handleSubmit} className="space-y-4">
                   
                   {/* Title */}
                   <div>
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
-                      Titre de l'événement / Annonce *
+                      Titre de l'Annonce *
                     </label>
                     <input 
                       type="text" 
                       required
-                      placeholder="ex: Remise des bulletins, Composition BEPC, Sortie musée..."
+                      placeholder="ex: Convocation Examen Blanc 3ème & Terminale"
                       value={formData.title}
                       onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                      className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 outline-none transition-all"
+                      className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 focus:border-sky-500 outline-none"
                     />
                   </div>
 
-                  {/* Category & Audience */}
+                  {/* Category & Target Audience */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
-                        Catégorie
+                        Catégorie *
                       </label>
                       <CustomSelect
                         value={formData.category}
                         onChange={(val) => setFormData({ ...formData, category: val as Announcement['category'] })}
-                        placeholder="Sélectionner la catégorie"
-                        className="bg-slate-50 border border-slate-200 rounded-2xl focus:border-sky-500 focus:bg-white text-sm"
                         items={CATEGORY_OPTIONS}
+                        className="!bg-white !border-slate-200 focus:!border-sky-500 !rounded-2xl font-semibold text-slate-800 text-sm shadow-2xs"
                       />
                     </div>
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
-                        Public Cible
+                        Cible / Audience *
                       </label>
                       <CustomSelect
                         value={formData.targetAudience}
                         onChange={(val) => setFormData({ ...formData, targetAudience: val })}
-                        placeholder="Sélectionner le public cible"
-                        className="bg-slate-50 border border-slate-200 rounded-2xl focus:border-sky-500 focus:bg-white text-sm"
                         items={TARGET_AUDIENCE_OPTIONS}
+                        className="!bg-white !border-slate-200 focus:!border-sky-500 !rounded-2xl font-semibold text-slate-800 text-sm shadow-2xs"
                       />
                     </div>
                   </div>
@@ -872,7 +1722,7 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
                     />
                   </div>
 
-                  {/* Switches: Urgent & Pinned */}
+                  {/* Switches */}
                   <div className="flex flex-wrap gap-6 pt-2">
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input 
@@ -912,7 +1762,7 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
                       type="submit"
                       className="flex-1 py-3.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl shadow-lg shadow-sky-500/20 transition-all"
                     >
-                      {editingAnnouncement ? 'Enregistrer les modifications' : 'Publier l\'annonce'}
+                      {editingAnnouncement ? 'Enregistrer' : 'Publier l\'annonce'}
                     </button>
                   </div>
 
@@ -923,7 +1773,256 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
         )}
       </AnimatePresence>
 
-      {/* Delete Confirmation Modal */}
+      {/* MODAL DUTY SCHEDULE ADD/EDIT */}
+      <AnimatePresence>
+        {showDutyModal && (
+          <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
+              onClick={() => setShowDutyModal(false)}
+            />
+
+            <motion.div 
+              initial={{ y: '100%', opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: '100%', opacity: 0 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+              className="bg-white rounded-t-[32px] sm:rounded-3xl max-w-xl w-full max-h-[92vh] sm:max-h-[90vh] shadow-2xl relative z-10 overflow-hidden flex flex-col border-t sm:border border-slate-100"
+            >
+              {/* Header */}
+              <div className="bg-emerald-950 text-white p-5 sm:p-6 flex flex-col justify-between">
+                <div className="w-12 h-1.5 bg-white/30 rounded-full mx-auto mb-3 sm:hidden shrink-0" />
+                <div className="flex justify-between items-center w-full">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 bg-emerald-500/20 rounded-2xl">
+                      <CalendarDays size={22} className="text-emerald-400" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-bold">
+                        {editingDutyItem ? 'Modifier le Devoir' : 'Programmer un Devoir'}
+                      </h3>
+                      <p className="text-xs text-emerald-300">Emploi du temps des évaluations</p>
+                    </div>
+                  </div>
+                  <button 
+                    type="button"
+                    onClick={() => setShowDutyModal(false)}
+                    className="text-slate-400 hover:text-white p-2 rounded-xl hover:bg-white/10 transition-colors"
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Form Body */}
+              <div className="p-6 overflow-y-auto custom-scrollbar flex-1">
+                <form onSubmit={handleSubmitDuty} className="space-y-4">
+
+                  {/* Stream & Period Selector */}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                        Filière Pédagogique *
+                      </label>
+                      <CustomSelect
+                        value={dutyFormData.stream}
+                        onChange={(val) => {
+                          const streamVal = val as 'general' | 'technique';
+                          setDutyFormData({
+                            ...dutyFormData,
+                            stream: streamVal,
+                            period: streamVal === 'general' ? 'T1' : 'S1'
+                          });
+                        }}
+                        items={[
+                          { label: 'Général (3 Trimestres)', value: 'general' },
+                          { label: 'Technique (2 Semestres)', value: 'technique' }
+                        ]}
+                        className="!bg-white !border-slate-200 focus:!border-emerald-500 !rounded-2xl font-bold text-slate-800 text-sm shadow-2xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                        Période *
+                      </label>
+                      <CustomSelect
+                        value={dutyFormData.period}
+                        onChange={(val) => setDutyFormData({ ...dutyFormData, period: val as any })}
+                        items={dutyFormData.stream === 'general' ? [
+                          { label: '1er Trimestre (T1)', value: 'T1' },
+                          { label: '2ème Trimestre (T2)', value: 'T2' },
+                          { label: '3ème Trimestre (T3)', value: 'T3' }
+                        ] : [
+                          { label: '1er Semestre (S1)', value: 'S1' },
+                          { label: '2ème Semestre (S2)', value: 'S2' }
+                        ]}
+                        className="!bg-white !border-slate-200 focus:!border-emerald-500 !rounded-2xl font-bold text-slate-800 text-sm shadow-2xs"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Day of Week & Target Class */}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                        Jour de la Semaine *
+                      </label>
+                      <CustomSelect
+                        value={dutyFormData.dayOfWeek}
+                        onChange={(val) => setDutyFormData({ ...dutyFormData, dayOfWeek: val as any })}
+                        items={DAYS_OF_WEEK.map(day => ({ label: day, value: day }))}
+                        className="!bg-white !border-slate-200 focus:!border-emerald-500 !rounded-2xl font-bold text-slate-800 text-sm shadow-2xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                        Classe / Niveau *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="ex: 3ème, Terminale D, 1ère G2"
+                        value={dutyFormData.className}
+                        onChange={(e) => setDutyFormData({ ...dutyFormData, className: e.target.value })}
+                        className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Subject & Title */}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                        Matière / Discipline *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="ex: Mathématiques, Comptabilité"
+                        value={dutyFormData.subject}
+                        onChange={(e) => setDutyFormData({ ...dutyFormData, subject: e.target.value })}
+                        className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 outline-none focus:border-emerald-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                        Titre / Type d'Évaluation *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="ex: Devoir Surveillé N°1"
+                        value={dutyFormData.title}
+                        onChange={(e) => setDutyFormData({ ...dutyFormData, title: e.target.value })}
+                        className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Time & Coefficient */}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                        Horaire (ex: 08h00 - 10h00)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="08h00 - 10h00"
+                        value={dutyFormData.time}
+                        onChange={(e) => setDutyFormData({ ...dutyFormData, time: e.target.value })}
+                        className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 outline-none focus:border-emerald-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                        Coefficient
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={10}
+                        value={dutyFormData.coefficient || 2}
+                        onChange={(e) => setDutyFormData({ ...dutyFormData, coefficient: Number(e.target.value) })}
+                        className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Location & Teacher */}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                        Lieu / Salle
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="ex: Salle 12, Amphi A"
+                        value={dutyFormData.location}
+                        onChange={(e) => setDutyFormData({ ...dutyFormData, location: e.target.value })}
+                        className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 outline-none focus:border-emerald-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                        Nom du Professeur
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="ex: M. KOUASSI"
+                        value={dutyFormData.teacher}
+                        onChange={(e) => setDutyFormData({ ...dutyFormData, teacher: e.target.value })}
+                        className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Instructions */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                      Instructions / Consignes particulières
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="ex: Calculatrice scientifique autorisée, Blouse obligatoire..."
+                      value={dutyFormData.notes}
+                      onChange={(e) => setDutyFormData({ ...dutyFormData, notes: e.target.value })}
+                      className="w-full px-4 py-3 rounded-2xl border border-slate-200 font-medium text-slate-800 outline-none focus:border-emerald-500"
+                    />
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="pt-4 flex gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setShowDutyModal(false)}
+                      className="flex-1 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-2xl transition-colors"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="submit"
+                      className="flex-1 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-lg shadow-emerald-500/20 transition-all"
+                    >
+                      {editingDutyItem ? 'Enregistrer' : 'Ajouter le devoir'}
+                    </button>
+                  </div>
+
+                </form>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Delete Announcement Modal */}
       <AnimatePresence>
         {announcementToDelete && (
           <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
@@ -947,7 +2046,7 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
                 Supprimer cette annonce ?
               </h3>
               <p className="text-slate-600 text-sm mb-6">
-                Voulez-vous vraiment supprimer l'annonce <strong className="text-slate-800">"{announcementToDelete.title}"</strong> ? Cette action est irréversible.
+                Voulez-vous vraiment supprimer l'annonce <strong className="text-slate-800">"{announcementToDelete.title}"</strong> ?
               </p>
               <div className="flex gap-3">
                 <button
@@ -960,6 +2059,53 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
                 <button
                   type="button"
                   onClick={confirmDelete}
+                  className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-2xl shadow-lg shadow-rose-500/20 transition-all text-sm"
+                >
+                  Oui, supprimer
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Delete Duty Schedule Item Modal */}
+      <AnimatePresence>
+        {dutyToDelete && (
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
+              onClick={() => setDutyToDelete(null)}
+            />
+            <motion.div 
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl relative z-10 border border-slate-100 text-center"
+            >
+              <div className="w-14 h-14 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                <Trash2 size={28} />
+              </div>
+              <h3 className="text-xl font-extrabold text-slate-900 mb-2">
+                Supprimer ce devoir programmé ?
+              </h3>
+              <p className="text-slate-600 text-sm mb-6">
+                Voulez-vous vraiment retirer l'évaluation <strong className="text-slate-800">"{dutyToDelete.subject} - {dutyToDelete.title}"</strong> du planning ?
+              </p>
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setDutyToDelete(null)}
+                  className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-2xl transition-colors text-sm"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmDeleteDuty}
                   className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-2xl shadow-lg shadow-rose-500/20 transition-all text-sm"
                 >
                   Oui, supprimer

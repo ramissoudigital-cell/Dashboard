@@ -662,7 +662,7 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
           <html lang="fr">
             <head>
               <meta charset="utf-8">
-              <title>${title} - Collège Fatoumaba</title>
+              <title>${title} - Dashboard</title>
               <script src="https://cdn.tailwindcss.com"></script>
               <style>
                 * {
@@ -767,7 +767,7 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
                   </div>
                 </div>
                 <div class="text-right text-[11px] text-slate-700 space-y-0.5">
-                  <p class="font-black uppercase text-slate-900 text-xs">COLLEGE FATOUMABA</p>
+                  <p class="font-black uppercase text-slate-900 text-xs">DASHBOARD</p>
                   <p>Yopougon Niangon Sud Carrefour Centre Social</p>
                   <p>Tél : 27 23 45 61 11 / 05 05 96 70 80 / 07 07 50 12 99</p>
                   <p>Email : zangabeh@gmail.com • 31 BP 144 Abidjan 31</p>
@@ -779,7 +779,7 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
 
               <!-- FOOTER STAMP -->
               <div class="mt-8 pt-4 border-t border-slate-300 flex justify-between items-center text-xs">
-                <p class="italic text-slate-500">Document certifié conforme par la Direction des Études du Collège Fatoumaba.</p>
+                <p class="italic text-slate-500">Document certifié conforme par la Direction des Études du Dashboard.</p>
                 <div class="text-center flex-1 mx-6 px-4" style="text-align: center !important; flex: 1 !important;">
                   <span style="display: block !important; font-size: 8px !important; font-weight: bold !important; text-transform: uppercase !important; letter-spacing: 0.15em !important; color: #4f46e5 !important; margin-bottom: 2px !important;">Notre Devise</span>
                   <span style="display: block !important; font-size: 13px !important; font-weight: 900 !important; font-style: italic !important; color: #1e293b !important; letter-spacing: 0.05em !important;">" Discipline • Travail • Succès "</span>

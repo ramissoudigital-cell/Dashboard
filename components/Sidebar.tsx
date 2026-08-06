@@ -42,7 +42,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ activePage, onNavigate, userRo
       ...(userLevel && userLevel >= 1 ? [{ id: 'bureau_delegues', label: "Bureau des délégués", icon: <Award size={20} /> }] : []),
       ...(userLevel && userLevel >= 1 ? [{ id: 'bureau_parents', label: "Parents d'élèves (APE)", icon: <HeartHandshake size={20} /> }] : []),
       ...(userLevel && userLevel >= 1 ? [{ id: 'classes', label: 'Classes', icon: <BookOpen size={20} /> }] : []),
-      { id: 'mediatheque', label: 'Médiathèque', icon: <BookOpen size={20} /> },
       ...(userLevel && userLevel >= 1 ? [{ id: 'livret_scolaire', label: 'Livret Scolaire', icon: <FileText size={20} /> }] : []),
       ...(userLevel && userLevel >= 1 ? [{ id: 'fiche_identification', label: "Fiche d'identification", icon: <UserCheck size={20} /> }] : []),
       { id: 'schedule', label: 'Planning', icon: <Calendar size={20} /> },

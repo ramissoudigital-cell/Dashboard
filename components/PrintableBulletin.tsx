@@ -4,6 +4,7 @@ import { getSubjectCoef } from './TransactionList';
 import { Printer, X, Download, FileText, CheckCircle2 } from 'lucide-react';
 import { getClassPrincipalTeacherSignature } from '../src/utils/teacherUtils';
 import { getTeacherForSubject } from './SchedulePage';
+import { getAutoAppreciation } from '../src/utils/bulletinUtils';
 
 interface PrintableBulletinProps {
   currentUser?: any;
@@ -106,8 +107,8 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
 
   // Retrieve class-level signature if available
   const classPPInfo = getClassPrincipalTeacherSignature(student?.class);
-  const effectiveTeacherSig = teacherSignature || student?.teacherSignature || classPPInfo.signature;
-  const effectiveTeacherName = principalTeacherName || student?.mainTeacherName || classPPInfo.teacherName;
+  const effectiveTeacherSig = teacherSignature === "" || student?.teacherSignature === "" ? "" : (teacherSignature || student?.teacherSignature || classPPInfo.signature);
+  const effectiveTeacherName = principalTeacherName === "" || student?.mainTeacherName === "" ? "" : (principalTeacherName || student?.mainTeacherName || classPPInfo.teacherName);
   const effectiveIsSigned = isSignedByTeacher || Boolean(effectiveTeacherSig);
 
   const isDistinctionChecked = (distKey: string) => {
@@ -321,7 +322,7 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
                   <img src="/logo.png" alt="Logo" className="w-12 h-12 object-contain" />
                 </div>
                 <div className="text-[9px] font-bold leading-snug">
-                  <p className="text-[10.5px] font-extrabold uppercase">COLLEGE FATOUMABA</p>
+                  <p className="text-[10.5px] font-extrabold uppercase">COLLÈGE FAOUMMABA</p>
                   <p>Yopougon Niangon Sud Carrefour</p>
                   <p>Tél: 27 23 45 61 11 / 05 05 96 70 80</p>
                   <p>zangabeh@gmail.com • 31 BP 144 Abidjan 31</p>
@@ -683,7 +684,7 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
                 {/* Handwritten Cursive Red Comment */}
                 <div className="my-auto py-2">
                   <span className="text-red-500 font-serif italic text-xl font-bold tracking-wide transform -rotate-2 inline-block">
-                    {selectedAppreciation || (avgNum >= 16 ? 'Très bien' : avgNum >= 14 ? 'Bien' : avgNum >= 12 ? 'Assez bien' : avgNum >= 10 ? 'Passable' : 'Efforts requis')}
+                    {selectedAppreciation || getAutoAppreciation(avgNum)}
                   </span>
                 </div>
 
@@ -750,7 +751,7 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
                 </div>
 
                 <div>
-                  <p className="font-black text-[10px] uppercase text-slate-900">{directorName || 'M, SEIDOU OUATTARA'}</p>
+                  <p className="font-black text-[10px] uppercase text-slate-900">{directorName === "" ? "" : (directorName || 'M, SEIDOU OUATTARA')}</p>
                 </div>
               </div>
 
@@ -764,7 +765,7 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
           
           <div className="w-full shrink-0 print:flex print:visible pb-4 pt-4">
             <div className="w-full text-center border-t-[1.5px] border-black pt-1.5 max-w-[95%] mx-auto">
-              <p className="uppercase tracking-widest font-black text-slate-800 text-[10px]">AVEC FATOUMABA, VOLEZ VERS LE SUCCES !</p>
+              <p className="uppercase tracking-widest font-black text-slate-800 text-[10px]">AVEC COLLÈGE FAOUMMABA, VOLEZ VERS LE SUCCÈS !</p>
               <p className="italic font-normal text-slate-600 text-[8.5px] mt-0.5">Bulletin Informatisé. Aucun duplicata ne sera délivré.</p>
             </div>
           </div>

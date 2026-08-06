@@ -389,9 +389,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
           {/* Logo & Name */}
           <div className="flex items-center gap-4 mb-8 md:mb-12 relative z-10">
              <div className="w-12 h-12 md:w-16 md:h-16 rounded-[16px] md:rounded-[20px] bg-white flex items-center justify-center shadow-sm overflow-hidden p-1.5 md:p-2">
-               <img src="/logo.png" alt="Collège Fatoumaba Logo" className="w-full h-full object-contain" onError={(e) => { e.currentTarget.src = 'https://ui-avatars.com/api/?name=CF&background=random'; }} />
+               <img src="/logo.png" alt="Dashboard Logo" className="w-full h-full object-contain" onError={(e) => { e.currentTarget.src = 'https://ui-avatars.com/api/?name=CF&background=random'; }} />
              </div>
-             <span className="text-[18px] md:text-[20px] font-bold text-white">Collège Fatoumaba</span>
+             <span className="text-[18px] md:text-[20px] font-bold text-white">Dashboard</span>
           </div>
           
           {/* Headings */}
@@ -444,9 +444,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
         <div className="md:hidden w-full flex items-center justify-center pt-10 pb-8 px-6 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-[12px] bg-white flex items-center justify-center shadow-sm overflow-hidden p-1.5">
-              <img src="/logo.png" alt="Collège Fatoumaba Logo" className="w-full h-full object-contain" onError={(e) => { e.currentTarget.src = 'https://ui-avatars.com/api/?name=CF&background=random'; }} />
+              <img src="/logo.png" alt="Dashboard Logo" className="w-full h-full object-contain" onError={(e) => { e.currentTarget.src = 'https://ui-avatars.com/api/?name=CF&background=random'; }} />
             </div>
-            <span className="text-[22px] font-bold text-white tracking-wide">Collège Fatoumaba</span>
+            <span className="text-[22px] font-bold text-white tracking-wide">Dashboard</span>
           </div>
         </div>
 
@@ -1386,24 +1386,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                 )}
               </button>
 
-              {/* Direct Access / Guest Entrance Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  onLogin({
-                    id: 'direct-access-user',
-                    name: 'M. Traoré (Directeur - Accès Direct)',
-                    role: 'director',
-                    accessLevel: 5,
-                    email: 'admin@ecole.com',
-                    section: userSection || 'Secondaire'
-                  });
-                }}
-                className="w-full mt-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-[20px] py-[16px] px-4 flex items-center justify-center gap-2.5 font-bold text-[14px] shadow-lg shadow-emerald-600/20 transition-all transform active:scale-[0.99] cursor-pointer"
-              >
-                <Crown className="w-5 h-5 text-amber-300 shrink-0" />
-                <span>Accéder directement sans connexion</span>
-              </button>
+              {/* Direct Access / Guest Entrance Button removed as requested */}
             </form>
 
             {/* Divider */}

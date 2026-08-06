@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Users, Printer, Search, Plus, Phone, Mail, GraduationCap, MapPin, 
   Calendar, BookOpen, ShieldCheck, Edit3, Trash2, X, Check, 
   Sparkles, Award, ExternalLink, Filter, MessageSquare, ArrowLeft,
-  Building2, ChevronRight, Lock
+  Building2, ChevronRight, Lock, ChevronDown
 } from 'lucide-react';
 import { User, Teacher } from '../types';
 
@@ -67,6 +68,22 @@ export const ResponsablesUPPage: React.FC<ResponsablesUPPageProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingResponsable, setEditingResponsable] = useState<ResponsableUP | null>(null);
+  const [isSubjectDropdownOpen, setIsSubjectDropdownOpen] = useState(false);
+  const [isRoleDropdownOpen, setIsRoleDropdownOpen] = useState(false);
+
+  useEffect(() => {
+    if (isModalOpen) {
+      window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: true } }));
+      window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: true } }));
+    } else {
+      window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: false } }));
+      window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: false } }));
+    }
+    return () => {
+      window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: false } }));
+      window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: false } }));
+    };
+  }, [isModalOpen]);
 
   // Form State
   const [formData, setFormData] = useState<Partial<ResponsableUP>>({
@@ -74,7 +91,7 @@ export const ResponsablesUPPage: React.FC<ResponsablesUPPageProps> = ({
     gender: 'M',
     subject: 'Mathématiques',
     roleUP: 'Coordonnateur Principal',
-    school: 'Collège Fatoumaba',
+    school: 'Dashboard',
     zone: 'Zone Pédagogique Abidjan-Sud',
     drena: 'DRENA Abidjan 2',
     phone: '',
@@ -106,7 +123,7 @@ export const ResponsablesUPPage: React.FC<ResponsablesUPPageProps> = ({
       gender: 'M',
       subject: selectedSubject || 'Mathématiques',
       roleUP: 'Coordonnateur Principal',
-      school: 'Collège Fatoumaba',
+      school: 'Dashboard',
       zone: 'Zone Pédagogique Abidjan-Sud',
       drena: 'DRENA Abidjan 2',
       phone: '',
@@ -148,7 +165,7 @@ export const ResponsablesUPPage: React.FC<ResponsablesUPPageProps> = ({
         gender: formData.gender || 'M',
         subject: formData.subject || 'Mathématiques',
         roleUP: formData.roleUP || 'Coordonnateur Principal',
-        school: formData.school || 'Collège Fatoumaba',
+        school: formData.school || 'Dashboard',
         zone: formData.zone || 'Zone Pédagogique Abidjan-Sud',
         drena: formData.drena || 'DRENA Abidjan 2',
         phone: formData.phone || '+225 07 00 00 00 00',
@@ -229,7 +246,7 @@ export const ResponsablesUPPage: React.FC<ResponsablesUPPageProps> = ({
                   </div>
                 </div>
                 <div class="text-right text-[11px] text-slate-700 space-y-0.5">
-                  <p class="font-black uppercase text-slate-900 text-xs">COLLEGE FATOUMABA</p>
+                  <p class="font-black uppercase text-slate-900 text-xs">DASHBOARD</p>
                   <p>Yopougon Niangon Sud Carrefour</p>
                   <p>Tél : 27 23 45 61 11 / 05 05 96 70 80</p>
                 </div>
@@ -273,7 +290,7 @@ export const ResponsablesUPPage: React.FC<ResponsablesUPPageProps> = ({
 
               <!-- Footer Stamp -->
               <div class="mt-8 pt-4 border-t border-slate-300 flex justify-between items-center text-xs">
-                <p class="italic text-slate-500">Document officiel édité par la Direction des Études du Collège Fatoumaba.</p>
+                <p class="italic text-slate-500">Document officiel édité par la Direction des Études du Dashboard.</p>
                 <div class="text-right">
                   <p class="font-bold text-slate-900">Le Directeur des Études</p>
                   <p class="font-black text-slate-900 uppercase">M. SEIDOU OUATTARA</p>
@@ -540,173 +557,280 @@ export const ResponsablesUPPage: React.FC<ResponsablesUPPageProps> = ({
       </div>
 
       {/* ADD / EDIT MODAL */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-100 p-6 md:p-8 animate-in fade-in zoom-in duration-200">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
-              <div className="flex items-center gap-2">
-                <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center font-bold">
-                  <Award size={20} />
-                </div>
-                <div>
-                  <h2 className="text-lg font-extrabold text-slate-900">
-                    {editingResponsable ? 'Modifier le Responsable UP' : 'Nouveau Responsable UP'}
-                  </h2>
-                  <p className="text-xs font-semibold text-slate-500">Unité Pédagogique Régionale</p>
-                </div>
-              </div>
+      <AnimatePresence>
+        {isModalOpen && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setIsModalOpen(false);
+                setIsSubjectDropdownOpen(false);
+                setIsRoleDropdownOpen(false);
+              }
+            }}
+          >
+            <motion.div 
+              initial={{ y: '100%', opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: '100%', opacity: 0 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+              className="bg-white rounded-t-[32px] sm:rounded-3xl max-w-lg w-full max-h-[92vh] sm:max-h-[90vh] overflow-y-auto shadow-2xl border-t sm:border border-slate-100 p-6 md:p-8 custom-scrollbar"
+            >
+              {/* Mobile Bottom Sheet Handle */}
+              <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-4 sm:hidden"></div>
 
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSave} className="space-y-4 text-xs md:text-sm">
-              <div>
-                <label className="block text-xs font-extrabold text-slate-700 mb-1">Nom complet *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ex: M. Kouassi Jean-Baptiste"
-                  value={formData.name || ''}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-none font-semibold text-slate-800"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Matière / Discipline *</label>
-                  <select
-                    value={formData.subject || 'Mathématiques'}
-                    onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                  >
-                    {SUBJECTS_LIST.map(sub => (
-                      <option key={sub} value={sub}>{sub}</option>
-                    ))}
-                  </select>
+              <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
+                <div className="flex items-center gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center font-bold">
+                    <Award size={20} />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-extrabold text-slate-900">
+                      {editingResponsable ? 'Modifier le Responsable UP' : 'Nouveau Responsable UP'}
+                    </h2>
+                    <p className="text-xs font-semibold text-slate-500">Unité Pédagogique Régionale</p>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Rôle dans l'UP</label>
-                  <select
-                    value={formData.roleUP || 'Coordonnateur Principal'}
-                    onChange={(e) => setFormData({ ...formData, roleUP: e.target.value as any })}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                  >
-                    <option value="Coordonnateur Principal">Coordonnateur Principal</option>
-                    <option value="Animateur UP">Animateur UP</option>
-                    <option value="Rapporteur Général">Rapporteur Général</option>
-                    <option value="Membre du Bureau">Membre du Bureau</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-extrabold text-slate-700 mb-1">Établissement d'attache *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ex: Collège Fatoumaba"
-                  value={formData.school || ''}
-                  onChange={(e) => setFormData({ ...formData, school: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Zone Pédagogique</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: Zone Abidjan-Sud"
-                    value={formData.zone || ''}
-                    onChange={(e) => setFormData({ ...formData, zone: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">DRENA / Direction</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: DRENA Abidjan 2"
-                    value={formData.drena || ''}
-                    onChange={(e) => setFormData({ ...formData, drena: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Téléphone</label>
-                  <input
-                    type="text"
-                    placeholder="+225 07 00 00 00 00"
-                    value={formData.phone || ''}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Email</label>
-                  <input
-                    type="email"
-                    placeholder="exemple@education.ci"
-                    value={formData.email || ''}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-extrabold text-slate-700 mb-1">Prochain regroupement / Date</label>
-                <input
-                  type="text"
-                  placeholder="Ex: 20 Novembre 2026"
-                  value={formData.nextMeetingDate || ''}
-                  onChange={(e) => setFormData({ ...formData, nextMeetingDate: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-extrabold text-slate-700 mb-1">Ordre du jour / Thème UP</label>
-                <input
-                  type="text"
-                  placeholder="Ex: Harmonisation des sujets de devoirs communs"
-                  value={formData.nextMeetingTopic || ''}
-                  onChange={(e) => setFormData({ ...formData, nextMeetingTopic: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
-                />
-              </div>
-
-              <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 mt-6">
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-5 py-2.5 text-slate-600 hover:bg-slate-100 rounded-xl font-bold"
+                  onClick={() => {
+                    setIsModalOpen(false);
+                    setIsSubjectDropdownOpen(false);
+                    setIsRoleDropdownOpen(false);
+                  }}
+                  className="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
                 >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  className="px-6 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-extrabold shadow-md shadow-sky-500/20"
-                >
-                  {editingResponsable ? 'Enregistrer les modifications' : 'Ajouter le responsable'}
+                  <X size={20} />
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+
+              <form onSubmit={handleSave} className="space-y-4 text-xs md:text-sm">
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Nom complet *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: M. Kouassi Jean-Baptiste"
+                    value={formData.name || ''}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-none font-semibold text-slate-800 transition-all"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* MATIERE DROPDOWN */}
+                  <div className="relative">
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">Matière / Discipline *</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsSubjectDropdownOpen(!isSubjectDropdownOpen);
+                        setIsRoleDropdownOpen(false);
+                      }}
+                      className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 hover:bg-white focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-none font-extrabold text-slate-800 flex items-center justify-between transition-all cursor-pointer text-xs sm:text-sm"
+                    >
+                      <div className="flex items-center gap-2 truncate">
+                        <BookOpen size={15} className="text-sky-600 shrink-0" />
+                        <span className="truncate">{formData.subject || 'Mathématiques'}</span>
+                      </div>
+                      <ChevronDown size={16} className={`text-slate-400 transition-transform duration-200 ${isSubjectDropdownOpen ? 'rotate-180 text-sky-600' : ''}`} />
+                    </button>
+
+                    {isSubjectDropdownOpen && (
+                      <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white rounded-2xl shadow-xl border border-slate-200/80 p-1.5 space-y-1 max-h-52 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-150 custom-scrollbar">
+                        {SUBJECTS_LIST.map(sub => {
+                          const isSel = formData.subject === sub;
+                          return (
+                            <button
+                              key={sub}
+                              type="button"
+                              onClick={() => {
+                                setFormData({ ...formData, subject: sub });
+                                setIsSubjectDropdownOpen(false);
+                              }}
+                              className={`w-full text-left px-3.5 py-2 rounded-xl font-bold text-xs flex items-center justify-between transition-all cursor-pointer ${
+                                isSel 
+                                  ? 'bg-sky-50 text-sky-700 font-extrabold border border-sky-100' 
+                                  : 'text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2">
+                                <span className={`w-2 h-2 rounded-full ${isSel ? 'bg-sky-500' : 'bg-slate-300'}`}></span>
+                                <span>{sub}</span>
+                              </div>
+                              {isSel && <Check size={14} className="text-sky-600" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* ROLE DROPDOWN */}
+                  <div className="relative">
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">Rôle dans l'UP</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsRoleDropdownOpen(!isRoleDropdownOpen);
+                        setIsSubjectDropdownOpen(false);
+                      }}
+                      className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 hover:bg-white focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-none font-extrabold text-slate-800 flex items-center justify-between transition-all cursor-pointer text-xs sm:text-sm"
+                    >
+                      <div className="flex items-center gap-2 truncate">
+                        <Award size={15} className="text-sky-600 shrink-0" />
+                        <span className="truncate">{formData.roleUP || 'Coordonnateur Principal'}</span>
+                      </div>
+                      <ChevronDown size={16} className={`text-slate-400 transition-transform duration-200 ${isRoleDropdownOpen ? 'rotate-180 text-sky-600' : ''}`} />
+                    </button>
+
+                    {isRoleDropdownOpen && (
+                      <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white rounded-2xl shadow-xl border border-slate-200/80 p-1.5 space-y-1 max-h-52 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-150 custom-scrollbar">
+                        {[
+                          'Coordonnateur Principal',
+                          'Animateur UP',
+                          'Rapporteur Général',
+                          'Membre du Bureau'
+                        ].map(role => {
+                          const isSel = formData.roleUP === role;
+                          return (
+                            <button
+                              key={role}
+                              type="button"
+                              onClick={() => {
+                                setFormData({ ...formData, roleUP: role as any });
+                                setIsRoleDropdownOpen(false);
+                              }}
+                              className={`w-full text-left px-3.5 py-2 rounded-xl font-bold text-xs flex items-center justify-between transition-all cursor-pointer ${
+                                isSel 
+                                  ? 'bg-sky-50 text-sky-700 font-extrabold border border-sky-100' 
+                                  : 'text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2">
+                                <span className={`w-2 h-2 rounded-full ${isSel ? 'bg-sky-500' : 'bg-slate-300'}`}></span>
+                                <span>{role}</span>
+                              </div>
+                              {isSel && <Check size={14} className="text-sky-600" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Établissement d'attache *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: Dashboard"
+                    value={formData.school || ''}
+                    onChange={(e) => setFormData({ ...formData, school: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">Zone Pédagogique</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Zone Abidjan-Sud"
+                      value={formData.zone || ''}
+                      onChange={(e) => setFormData({ ...formData, zone: e.target.value })}
+                      className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">DRENA / Direction</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: DRENA Abidjan 2"
+                      value={formData.drena || ''}
+                      onChange={(e) => setFormData({ ...formData, drena: e.target.value })}
+                      className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">Téléphone</label>
+                    <input
+                      type="text"
+                      placeholder="+225 07 00 00 00 00"
+                      value={formData.phone || ''}
+                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                      className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">Email</label>
+                    <input
+                      type="email"
+                      placeholder="exemple@education.ci"
+                      value={formData.email || ''}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Prochain regroupement / Date</label>
+                  <input
+                    type="text"
+                    placeholder="Ex: 20 Novembre 2026"
+                    value={formData.nextMeetingDate || ''}
+                    onChange={(e) => setFormData({ ...formData, nextMeetingDate: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1">Ordre du jour / Thème UP</label>
+                  <input
+                    type="text"
+                    placeholder="Ex: Harmonisation des sujets de devoirs communs"
+                    value={formData.nextMeetingTopic || ''}
+                    onChange={(e) => setFormData({ ...formData, nextMeetingTopic: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 outline-none font-semibold text-slate-800 transition-all"
+                  />
+                </div>
+
+                <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 mt-6">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsModalOpen(false);
+                      setIsSubjectDropdownOpen(false);
+                      setIsRoleDropdownOpen(false);
+                    }}
+                    className="px-5 py-2.5 text-slate-600 hover:bg-slate-100 rounded-xl font-bold transition-colors cursor-pointer"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-6 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-extrabold shadow-md shadow-sky-500/20 transition-all cursor-pointer"
+                  >
+                    {editingResponsable ? 'Enregistrer les modifications' : 'Ajouter le responsable'}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       </main>
     </div>
   );

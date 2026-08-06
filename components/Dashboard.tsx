@@ -12,10 +12,13 @@ import WalletDashboard from './WalletDashboard';
 import { StudentSuppliesModal } from './StudentSuppliesModal';
 import { StudentCursusModal } from './StudentCursusModal';
 import { PrintableBulletin } from './PrintableBulletin';
+import { PrintableLivret } from './PrintableLivret';
 import { Search, HelpCircle, Clock, CheckCircle, X, AlertOctagon, FileText, Calendar, GraduationCap, TrendingUp, User, Phone, Send, Save, PenLine, Plus, Minus, Smartphone, School, Printer, Share2, Download, XCircle, BookOpen, Trash2, ShoppingBag, ChevronDown, Check } from 'lucide-react';
 import { Student, AnalyticsData, getSubjectsForClass } from '../types';
 import { getParentChildren } from '../src/utils/parentUtils';
 import { checkIsPrincipalForClass, getClassPrincipalTeacherSignature, saveClassPrincipalTeacherSignature, deleteClassPrincipalTeacherSignature } from '../src/utils/teacherUtils';
+import { getAutoAppreciation, getAutoDistinctions, getAutoSanctions } from '../src/utils/bulletinUtils';
+import { getDisciplineMarkFromStudent } from '../src/utils/academicUtils';
 
 const SUBJECT_HEX_COLORS: Record<string, string> = {
   'Mathématiques': '#3b82f6',
@@ -53,6 +56,7 @@ interface DashboardProps {
   selectedTrimester?: string;
   onTrimesterChange?: (trim: string) => void;
   trimesterAverages?: Record<string, Record<string, number>>;
+  onSelectStudent?: (student: Student | null) => void;
 }
 
 interface GradeItem {
@@ -67,7 +71,7 @@ interface GradeItem {
 // ... (Helper functions omitted for brevity if not used directly in modified sections) ...
 
 
-export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStudents = [], onUpdateStudent, onDeleteStudent, readOnly = false, onNavigate, currentUser, selectedTrimester, onTrimesterChange, trimesterAverages }) => {
+export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStudents = [], onUpdateStudent, onDeleteStudent, readOnly = false, onNavigate, currentUser, selectedTrimester, onTrimesterChange, trimesterAverages, onSelectStudent }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [currentStudent, setCurrentStudent] = useState<Student | null>(null);
   
@@ -89,6 +93,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
   // Modals State
   const [showAbsenceModal, setShowAbsenceModal] = useState(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [isLivretPrintModalOpen, setIsLivretPrintModalOpen] = useState(false);
   
   // Subject & Grades State
   const [selectedSubject, setSelectedSubject] = useState<AnalyticsData | null>(null);
@@ -121,18 +126,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
   const [directorName, setDirectorName] = useState<string>('M, SEIDOU OUATTARA');
   const [signatureText, setSignatureText] = useState<string>('');
   const [stampImage, setStampImage] = useState<string | null>(null);
-
-  const handleDistinctionToggle = (dist: string) => {
-    setSelectedDistinctions(prev => 
-      prev.includes(dist) ? prev.filter(d => d !== dist) : [...prev, dist]
-    );
-  };
-
-  const handleSanctionToggle = (sanc: string) => {
-    setSelectedSanctions(prev => 
-      prev.includes(sanc) ? prev.filter(s => s !== sanc) : [...prev, sanc]
-    );
-  };
 
   // Student Edit State
   const [showEditModal, setShowEditModal] = useState(false);
@@ -284,12 +277,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
     }
   }, [preSelectedStudent, displayableStudents]);
 
+  const handleSelectStudent = (student: Student | null) => {
+    setCurrentStudent(student);
+    if (onSelectStudent) {
+      onSelectStudent(student);
+    }
+  };
+
   useEffect(() => {
     if (searchTerm.trim() === '') return;
     if (!displayableStudents) return;
     const found = displayableStudents.find(s => s.name.toLowerCase().includes(searchTerm.toLowerCase()));
     if (found) {
-        setCurrentStudent(found);
+        handleSelectStudent(found);
     }
   }, [searchTerm, displayableStudents]);
 
@@ -298,7 +298,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
     if (currentStudent) {
         setEditForm({
             name: currentStudent.name,
-            school: "Collège Fatoumaba",
+            school: "Collège Faoummaba",
             matricule: currentStudent.studentId,
             className: currentStudent.class,
             dob: currentStudent.birthDate,
@@ -611,7 +611,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
     const trimSubjectsFromStudent = currentStudent?.trimesters?.[selectedTrim]?.subjects;
     let subjects = trimSubjectsFromStudent && trimSubjectsFromStudent.length > 0 
         ? trimSubjectsFromStudent.map(s => ({ ...s, average: s.average !== undefined ? s.average : (s.value || 0) }))
-        : (currentStudent?.subjects ? currentStudent.subjects.map(s => ({ ...s, average: s.average !== undefined ? s.average : (s.value || 0), grades: s.grades || [] })) : []);;
+        : (currentStudent?.subjects ? currentStudent.subjects.map(s => ({ 
+            ...s, 
+            average: selectedTrim === '1er trim' && s.average !== undefined ? s.average : 0, 
+            grades: selectedTrim === '1er trim' ? (s.grades || []) : [] 
+          })) : []);
     
     const className = currentStudent?.class || '';
     const nameUpper = className.trim().toUpperCase();
@@ -667,6 +671,18 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
     if (!subjects.find(s => s?.name?.toLowerCase().includes('conduite'))) {
         subjects.push({ name: 'Conduite', value: 10, average: 0, fill: '#059669', grades: [] });
     }
+
+    const trimKey = (selectedTrim === '2ème trim' || selectedTrim === '2ème Trimestre') ? '2ème trim' :
+                    (selectedTrim === '3ème trim' || selectedTrim === '3ème Trimestre') ? '3ème trim' : '1er trim';
+
+    subjects = subjects.map(s => {
+      const mark = getDisciplineMarkFromStudent(currentStudent, trimKey, s.name);
+      return {
+        ...s,
+        average: mark !== null && mark !== undefined ? mark : (s.average || 0)
+      };
+    });
+
     return subjects;
 
   };
@@ -689,22 +705,41 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
   const totalClassSize = classStudents.length;
 
   const computeStudentAverage = (student: Student) => {
-      let augSubjects = student.subjects || [];
-      if (student.trimesters && student.trimesters[selectedTrim]?.subjects) {
-          augSubjects = student.trimesters[selectedTrim].subjects;
-      } else {
-          augSubjects = augSubjects.map(s => ({ ...s, average: 0, grades: [] }));
-      }
-      
-      const pts = augSubjects.reduce((acc, sub) => {
-          const coef = getSubjectCoef(student.class, sub.name);
+      const trimKey = (selectedTrim === '2ème trim' || selectedTrim === '2ème Trimestre') ? '2ème trim' :
+                      (selectedTrim === '3ème trim' || selectedTrim === '3ème Trimestre') ? '3ème trim' : '1er trim';
+
+      const classSubs = getSubjectsForClass(student.class || '');
+      let pts = 0;
+      let cfs = 0;
+
+      classSubs.forEach(subName => {
+        const mark = getDisciplineMarkFromStudent(student, trimKey, subName);
+        if (mark !== null && mark !== undefined && !isNaN(mark)) {
+          const coef = getSubjectCoef(student.class, subName);
           if (coef === 0) {
-              const g = Number(sub.average || 0);
-              return acc + (g > 10 ? g - 10 : 0);
+            pts += (mark > 10 ? mark - 10 : 0);
+          } else {
+            pts += mark * coef;
+            cfs += coef;
           }
-          return acc + (Number(sub.average || 0) * coef);
-      }, 0);
-      const cfs = augSubjects.reduce((acc, sub) => acc + getSubjectCoef(student.class, sub.name), 0);
+        }
+      });
+
+      if (cfs === 0 && student.subjects) {
+        student.subjects.forEach((s: any) => {
+          const mark = getDisciplineMarkFromStudent(student, trimKey, s.name);
+          if (mark !== null && mark !== undefined && !isNaN(mark)) {
+            const coef = getSubjectCoef(student.class, s.name);
+            if (coef === 0) {
+              pts += (mark > 10 ? mark - 10 : 0);
+            } else {
+              pts += mark * coef;
+              cfs += coef;
+            }
+          }
+        });
+      }
+
       return cfs > 0 ? (pts / cfs) : 0;
   };
 
@@ -713,10 +748,126 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
       average: computeStudentAverage(s)
   })).sort((a, b) => b.average - a.average);
 
-  const studentRank = rankedStudents.findIndex(s => s.id === currentStudent?.id) + 1;
+  const computedRank = (rankedStudents.findIndex(s => s.id === currentStudent?.id) + 1) || 1;
+  const currentStudentAvgNum = currentStudent ? computeStudentAverage(currentStudent) : 0;
+  const trimData = currentStudent?.trimesters?.[selectedTrim] || {};
+
+  const isCustomRank = trimData.customRank !== undefined && trimData.customRank !== null;
+  const studentRank = isCustomRank ? Number(trimData.customRank) : computedRank;
+
+  const isCustomAppreciation = trimData.customAppreciation !== undefined && trimData.customAppreciation !== null;
+  const effectiveAppreciation = isCustomAppreciation 
+    ? trimData.customAppreciation 
+    : getAutoAppreciation(currentStudentAvgNum);
+
+  const isCustomDistinctions = trimData.customDistinctions !== undefined && trimData.customDistinctions !== null;
+  const effectiveDistinctions = isCustomDistinctions 
+    ? trimData.customDistinctions 
+    : getAutoDistinctions(currentStudentAvgNum);
+
+  const isCustomSanctions = trimData.customSanctions !== undefined && trimData.customSanctions !== null;
+  const effectiveSanctions = isCustomSanctions 
+    ? trimData.customSanctions 
+    : getAutoSanctions(currentStudentAvgNum);
+
+  const isCustomMentions = isCustomDistinctions || isCustomSanctions;
+
   const minAverage = rankedStudents.length > 0 ? rankedStudents[rankedStudents.length - 1].average : 0;
   const maxAverage = rankedStudents.length > 0 ? rankedStudents[0].average : 0;
   const classAverage = rankedStudents.length > 0 ? rankedStudents.reduce((acc, s) => acc + s.average, 0) / rankedStudents.length : 0;
+
+  const handleSelectAppreciation = (newAppreciation: string | null) => {
+    if (!currentStudent || !onUpdateStudent) return;
+    const newTrimObj = {
+      ...(currentStudent.trimesters?.[selectedTrim] || {}),
+      customAppreciation: newAppreciation,
+      appreciation: newAppreciation
+    };
+    onUpdateStudent({
+      ...currentStudent,
+      trimesters: {
+        ...(currentStudent.trimesters || {}),
+        [selectedTrim]: newTrimObj
+      }
+    });
+  };
+
+  const handleResetAppreciationToAuto = () => {
+    if (!currentStudent || !onUpdateStudent) return;
+    const updatedTrim = { ...(currentStudent.trimesters?.[selectedTrim] || {}) };
+    delete updatedTrim.customAppreciation;
+    updatedTrim.appreciation = getAutoAppreciation(currentStudentAvgNum);
+    onUpdateStudent({
+      ...currentStudent,
+      trimesters: {
+        ...(currentStudent.trimesters || {}),
+        [selectedTrim]: updatedTrim
+      }
+    });
+  };
+
+  const handleRankChange = (newRank: number | null) => {
+    if (!currentStudent || !onUpdateStudent) return;
+    const updatedTrim = { ...(currentStudent.trimesters?.[selectedTrim] || {}) };
+    if (newRank === null) {
+      delete updatedTrim.customRank;
+    } else {
+      updatedTrim.customRank = newRank;
+    }
+    onUpdateStudent({
+      ...currentStudent,
+      trimesters: {
+        ...(currentStudent.trimesters || {}),
+        [selectedTrim]: updatedTrim
+      }
+    });
+  };
+
+  const handleDistinctionToggle = (dist: string) => {
+    if (!currentStudent || !onUpdateStudent) return;
+    const currentList = effectiveDistinctions;
+    const nextList = currentList.includes(dist) ? currentList.filter(d => d !== dist) : [...currentList, dist];
+    onUpdateStudent({
+      ...currentStudent,
+      trimesters: {
+        ...(currentStudent.trimesters || {}),
+        [selectedTrim]: {
+          ...(currentStudent.trimesters?.[selectedTrim] || {}),
+          customDistinctions: nextList
+        }
+      }
+    });
+  };
+
+  const handleSanctionToggle = (sanc: string) => {
+    if (!currentStudent || !onUpdateStudent) return;
+    const currentList = effectiveSanctions;
+    const nextList = currentList.includes(sanc) ? currentList.filter(s => s !== sanc) : [...currentList, sanc];
+    onUpdateStudent({
+      ...currentStudent,
+      trimesters: {
+        ...(currentStudent.trimesters || {}),
+        [selectedTrim]: {
+          ...(currentStudent.trimesters?.[selectedTrim] || {}),
+          customSanctions: nextList
+        }
+      }
+    });
+  };
+
+  const handleResetMentionsToAuto = () => {
+    if (!currentStudent || !onUpdateStudent) return;
+    const updatedTrim = { ...(currentStudent.trimesters?.[selectedTrim] || {}) };
+    delete updatedTrim.customDistinctions;
+    delete updatedTrim.customSanctions;
+    onUpdateStudent({
+      ...currentStudent,
+      trimesters: {
+        ...(currentStudent.trimesters || {}),
+        [selectedTrim]: updatedTrim
+      }
+    });
+  };
 
   const teachers = JSON.parse(localStorage.getItem('school_db_teachers') || '[]');
   const isPrincipalForClass = checkIsPrincipalForClass(currentUser, currentStudent?.class, teachers);
@@ -826,8 +977,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
             classAverage={classAverage}
             selectedTrimester={selectedTrim}
             onTrimesterChange={handleTrimSelect}
-            selectedAppreciation={selectedAppreciation}
-            onSelectAppreciation={setSelectedAppreciation}
+            selectedAppreciation={effectiveAppreciation}
+            onSelectAppreciation={handleSelectAppreciation}
             teacherName={teacherName}
             onTeacherNameChange={setTeacherName}
             isTeacherSigned={isTeacherSigned}
@@ -836,10 +987,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
             onSaveSignature={handleSaveTeacherSignature}
             onDeleteSignature={handleDeleteTeacherSignature}
             canSign={canSignTeacherSignature}
-            selectedDistinctions={selectedDistinctions}
+            selectedDistinctions={effectiveDistinctions}
             onDistinctionToggle={handleDistinctionToggle}
-            selectedSanctions={selectedSanctions}
+            selectedSanctions={effectiveSanctions}
             onSanctionToggle={handleSanctionToggle}
+            isCustomRank={isCustomRank}
+            onRankChange={handleRankChange}
+            isCustomAppreciation={isCustomAppreciation}
+            onResetAppreciationToAuto={handleResetAppreciationToAuto}
+            isCustomMentions={isCustomMentions}
+            onResetMentionsToAuto={handleResetMentionsToAuto}
             faitA={faitA}
             onFaitAChange={setFaitA}
             faitLe={faitLe}
@@ -874,14 +1031,24 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
                   </div>
               )}
               {!(currentUser?.role === 'student' || currentUser?.role === 'teacher' || currentUser?.accessLevel === 1) && (
-                <button 
-                    onClick={() => setIsPrintModalOpen(true)}
-                    title="Imprimer le bulletin de notes"
-                    className="btn-print hidden md:flex items-center gap-2 px-3 md:px-4 py-2 rounded-xl bg-white text-slate-900 font-extrabold shadow-sm border border-white/50 hover:bg-slate-100 transition-all cursor-pointer active:scale-95 shrink-0"
-                >
-                    <Printer className="w-5 h-5 text-sky-600" strokeWidth={2.5} />
-                    <span className="text-xs">Imprimer Bulletin</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button 
+                      onClick={() => setIsPrintModalOpen(true)}
+                      title="Imprimer le bulletin trimestriel"
+                      className="btn-print hidden md:flex items-center gap-2 px-3 md:px-4 py-2 rounded-xl bg-white text-slate-900 font-extrabold shadow-sm border border-white/50 hover:bg-slate-100 transition-all cursor-pointer active:scale-95 shrink-0"
+                  >
+                      <Printer className="w-5 h-5 text-sky-600" strokeWidth={2.5} />
+                      <span className="text-xs">Bulletin Trimestriel</span>
+                  </button>
+                  <button 
+                      onClick={() => setIsLivretPrintModalOpen(true)}
+                      title="Imprimer le livret scolaire / bulletin annuel"
+                      className="btn-print hidden lg:flex items-center gap-2 px-3 md:px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-black shadow-sm border border-amber-300 hover:brightness-105 transition-all cursor-pointer active:scale-95 shrink-0"
+                  >
+                      <FileText className="w-5 h-5 text-slate-950" strokeWidth={2.5} />
+                      <span className="text-xs">Bulletin Annuel</span>
+                  </button>
+                </div>
               )}
           </div>
       </div>
@@ -969,7 +1136,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
           
           <div className="col-span-12 lg:col-span-7 flex flex-col gap-6 md:gap-8">
             <div className="flex-1 min-h-[300px] md:min-h-[350px]">
-              <SpendsChart data={currentStudent.performance} overallAverage={calculatedAverage} />
+              <SpendsChart data={currentStudent.performance} overallAverage={calculatedAverage} studentClass={currentStudent?.class} />
             </div>
 
             <div className="w-full">
@@ -981,8 +1148,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
               totalSize={totalClassSize} 
               canEdit={canEditAppreciation} 
               canSign={canSignTeacherSignature}
-              selectedAppreciation={selectedAppreciation}
-              onSelectAppreciation={setSelectedAppreciation}
+              selectedAppreciation={effectiveAppreciation}
+              onSelectAppreciation={handleSelectAppreciation}
               teacherName={teacherName}
               onTeacherNameChange={setTeacherName}
               isSigned={isTeacherSigned}
@@ -990,13 +1157,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
               teacherSignature={currentStudent?.teacherSignature}
               onSaveSignature={handleSaveTeacherSignature}
               onDeleteSignature={handleDeleteTeacherSignature}
+              isCustomRank={isCustomRank}
+              onRankChange={handleRankChange}
+              isCustomAppreciation={isCustomAppreciation}
+              onResetAppreciationToAuto={handleResetAppreciationToAuto}
             />
             <MentionCard 
               canEdit={canEditAppreciation}
-              selectedDistinctions={selectedDistinctions}
+              selectedDistinctions={effectiveDistinctions}
               onDistinctionToggle={handleDistinctionToggle}
-              selectedSanctions={selectedSanctions}
+              selectedSanctions={effectiveSanctions}
               onSanctionToggle={handleSanctionToggle}
+              isCustomMentions={isCustomMentions}
+              onResetMentionsToAuto={handleResetMentionsToAuto}
             />
           </div>
 
@@ -1584,7 +1757,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
                                                <p className="font-bold text-gray-800 text-sm">{record.type === 'absent' ? 'Absence' : 'Retard'}</p>
                                                <span className="text-xs font-semibold text-gray-500">• {record.hours}h</span>
                                            </div>
-                                           <p className="text-xs text-gray-400 font-medium">{record.date}</p>
+                                           <div className="flex flex-col gap-0.5">
+                                               <p className="text-xs text-gray-400 font-medium">{record.date} {record.exactTime && `à ${record.exactTime}`}</p>
+                                               {record.teacherName && (
+                                                   <p className="text-[10px] text-sky-600 font-semibold flex items-center gap-1">
+                                                       <User size={10} /> {record.teacherName}
+                                                   </p>
+                                               )}
+                                           </div>
                                            
                                            {/* Display Subject and Time */}
                                            <div className="flex items-center gap-1 mt-1 text-[10px] text-gray-500 bg-white px-2 py-0.5 rounded border border-gray-200 w-fit">
@@ -1957,17 +2137,26 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
       maxAverage={maxAverage}
       unjustifiedAbsenceHours={unjustifiedAbsenceHours}
       teachers={teachers}
-      selectedAppreciation={selectedAppreciation}
+      selectedAppreciation={effectiveAppreciation}
       principalTeacherName={teacherName || currentStudent?.mainTeacherName || getClassPrincipalTeacherSignature(currentStudent?.class).teacherName}
       teacherSignature={currentStudent?.teacherSignature || getClassPrincipalTeacherSignature(currentStudent?.class).signature}
       isSignedByTeacher={isTeacherSigned || Boolean(currentStudent?.teacherSignature || getClassPrincipalTeacherSignature(currentStudent?.class).signature)}
-      selectedDistinctions={selectedDistinctions}
-      selectedSanctions={selectedSanctions}
+      selectedDistinctions={effectiveDistinctions}
+      selectedSanctions={effectiveSanctions}
       faitA={faitA}
       faitLe={faitLe}
       directorName={directorName}
       signatureText={signatureText}
       stampImage={stampImage}
+    />
+
+    {/* OFFICIAL LIVRET SCOLAIRE / BULLETIN ANNUEL FOR PRINT */}
+    <PrintableLivret
+      isOpen={isLivretPrintModalOpen}
+      onClose={() => setIsLivretPrintModalOpen(false)}
+      student={currentStudent}
+      teachers={teachers}
+      currentUser={currentUser}
     />
     </>
   );

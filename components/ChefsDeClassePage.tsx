@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Crown, UserCheck, ShieldCheck, Search, Plus, Phone, Mail, 
   GraduationCap, BookOpen, Edit3, Trash2, X, Check, ArrowLeft, 
-  Users, Sparkles, Building2, User, Award, Printer, FileText, Lock
+  Users, Sparkles, Building2, User, Award, Printer, FileText, Lock, ChevronDown
 } from 'lucide-react';
 import { User as AppUser, Student } from '../types';
 
@@ -70,6 +71,16 @@ export const ChefsDeClassePage: React.FC<ChefsDeClassePageProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ClassDelegate | null>(null);
+  const [isLevelDropdownOpen, setIsLevelDropdownOpen] = useState(false);
+  const [isClassDropdownOpen, setIsClassDropdownOpen] = useState(false);
+
+  const availableClasses = Array.from(
+    new Set(allStudents.map(s => s.className || s.class).filter(Boolean))
+  ).sort();
+  const defaultPresets = isPrimary
+    ? ['CP1 A', 'CP2 A', 'CE1 A', 'CE2 A', 'CM1 A', 'CM2 A']
+    : ['6ème 1', '6ème 2', '5ème 1', '5ème 2', '4ème 1', '4ème 2', '3ème 1', '3ème 2', '2nde C1', '1ère D1', 'Terminale A1', 'Terminale D1'];
+  const classListOptions = availableClasses.length > 0 ? availableClasses : defaultPresets;
 
   // Form State
   const [formData, setFormData] = useState<Partial<ClassDelegate>>({
@@ -93,6 +104,20 @@ export const ChefsDeClassePage: React.FC<ChefsDeClassePageProps> = ({
   useEffect(() => {
     localStorage.setItem('school_db_chefs_de_classe', JSON.stringify(delegates));
   }, [delegates]);
+
+  useEffect(() => {
+    if (isModalOpen) {
+      window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: true } }));
+      window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: true } }));
+    } else {
+      window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: false } }));
+      window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: false } }));
+    }
+    return () => {
+      window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: false } }));
+      window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: false } }));
+    };
+  }, [isModalOpen]);
 
   const canEdit = currentUser?.role === 'director' || (currentUser?.accessLevel ?? 0) >= 5;
 
@@ -249,7 +274,7 @@ export const ChefsDeClassePage: React.FC<ChefsDeClassePageProps> = ({
                   </div>
                 </div>
                 <div class="text-right text-[11px] text-slate-700 space-y-0.5">
-                  <p class="font-black uppercase text-slate-900 text-xs">COLLEGE FATOUMABA</p>
+                  <p class="font-black uppercase text-slate-900 text-xs">DASHBOARD</p>
                   <p>Yopougon Niangon Sud Carrefour</p>
                   <p>Tél : 27 23 45 61 11 / 05 05 96 70 80</p>
                 </div>
@@ -645,9 +670,32 @@ export const ChefsDeClassePage: React.FC<ChefsDeClassePageProps> = ({
       </div>
 
       {/* MODAL ADD / EDIT */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-100 p-6 md:p-8 animate-in fade-in zoom-in duration-200">
+      <AnimatePresence>
+        {isModalOpen && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setIsModalOpen(false);
+                setIsLevelDropdownOpen(false);
+                setIsClassDropdownOpen(false);
+              }
+            }}
+          >
+            <motion.div 
+              initial={{ y: '100%', opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: '100%', opacity: 0 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+              className="bg-white rounded-t-[32px] sm:rounded-3xl max-w-lg w-full max-h-[92vh] sm:max-h-[90vh] overflow-y-auto shadow-2xl border-t sm:border border-slate-100 p-6 md:p-8 custom-scrollbar"
+            >
+              {/* Mobile Bottom Sheet Handle */}
+              <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-4 sm:hidden"></div>
+
             <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
               <div className="flex items-center gap-2">
                 <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold">
@@ -662,38 +710,138 @@ export const ChefsDeClassePage: React.FC<ChefsDeClassePageProps> = ({
               </div>
 
               <button
-                onClick={() => setIsModalOpen(false)}
-                className="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100"
+                type="button"
+                onClick={() => {
+                  setIsModalOpen(false);
+                  setIsLevelDropdownOpen(false);
+                  setIsClassDropdownOpen(false);
+                }}
+                className="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <X size={20} />
               </button>
             </div>
 
             <form onSubmit={handleSave} className="space-y-4 text-xs md:text-sm">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* NOM DE LA CLASSE STYLED SELECT / INPUT */}
+                <div className="relative">
                   <label className="block text-xs font-extrabold text-slate-700 mb-1">Nom de la Classe *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ex: 6ème 1, Terminale D2"
-                    value={formData.className || ''}
-                    onChange={(e) => setFormData({ ...formData, className: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-none font-semibold text-slate-800"
-                  />
+                  <div className="relative">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ex: 6ème 1, Terminale D2"
+                      value={formData.className || ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const matchedLevel = LEVELS.find(l => l !== 'Tous' && val.toLowerCase().includes(l.toLowerCase()));
+                        setFormData({ 
+                          ...formData, 
+                          className: val,
+                          ...(matchedLevel ? { level: matchedLevel } : {})
+                        });
+                      }}
+                      onFocus={() => {
+                        setIsClassDropdownOpen(true);
+                        setIsLevelDropdownOpen(false);
+                      }}
+                      className="w-full pl-3.5 pr-9 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-none font-extrabold text-slate-800 transition-all text-xs sm:text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsClassDropdownOpen(!isClassDropdownOpen);
+                        setIsLevelDropdownOpen(false);
+                      }}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-sky-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                    >
+                      <ChevronDown size={16} className={`transition-transform duration-200 ${isClassDropdownOpen ? 'rotate-180 text-sky-600' : ''}`} />
+                    </button>
+                  </div>
+
+                  {isClassDropdownOpen && classListOptions.length > 0 && (
+                    <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white rounded-2xl shadow-xl border border-slate-200/80 p-2 space-y-1 max-h-52 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-150 custom-scrollbar">
+                      <div className="px-3 py-1 text-[10px] font-black uppercase text-slate-400 tracking-wider">
+                        Sélectionner une classe
+                      </div>
+                      {classListOptions.map((cls) => {
+                        const isSel = formData.className === cls;
+                        const matchedLevel = LEVELS.find(l => l !== 'Tous' && cls.toLowerCase().includes(l.toLowerCase()));
+                        return (
+                          <button
+                            key={cls}
+                            type="button"
+                            onClick={() => {
+                              setFormData({ 
+                                ...formData, 
+                                className: cls,
+                                level: matchedLevel || formData.level || '6ème'
+                              });
+                              setIsClassDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-3 py-2 rounded-xl font-bold text-xs flex items-center justify-between transition-all cursor-pointer ${
+                              isSel ? 'bg-sky-50 text-sky-700 font-extrabold border border-sky-100' : 'text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <Building2 size={13} className={isSel ? 'text-sky-600' : 'text-slate-400'} />
+                              <span>{cls}</span>
+                            </div>
+                            {isSel && <Check size={14} className="text-sky-600" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
-                <div>
+                {/* NIVEAU STYLED DROPDOWN */}
+                <div className="relative">
                   <label className="block text-xs font-extrabold text-slate-700 mb-1">Niveau *</label>
-                  <select
-                    value={formData.level || '6ème'}
-                    onChange={(e) => setFormData({ ...formData, level: e.target.value })}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 outline-none font-semibold text-slate-800"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsLevelDropdownOpen(!isLevelDropdownOpen);
+                      setIsClassDropdownOpen(false);
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 hover:bg-white focus:bg-white focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-none font-extrabold text-slate-800 flex items-center justify-between transition-all cursor-pointer text-xs sm:text-sm"
                   >
-                    {LEVELS.filter(l => l !== 'Tous').map(l => (
-                      <option key={l} value={l}>{l}</option>
-                    ))}
-                  </select>
+                    <div className="flex items-center gap-2 truncate">
+                      <BookOpen size={15} className="text-sky-600 shrink-0" />
+                      <span className="truncate">{formData.level || '6ème'}</span>
+                    </div>
+                    <ChevronDown size={16} className={`text-slate-400 transition-transform duration-200 ${isLevelDropdownOpen ? 'rotate-180 text-sky-600' : ''}`} />
+                  </button>
+
+                  {isLevelDropdownOpen && (
+                    <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white rounded-2xl shadow-xl border border-slate-200/80 p-1.5 space-y-1 max-h-52 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-150 custom-scrollbar">
+                      {LEVELS.filter(l => l !== 'Tous').map(l => {
+                        const isSel = formData.level === l;
+                        return (
+                          <button
+                            key={l}
+                            type="button"
+                            onClick={() => {
+                              setFormData({ ...formData, level: l });
+                              setIsLevelDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-3.5 py-2 rounded-xl font-bold text-xs flex items-center justify-between transition-all cursor-pointer ${
+                              isSel 
+                                ? 'bg-sky-50 text-sky-700 font-extrabold border border-sky-100' 
+                                : 'text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className={`w-2 h-2 rounded-full ${isSel ? 'bg-sky-500' : 'bg-slate-300'}`}></span>
+                              <span>{l}</span>
+                            </div>
+                            {isSel && <Check size={14} className="text-sky-600" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -866,9 +1014,10 @@ export const ChefsDeClassePage: React.FC<ChefsDeClassePageProps> = ({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
       </main>
     </div>
   );

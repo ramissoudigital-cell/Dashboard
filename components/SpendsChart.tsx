@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
 import { ChartData } from '../types';
 import { motion } from 'framer-motion';
+import { isTechnicalClass, calculateAnnualAverage } from '../src/utils/academicUtils';
 
 interface SpendsChartProps {
     data: ChartData[];
     overallAverage?: string;
+    studentClass?: string;
 }
 
-export const SpendsChart: React.FC<SpendsChartProps> = ({ data, overallAverage }) => {
+export const SpendsChart: React.FC<SpendsChartProps> = ({ data, overallAverage, studentClass }) => {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const isTech = isTechnicalClass(studentClass);
 
   // Compute average from ChartData subset
   const getAvg = (arr: ChartData[]) => {
@@ -18,25 +21,73 @@ export const SpendsChart: React.FC<SpendsChartProps> = ({ data, overallAverage }
     return valid.reduce((acc, curr) => acc + curr.studentScore, 0) / valid.length;
   };
 
-  let t1Avg = data && data.length > 0 ? getAvg(data.slice(0, 3)) : 0;
-  let t2Avg = data && data.length > 3 ? getAvg(data.slice(3, 6)) : 0;
-  let t3Avg = data && data.length > 6 ? getAvg(data.slice(6, 9)) : 0;
+  let t1Avg = 0;
+  let t2Avg = 0;
+  let t3Avg = 0;
+
+  if (data && data.length > 0) {
+    const trim1Item = data.find(item => 
+      item && item.name && (
+        item.name === '1er Trim' || 
+        item.name === '1er Sem' || 
+        item.name === '1er trim' || 
+        item.name === '1er trim.' || 
+        item.name === 'T1'
+      )
+    );
+    const trim2Item = data.find(item => 
+      item && item.name && (
+        item.name === '2e Trim' || 
+        item.name === '2ème Trim' || 
+        item.name === '2e Sem' || 
+        item.name === '2ème Sem' || 
+        item.name === '2e trim' || 
+        item.name === '2ème trim' || 
+        item.name === '2ème trim.' || 
+        item.name === 'T2'
+      )
+    );
+    const trim3Item = data.find(item => 
+      item && item.name && (
+        item.name === '3e Trim' || 
+        item.name === '3ème Trim' || 
+        item.name === '3e trim' || 
+        item.name === '3ème trim' || 
+        item.name === '3ème trim.' || 
+        item.name === 'T3'
+      )
+    );
+
+    if (trim1Item || trim2Item || trim3Item) {
+      t1Avg = trim1Item?.studentScore || 0;
+      t2Avg = trim2Item?.studentScore || 0;
+      t3Avg = trim3Item?.studentScore || 0;
+    } else {
+      t1Avg = getAvg(data.slice(0, 3));
+      t2Avg = getAvg(data.slice(3, 6));
+      t3Avg = getAvg(data.slice(6, 9));
+    }
+  }
 
   const parsedOverall = overallAverage ? parseFloat(overallAverage) : 0;
 
-  const trimData = [
+  const trimData = isTech ? [
+    { label: '1er Sem', score: t1Avg },
+    { label: '2e Sem', score: t2Avg || t3Avg }
+  ] : [
     { label: '1er Trim', score: t1Avg },
     { label: '2e Trim', score: t2Avg },
     { label: '3e Trim', score: t3Avg }
   ];
 
-  // Overall General Average calculation across trimesters
-  const validTrims = trimData.filter(t => t.score > 0);
-  const calcAvg = validTrims.length > 0 
-    ? (validTrims.reduce((acc, curr) => acc + curr.score, 0) / validTrims.length).toFixed(2) 
-    : "0.00";
-
-  const generalAverage = (parsedOverall > 0) ? parsedOverall.toFixed(2) : calcAvg;
+  // Overall General Average calculation across trimesters using official coefficients (T1: 1, T2: 2, T3: 2)
+  const computedAnnual = calculateAnnualAverage(
+    t1Avg > 0 ? t1Avg : null,
+    t2Avg > 0 ? t2Avg : null,
+    t3Avg > 0 ? t3Avg : null,
+    isTech
+  );
+  const generalAverage = computedAnnual !== null ? computedAnnual.toFixed(2) : "0.00";
 
   let displayAverage = generalAverage;
   let displayLabel = "Performance (Moyenne Générale Annuelle)";
