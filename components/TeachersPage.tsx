@@ -544,7 +544,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
               <div class="mb-6 pb-4 border-b-2 border-slate-900 flex justify-between items-center">
                 <div class="flex items-center gap-3">
                   <div class="w-12 h-12 flex items-center justify-center shrink-0">
-                    <img src="/logo.png" alt="Logo" class="w-12 h-12 object-contain" />
+                    <img src="/icone.png" alt="Logo" class="w-12 h-12 object-contain" />
                   </div>
                   <div class="text-left">
                     <h1 class="text-xl font-black uppercase text-slate-900">${title}</h1>
@@ -746,7 +746,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
                 <div className="flex justify-between items-center">
                     <div className="flex items-center gap-3">
                         <div className="w-12 h-12 flex items-center justify-center shrink-0">
-                            <img src="/logo.png" alt="Logo" className="w-12 h-12 object-contain" />
+                            <img src="/icone.png" alt="Logo" className="w-12 h-12 object-contain" />
                         </div>
                         <div className="text-left">
                             <h1 className="text-xl font-black uppercase text-slate-900">LISTE DES ENSEIGNANTS ET DISCIPLINES</h1>

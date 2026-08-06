@@ -319,7 +319,7 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
               <p className="font-bold text-[9.5px] uppercase tracking-tighter">Ministère de l'Éducation Nationale</p>
               <div className="flex items-center gap-2 pt-1">
                 <div className="w-12 h-12 flex items-center justify-center shrink-0">
-                  <img src="/logo.png" alt="Logo" className="w-12 h-12 object-contain" />
+                  <img src="/icone.png" alt="Logo" className="w-12 h-12 object-contain" />
                 </div>
                 <div className="text-[9px] font-bold leading-snug">
                   <p className="text-[10.5px] font-extrabold uppercase">COLLÈGE FAOUMMABA</p>
