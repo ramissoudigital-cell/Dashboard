@@ -1,7 +1,7 @@
 {
-  "name": "financial-dashboard",
+  "name": "dashboard",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,7 +11,8 @@
     "electron:build": "npm run build && electron-builder"
   },
   "dependencies": {
-    "firebase": "^12.17.0",
+    "@capacitor/local-notifications": "^8.2.1",
+    "firebase": "^12.17.1",
     "framer-motion": "^12.42.2",
     "lucide-react": "^0.563.0",
     "react": "^19.2.4",
@@ -32,21 +33,35 @@
   },
   "main": "electron/main.js",
   "build": {
-    "appId": "com.financial.dashboard",
-    "productName": "Financial Dashboard",
+    "appId": "com.dashboard.app",
+    "productName": "Dashboard",
     "directories": {
       "output": "dist-electron"
     },
     "files": [
       "dist/**/*",
-      "electron/**/*"
+      "electron/**/*",
+      "public/**/*"
     ],
     "mac": {
-      "category": "public.app-category.finance"
+      "category": "public.app-category.education"
     },
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "public/icone.png"
     },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Dashboard",
+      "uninstallDisplayName": "Dashboard",
+      "runAfterFinish": true
+    },
+    "icon": "public/icone.png",
     "linux": {
       "target": "AppImage"
     }

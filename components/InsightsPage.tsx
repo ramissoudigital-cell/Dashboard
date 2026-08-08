@@ -409,7 +409,7 @@ export const InsightsPage: React.FC<InsightsPageProps> = ({ currentUser, allStud
           <div class="flex justify-between items-start border-b border-slate-200 pb-3 mb-3">
             <!-- LOGO & SCHOOL NAME -->
             <div class="flex items-center gap-3">
-              <img src="/icone.png" alt="Logo Dashboard" class="h-11 w-auto object-contain shrink-0" onError="this.style.display='none'" />
+              <img src="icone.png" alt="Logo Dashboard" class="h-11 w-auto object-contain shrink-0" onError="this.style.display='none'" />
               <div>
                 <h1 class="text-base font-black uppercase tracking-tight" style="color: ${theme.titleColor};">DASHBOARD</h1>
                 <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Enseignement Général • Abidjan</p>

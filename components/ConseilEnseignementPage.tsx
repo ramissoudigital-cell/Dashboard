@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { 
   Users, BookOpen, UserCheck, Calendar, Plus, Search, ArrowLeft, 
   Mail, Phone, FileText, CheckCircle2, Clock, Sparkles, ChevronRight, 
-  GraduationCap, X, Building2, Download, MessageSquare, Award, AlertCircle, Lock
+  GraduationCap, X, Building2, Download, MessageSquare, Award, AlertCircle, Lock, Trash2, Send, Pencil
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Teacher, User } from '../types';
@@ -19,6 +19,45 @@ interface MeetingCE {
   decisions?: string;
   attendeesCount?: number;
 }
+
+interface OrientationItem {
+  id: string;
+  subject: string;
+  title: string;
+  description: string;
+  colorTheme?: string;
+}
+
+const getDefaultOrientationsForSubject = (subject: string): OrientationItem[] => [
+  {
+    id: `default-o1-${subject}`,
+    subject: subject,
+    title: 'Devoirs Communs & Harmonisation',
+    description: `Chaque niveau d'étude en ${subject} doit réaliser au moins deux (2) devoirs synthétiques communs par trimestre afin de garantir l'équité des évaluations.`,
+    colorTheme: 'sky'
+  },
+  {
+    id: `default-o2-${subject}`,
+    subject: subject,
+    title: 'Cahiers de texte & Suivi',
+    description: `Le coordonnateur de ${subject} effectue une vérification mensuelle de la concordance des cahiers de texte avec la progression officielle.`,
+    colorTheme: 'purple'
+  },
+  {
+    id: `default-o3-${subject}`,
+    subject: subject,
+    title: 'Accompagnement & Soutien',
+    description: `Analyse périodique des résultats en ${subject} pour identifier les élèves nécessitant des séances de soutien ciblé.`,
+    colorTheme: 'emerald'
+  },
+  {
+    id: `default-o4-${subject}`,
+    subject: subject,
+    title: 'Matériel & Ressources',
+    description: `Transmission des besoins en manuels, consommables et équipements pédagogiques pour la discipline ${subject}.`,
+    colorTheme: 'amber'
+  }
+];
 
 interface ConseilEnseignementPageProps {
   teachers: Teacher[];
@@ -124,6 +163,24 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
     };
   });
 
+  // Track subjects that have been initialized with defaults
+  const [initializedSubjects, setInitializedSubjects] = useState<string[]>(() => {
+    const saved = localStorage.getItem('school_db_ce_orientations_init');
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) {}
+    }
+    return ALL_SUBJECTS.map(s => s.name);
+  });
+
+  // Orientations state with localStorage
+  const [orientations, setOrientations] = useState<OrientationItem[]>(() => {
+    const saved = localStorage.getItem('school_db_ce_orientations');
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) {}
+    }
+    return ALL_SUBJECTS.flatMap(s => getDefaultOrientationsForSubject(s.name));
+  });
+
   useEffect(() => {
     localStorage.setItem('school_db_ce_meetings', JSON.stringify(meetings));
   }, [meetings]);
@@ -132,10 +189,38 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
     localStorage.setItem('school_db_ce_coordonnateurs', JSON.stringify(coordonnateurs));
   }, [coordonnateurs]);
 
+  useEffect(() => {
+    localStorage.setItem('school_db_ce_orientations_init', JSON.stringify(initializedSubjects));
+  }, [initializedSubjects]);
+
+  useEffect(() => {
+    localStorage.setItem('school_db_ce_orientations', JSON.stringify(orientations));
+  }, [orientations]);
+
+  // Ensure selectedSubject is initialized if not present
+  useEffect(() => {
+    if (selectedSubject && !initializedSubjects.includes(selectedSubject)) {
+      setOrientations(prev => [...getDefaultOrientationsForSubject(selectedSubject), ...prev]);
+      setInitializedSubjects(prev => [...prev, selectedSubject]);
+    }
+  }, [selectedSubject, initializedSubjects]);
+
   // Modal states
   const [showAddMeetingModal, setShowAddMeetingModal] = useState(false);
+  const [editingMeetingId, setEditingMeetingId] = useState<string | null>(null);
+  const [deletingMeetingId, setDeletingMeetingId] = useState<string | null>(null);
   const [showCoordModal, setShowCoordModal] = useState(false);
   const [teacherContactModal, setTeacherContactModal] = useState<Teacher | null>(null);
+
+  // Orientations Modal states
+  const [showOrientationModal, setShowOrientationModal] = useState(false);
+  const [editingOrientationId, setEditingOrientationId] = useState<string | null>(null);
+  const [deletingOrientationId, setDeletingOrientationId] = useState<string | null>(null);
+  const [orientationForm, setOrientationForm] = useState({
+    title: '',
+    description: '',
+    colorTheme: 'sky'
+  });
 
   // New Meeting Form
   const [newMeeting, setNewMeeting] = useState({
@@ -147,8 +232,46 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
     decisions: ''
   });
 
-  // Can user edit or add (Strictly restricted to Director / Administrator)
-  const canEdit = currentUser?.role === 'director' || (currentUser?.accessLevel ?? 0) >= 5;
+  // Can user edit or add
+  const canEdit = !currentUser || currentUser?.role === 'director' || currentUser?.role === 'teacher' || (currentUser?.accessLevel ?? 0) >= 1;
+
+  // Orientations for current subject
+  const currentOrientations = useMemo(() => {
+    if (!selectedSubject) return [];
+    return orientations.filter(o => o.subject === selectedSubject);
+  }, [orientations, selectedSubject]);
+
+  const handleSaveOrientation = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedSubject || !orientationForm.title.trim()) return;
+
+    if (editingOrientationId) {
+      setOrientations(prev => prev.map(o => o.id === editingOrientationId ? {
+        ...o,
+        title: orientationForm.title.trim(),
+        description: orientationForm.description.trim(),
+        colorTheme: orientationForm.colorTheme
+      } : o));
+    } else {
+      const newO: OrientationItem = {
+        id: `orientation-${Date.now()}`,
+        subject: selectedSubject,
+        title: orientationForm.title.trim(),
+        description: orientationForm.description.trim(),
+        colorTheme: orientationForm.colorTheme || 'sky'
+      };
+      setOrientations(prev => [newO, ...prev]);
+    }
+
+    setShowOrientationModal(false);
+    setEditingOrientationId(null);
+    setOrientationForm({ title: '', description: '', colorTheme: 'sky' });
+  };
+
+  const handleDeleteOrientation = (id: string) => {
+    setOrientations(prev => prev.filter(o => o.id !== id));
+    setDeletingOrientationId(null);
+  };
 
   // Group teachers by subject
   const teachersBySubject = useMemo(() => {
@@ -178,21 +301,34 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
     e.preventDefault();
     if (!selectedSubject || !newMeeting.title.trim()) return;
 
-    const created: MeetingCE = {
-      id: `ce-m-${Date.now()}`,
-      subject: selectedSubject,
-      title: newMeeting.title.trim(),
-      date: newMeeting.date || new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }),
-      time: newMeeting.time,
-      location: newMeeting.location,
-      status: 'planifiee',
-      agenda: newMeeting.agenda.trim(),
-      decisions: newMeeting.decisions.trim() || undefined,
-      attendeesCount: (teachersBySubject[selectedSubject] || []).length
-    };
-
-    setMeetings(prev => [created, ...prev]);
+    if (editingMeetingId) {
+      setMeetings(prev => prev.map(m => m.id === editingMeetingId ? {
+        ...m,
+        title: newMeeting.title.trim(),
+        date: newMeeting.date || new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }),
+        time: newMeeting.time,
+        location: newMeeting.location,
+        status: newMeeting.decisions.trim() ? 'terminee' as const : 'planifiee' as const,
+        agenda: newMeeting.agenda.trim(),
+        decisions: newMeeting.decisions.trim() || undefined,
+      } : m));
+    } else {
+      const created: MeetingCE = {
+        id: `ce-m-${Date.now()}`,
+        subject: selectedSubject,
+        title: newMeeting.title.trim(),
+        date: newMeeting.date || new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }),
+        time: newMeeting.time,
+        location: newMeeting.location,
+        status: newMeeting.decisions.trim() ? 'terminee' : 'planifiee',
+        agenda: newMeeting.agenda.trim(),
+        decisions: newMeeting.decisions.trim() || undefined,
+        attendeesCount: (teachersBySubject[selectedSubject] || []).length
+      };
+      setMeetings(prev => [created, ...prev]);
+    }
     setShowAddMeetingModal(false);
+    setEditingMeetingId(null);
     setNewMeeting({
       title: '',
       date: '',
@@ -720,6 +856,70 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
                         </div>
                       </div>
                     </div>
+                    {canEdit && (
+                      <div className="flex sm:flex-col gap-2 mt-4 sm:mt-0 pt-4 sm:pt-0 border-t sm:border-t-0 border-slate-100 shrink-0">
+                        <button
+                          onClick={() => {
+                            setEditingMeetingId(meeting.id);
+                            setNewMeeting({
+                              title: meeting.title,
+                              date: meeting.date,
+                              time: meeting.time,
+                              location: meeting.location,
+                              agenda: meeting.agenda,
+                              decisions: meeting.decisions || ''
+                            });
+                            setShowAddMeetingModal(true);
+                          }}
+                          className="flex-1 sm:flex-none px-3 py-2 bg-slate-100 text-slate-700 hover:bg-slate-200 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
+                        >
+                          Éditer
+                        </button>
+                        <button
+                          onClick={() => setDeletingMeetingId(meeting.id)}
+                          className="flex-1 sm:flex-none px-3 py-2 bg-rose-50 text-rose-600 hover:bg-rose-100 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
+                          title="Supprimer la réunion / le PV"
+                        >
+                          <Trash2 size={14} />
+                          <span>Supprimer</span>
+                        </button>
+                        {meeting.status === 'terminee' && (
+                          <button
+                            onClick={() => {
+                              const savedAnnonces = localStorage.getItem('school_db_announcements');
+                              let annonces = [];
+                              try { if(savedAnnonces) annonces = JSON.parse(savedAnnonces); } catch(e) {}
+                              const newAnnonce = {
+                                id: `a-${Date.now()}`,
+                                title: `PV Validé : ${meeting.title}`,
+                                category: 'reunion',
+                                date: new Date().toLocaleDateString('fr-FR'),
+                                targetAudience: 'Tous les professeurs',
+                                description: `**Ordre du jour:** ${meeting.agenda}\n\n**Décisions:** ${meeting.decisions || 'Non renseignées'}`,
+                                isPinned: false
+                              };
+                              annonces = [newAnnonce, ...annonces];
+                              localStorage.setItem('school_db_announcements', JSON.stringify(annonces));
+
+                              // Web Notification if allowed
+                              if ('Notification' in window && Notification.permission === 'granted') {
+                                new Notification(`📢 PV Validé : ${meeting.title}`, {
+                                  body: meeting.decisions || meeting.agenda,
+                                  icon: '/icone.png'
+                                });
+                              }
+
+                              alert('Le PV a été publié dans la page Annonces avec succès !');
+                            }}
+                            className="flex-1 sm:flex-none px-3 py-2 bg-sky-100 text-sky-700 hover:bg-sky-200 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
+                            title="Publier ce PV dans les Annonces"
+                          >
+                            <Send size={14} />
+                            <span>Publier</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
 
@@ -748,63 +948,98 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
           {/* TAB CONTENT 3: PROGRAM & DIRECTIVES */}
           {activeTabDetail === 'program' && (
             <div className="bg-white rounded-3xl p-4 sm:p-6 md:p-8 border border-slate-100 shadow-xs space-y-4 sm:space-y-6">
-              <div>
-                <h3 className="text-lg sm:text-xl font-extrabold text-slate-900">
-                  Directives & Progression Annuelle — {selectedSubject}
-                </h3>
-                <p className="text-xs sm:text-sm font-medium text-slate-500 mt-0.5">
-                  Cadre de travail et ressources officielles pour tous les enseignants de la discipline.
-                </p>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100">
+                <div>
+                  <h3 className="text-lg sm:text-xl font-extrabold text-slate-900">
+                    Directives & Progression Annuelle — {selectedSubject}
+                  </h3>
+                  <p className="text-xs sm:text-sm font-medium text-slate-500 mt-0.5">
+                    Cadre de travail, orientations pédagogiques et ressources officielles pour tous les enseignants.
+                  </p>
+                </div>
+                {canEdit && (
+                  <button
+                    onClick={() => {
+                      setEditingOrientationId(null);
+                      setOrientationForm({ title: '', description: '', colorTheme: 'sky' });
+                      setShowOrientationModal(true);
+                    }}
+                    className="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shrink-0 transition-colors shadow-xs active:scale-95"
+                  >
+                    <Plus size={16} />
+                    <span>Ajouter une orientation</span>
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-                <div className="p-4 sm:p-5 rounded-2xl bg-sky-50/50 border border-sky-100 flex items-start gap-3 sm:gap-4">
-                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-sky-500 text-white flex items-center justify-center shrink-0 font-bold text-sm sm:text-base">
-                    1
-                  </div>
-                  <div>
-                    <h4 className="font-extrabold text-slate-900 text-sm sm:text-base">Devoirs Communs & Harmonisation</h4>
-                    <p className="text-xs font-medium text-slate-600 mt-1 leading-relaxed">
-                      Chaque niveau d'étude doit réaliser au moins deux (2) devoirs synthétiques communs par trimestre afin de garantir l'équité des évaluations.
-                    </p>
-                  </div>
-                </div>
+                {currentOrientations.map((item, idx) => {
+                  const getTheme = (color?: string) => {
+                    switch (color) {
+                      case 'purple': return { bg: 'bg-purple-50/70 border-purple-100', num: 'bg-purple-500' };
+                      case 'emerald': return { bg: 'bg-emerald-50/70 border-emerald-100', num: 'bg-emerald-500' };
+                      case 'amber': return { bg: 'bg-amber-50/70 border-amber-100', num: 'bg-amber-500' };
+                      case 'rose': return { bg: 'bg-rose-50/70 border-rose-100', num: 'bg-rose-500' };
+                      case 'indigo': return { bg: 'bg-indigo-50/70 border-indigo-100', num: 'bg-indigo-500' };
+                      default: return { bg: 'bg-sky-50/70 border-sky-100', num: 'bg-sky-500' };
+                    }
+                  };
+                  const theme = getTheme(item.colorTheme);
 
-                <div className="p-4 sm:p-5 rounded-2xl bg-purple-50/50 border border-purple-100 flex items-start gap-3 sm:gap-4">
-                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-500 text-white flex items-center justify-center shrink-0 font-bold text-sm sm:text-base">
-                    2
-                  </div>
-                  <div>
-                    <h4 className="font-extrabold text-slate-900 text-sm sm:text-base">Cahiers de texte & Suivi</h4>
-                    <p className="text-xs font-medium text-slate-600 mt-1 leading-relaxed">
-                      Le coordonnateur effectue une vérification mensuelle de la concordance des cahiers de texte avec la progression officielle du Ministère.
-                    </p>
-                  </div>
-                </div>
+                  return (
+                    <div 
+                      key={item.id} 
+                      className={`p-4 sm:p-5 rounded-2xl border flex flex-col justify-between gap-3.5 ${theme.bg} transition-all hover:shadow-xs`}
+                    >
+                      <div className="flex items-start gap-3 sm:gap-4">
+                        <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl ${theme.num} text-white flex items-center justify-center shrink-0 font-extrabold text-sm sm:text-base shadow-xs`}>
+                          {idx + 1}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <h4 className="font-extrabold text-slate-900 text-sm sm:text-base leading-snug">
+                            {item.title}
+                          </h4>
+                          <p className="text-xs font-medium text-slate-600 mt-1 leading-relaxed">
+                            {item.description}
+                          </p>
+                        </div>
+                      </div>
 
-                <div className="p-4 sm:p-5 rounded-2xl bg-emerald-50/50 border border-emerald-100 flex items-start gap-3 sm:gap-4">
-                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 font-bold text-sm sm:text-base">
-                    3
-                  </div>
-                  <div>
-                    <h4 className="font-extrabold text-slate-900 text-sm sm:text-base">Accompagnement & Soutien</h4>
-                    <p className="text-xs font-medium text-slate-600 mt-1 leading-relaxed">
-                      Analyse périodique des résultats des classes d'examen (3ème, Tle) pour identifier les élèves nécessitant des séances de soutien ciblé.
-                    </p>
-                  </div>
-                </div>
+                      {canEdit && (
+                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200/50">
+                          <button
+                            onClick={() => {
+                              setEditingOrientationId(item.id);
+                              setOrientationForm({
+                                title: item.title,
+                                description: item.description,
+                                colorTheme: item.colorTheme || 'sky'
+                              });
+                              setShowOrientationModal(true);
+                            }}
+                            className="px-3 py-1.5 bg-white/90 hover:bg-white text-slate-700 font-bold rounded-lg text-xs flex items-center gap-1.5 border border-slate-200 transition-colors shadow-2xs active:scale-95"
+                          >
+                            <Pencil size={13} />
+                            <span>Modifier</span>
+                          </button>
+                          <button
+                            onClick={() => setDeletingOrientationId(item.id)}
+                            className="px-3 py-1.5 bg-white/90 hover:bg-rose-50 text-rose-600 font-bold rounded-lg text-xs flex items-center gap-1.5 border border-rose-200 transition-colors shadow-2xs active:scale-95"
+                          >
+                            <Trash2 size={13} />
+                            <span>Supprimer</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
 
-                <div className="p-4 sm:p-5 rounded-2xl bg-amber-50/50 border border-amber-100 flex items-start gap-3 sm:gap-4">
-                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 font-bold text-sm sm:text-base">
-                    4
+                {currentOrientations.length === 0 && (
+                  <div className="col-span-full text-center py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                    <p className="text-xs font-bold text-slate-500">Aucune orientation pédagogique enregistrée pour cette discipline.</p>
                   </div>
-                  <div>
-                    <h4 className="font-extrabold text-slate-900 text-sm sm:text-base">Matériel & Laboratoire</h4>
-                    <p className="text-xs font-medium text-slate-600 mt-1 leading-relaxed">
-                      Transmission des besoins en manuels, consommables et équipements numériques lors des conseils d'enseignement du début de trimestre.
-                    </p>
-                  </div>
-                </div>
+                )}
               </div>
             </div>
           )}
@@ -821,7 +1056,7 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setShowAddMeetingModal(false)}
+              onClick={() => { setShowAddMeetingModal(false); setEditingMeetingId(null); setNewMeeting({title:'', date:'', time:'', location:'Salle des Professeurs 1', agenda:'', decisions:''}); }}
               className="absolute inset-0 bg-slate-900/60 backdrop-blur-xs"
             />
 
@@ -834,14 +1069,14 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
               <div className="flex items-center justify-between mb-4 sm:mb-6">
                 <div>
                   <h3 className="text-lg sm:text-xl font-extrabold text-slate-900">
-                    Planifier un Conseil d'Enseignement
+                    {editingMeetingId ? 'Éditer le Conseil' : 'Planifier un Conseil'}
                   </h3>
                   <p className="text-xs font-semibold text-sky-600 mt-0.5">
                     Discipline : {selectedSubject}
                   </p>
                 </div>
                 <button
-                  onClick={() => setShowAddMeetingModal(false)}
+                  onClick={() => { setShowAddMeetingModal(false); setEditingMeetingId(null); setNewMeeting({title:'', date:'', time:'', location:'Salle des Professeurs 1', agenda:'', decisions:''}); }}
                   className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors shrink-0"
                 >
                   <X size={18} />
@@ -934,7 +1169,7 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
                 <div className="pt-3 flex items-center justify-end gap-2.5 border-t border-slate-100">
                   <button
                     type="button"
-                    onClick={() => setShowAddMeetingModal(false)}
+                    onClick={() => { setShowAddMeetingModal(false); setEditingMeetingId(null); setNewMeeting({title:'', date:'', time:'', location:'Salle des Professeurs 1', agenda:'', decisions:''}); }}
                     className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs"
                   >
                     Annuler
@@ -1078,6 +1313,201 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
                 <Mail size={16} />
                 <span>Envoyer un E-mail</span>
               </a>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL 4: CONFIRM DELETE MEETING */}
+      <AnimatePresence>
+        {deletingMeetingId && (
+          <div className="fixed inset-0 z-[500] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setDeletingMeetingId(null)}
+              className="absolute inset-0 bg-slate-900/60 backdrop-blur-xs"
+            />
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="relative z-10 bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-slate-100 text-center space-y-4"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                <Trash2 size={24} />
+              </div>
+              <div>
+                <h3 className="text-lg font-extrabold text-slate-900">Confirmer la suppression</h3>
+                <p className="text-xs font-medium text-slate-500 mt-1.5 leading-relaxed">
+                  Voulez-vous vraiment supprimer cette réunion / ce PV du Conseil d'Enseignement ? Cette action est irréversible.
+                </p>
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button
+                  onClick={() => setDeletingMeetingId(null)}
+                  className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors"
+                >
+                  Annuler
+                </button>
+                <button
+                  onClick={() => {
+                    setMeetings(prev => prev.filter(m => m.id !== deletingMeetingId));
+                    setDeletingMeetingId(null);
+                  }}
+                  className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs transition-colors shadow-sm active:scale-95"
+                >
+                  Supprimer
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL 5: ADD / EDIT ORIENTATION */}
+      <AnimatePresence>
+        {showOrientationModal && (
+          <div className="fixed inset-0 z-[500] flex items-center justify-center p-3 sm:p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => { setShowOrientationModal(false); setEditingOrientationId(null); }}
+              className="absolute inset-0 bg-slate-900/60 backdrop-blur-xs"
+            />
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="relative z-10 bg-white rounded-3xl p-5 sm:p-6 max-w-lg w-full shadow-2xl border border-slate-100"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="text-lg font-extrabold text-slate-900">
+                    {editingOrientationId ? 'Modifier l\'Orientation Pédagogique' : 'Ajouter une Orientation Pédagogique'}
+                  </h3>
+                  <p className="text-xs font-semibold text-sky-600 mt-0.5">
+                    Discipline : {selectedSubject}
+                  </p>
+                </div>
+                <button
+                  onClick={() => { setShowOrientationModal(false); setEditingOrientationId(null); }}
+                  className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors shrink-0"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveOrientation} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Titre de l'orientation / directive
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={orientationForm.title}
+                    onChange={(e) => setOrientationForm({ ...orientationForm, title: e.target.value })}
+                    placeholder="Ex: Harmonisation des devoirs communs"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Description / Directives détaillées
+                  </label>
+                  <textarea
+                    rows={4}
+                    required
+                    value={orientationForm.description}
+                    onChange={(e) => setOrientationForm({ ...orientationForm, description: e.target.value })}
+                    placeholder="Détaillez les exigences ou recommandations pédagogiques..."
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Thème Couleur
+                  </label>
+                  <select
+                    value={orientationForm.colorTheme}
+                    onChange={(e) => setOrientationForm({ ...orientationForm, colorTheme: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  >
+                    <option value="sky">Bleu (Sky)</option>
+                    <option value="purple">Violet (Purple)</option>
+                    <option value="emerald">Vert (Emerald)</option>
+                    <option value="amber">Ambre (Amber)</option>
+                    <option value="rose">Rose (Rose)</option>
+                    <option value="indigo">Indigo (Indigo)</option>
+                  </select>
+                </div>
+
+                <div className="flex gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => { setShowOrientationModal(false); setEditingOrientationId(null); }}
+                    className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs active:scale-95"
+                  >
+                    {editingOrientationId ? 'Enregistrer' : 'Ajouter'}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL 6: CONFIRM DELETE ORIENTATION */}
+      <AnimatePresence>
+        {deletingOrientationId && (
+          <div className="fixed inset-0 z-[500] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setDeletingOrientationId(null)}
+              className="absolute inset-0 bg-slate-900/60 backdrop-blur-xs"
+            />
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="relative z-10 bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-slate-100 text-center space-y-4"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                <Trash2 size={24} />
+              </div>
+              <div>
+                <h3 className="text-lg font-extrabold text-slate-900">Confirmer la suppression</h3>
+                <p className="text-xs font-medium text-slate-500 mt-1.5 leading-relaxed">
+                  Voulez-vous vraiment supprimer cette orientation pédagogique ? Cette action est irréversible.
+                </p>
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button
+                  onClick={() => setDeletingOrientationId(null)}
+                  className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors"
+                >
+                  Annuler
+                </button>
+                <button
+                  onClick={() => handleDeleteOrientation(deletingOrientationId)}
+                  className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs transition-colors shadow-sm active:scale-95"
+                >
+                  Supprimer
+                </button>
+              </div>
             </motion.div>
           </div>
         )}

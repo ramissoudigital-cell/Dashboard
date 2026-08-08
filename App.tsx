@@ -23,7 +23,8 @@ import { BottomNavigation } from './components/BottomNavigation';
 import { Student, Teacher, User, AttendanceRecord } from './types';
 import { mockStudents, mockTeachers } from './data/mockData';
 import { Settings, School, Lock } from 'lucide-react';
-import { initCapacitorImmersive } from './src/utils/capacitor';
+import { initCapacitorImmersive, setCapacitorStatusBarColor } from './src/utils/capacitor';
+import { startWebNotificationEngine } from './src/services/WebNotificationEngine';
 import { 
   seedInitialPreRegisteredUsersIfNeeded, 
   subscribeToRealtimeCollection, 
@@ -204,6 +205,7 @@ const App: React.FC = () => {
 
   useEffect(() => {
       initCapacitorImmersive();
+      startWebNotificationEngine();
   }, []);
 
   const handleAnalyzeStudent = (student: Student) => {
@@ -636,6 +638,38 @@ const App: React.FC = () => {
       }
       return selectedStudentToAnalyze;
   };
+
+  useEffect(() => {
+    const updateStatusBar = async () => {
+      let bgColor = '#BFDBFE';
+      let isLightBg = true;
+
+      if (!currentUser) {
+        const isMobile = window.innerWidth < 768;
+        bgColor = isMobile ? '#B0D9FD' : '#0b0a0a';
+        isLightBg = isMobile;
+      } else {
+        const whitePages = ['settings', 'livret_scolaire', 'fiche_identification'];
+        if (whitePages.includes(activePage)) {
+          bgColor = '#ffffff';
+          isLightBg = true;
+        } else {
+          bgColor = '#BFDBFE';
+          isLightBg = true;
+        }
+      }
+
+      // Update Electron Title Bar
+      if (window.electronAPI) {
+        window.electronAPI.setTitleBarColor(bgColor, isLightBg ? '#1e293b' : '#ffffff');
+      }
+
+      // Update Capacitor Status Bar
+      await setCapacitorStatusBarColor(bgColor, isLightBg);
+    };
+
+    updateStatusBar();
+  }, [currentUser, activePage]);
 
   const getStudentClass = () => {
     if (currentUser?.assignedClass) return currentUser.assignedClass;

@@ -1,6 +1,6 @@
 {
-  "name": "Portail Scolaire & Médiathèque",
-  "description": "Portail de gestion scolaire avec médiathèque numérique, bulletins, présence et suivi pédagogique.",
+  "name": "Dashboard",
+  "description": "Portail de gestion scolaire avec médiathèque numérique, bulletins, présence et suivi pédagogique pour le Collège Fatoumaba.",
   "requestFramePermissions": [
     "camera"
   ],

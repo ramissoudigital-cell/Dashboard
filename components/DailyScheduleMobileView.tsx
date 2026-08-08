@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Plus, ChevronLeft, Bell, Check, MapPin, X, GraduationCap } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getStoredTimeSlots } from './SchedulePage';
+import { scheduleCourseNotifications, cancelAllCourseNotifications } from '../src/services/NotificationScheduler';
 
 export interface ScheduleEvent {
     id: string;
@@ -108,15 +109,9 @@ export const DailyScheduleMobileView: React.FC<DailyScheduleMobileViewProps> = (
     localStorage.setItem('course_notifications_enabled', String(nextState));
 
     if (nextState) {
-      let permGranted = false;
-      if ('Notification' in window) {
-        try {
-          const perm = await Notification.requestPermission();
-          permGranted = perm === 'granted';
-        } catch (e) {
-          console.log('Notification permission request error', e);
-        }
-      }
+      // Setup actual background/capacitor notifications
+      const timeSlots = getStoredTimeSlots();
+      await scheduleCourseNotifications(events, timeSlots);
 
       const dayCourses = events.filter(e => e.day === selectedDayIndex && e.title);
       const sampleCourse = dayCourses[0] || events[0];
@@ -124,23 +119,12 @@ export const DailyScheduleMobileView: React.FC<DailyScheduleMobileViewProps> = (
       const sampleSubject = sampleCourse ? sampleCourse.title : 'Mathématiques';
 
       const toastTitle = "🔔 Rappels de cours activés !";
-      const toastBody = `Rappels configurés. Votre téléphone vous enverra une notification au début de chaque cours (ex: ${FULL_DAYS[selectedDayIndex]} à ${sampleTime} - ${sampleSubject}).`;
-
+      const toastBody = `Rappels configurés. Vous recevrez une notification au début de chaque cours.`;
+      
       setToast({ title: toastTitle, body: toastBody });
-
-      if (permGranted && 'Notification' in window) {
-        try {
-          new Notification("🔔 C'est l'heure du cours de " + sampleSubject + " !", {
-            body: `Votre cours de ${sampleSubject} commence maintenant (${sampleTime} en Salle ${sampleCourse?.room || '101'}).`,
-            icon: 'https://cdn-icons-png.flaticon.com/512/3239/3239952.png'
-          });
-        } catch (err) {
-          console.log(err);
-        }
-      }
-
       setTimeout(() => setToast(null), 6000);
     } else {
+      await cancelAllCourseNotifications();
       setToast({
         title: "Notifications désactivées",
         body: "Les rappels automatiques pour votre emploi du temps ont été désactivés."
@@ -505,8 +489,11 @@ export const DailyScheduleMobileView: React.FC<DailyScheduleMobileViewProps> = (
 
                 <div className="flex gap-3">
                   <button 
-                    onClick={() => {
+                    onClick={async () => {
                        setNotifEnabled(true);
+                       localStorage.setItem('course_notifications_enabled', 'true');
+                       const timeSlots = getStoredTimeSlots();
+                       await scheduleCourseNotifications(events, timeSlots);
                        setToast({ title: "🔔 Rappel programmé", body: `Vous recevrez une notification pour le cours de ${selectedEventDetail.title}.` });
                        setSelectedEventDetail(null);
                     }}

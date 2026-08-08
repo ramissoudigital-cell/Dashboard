@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Save, User, Bell, Lock, Camera, CheckCircle, Shield, Smartphone, Mail, Eye, EyeOff, LogOut, Info, Sparkles, GraduationCap, ShieldCheck, Heart, HelpCircle, Globe, Code, CheckCircle2, Zap, Loader2, Trash2 } from 'lucide-react';
 import { User as UserType } from '../types';
 import { compressImage, getDefaultAvatar, getRoleLabel } from '../src/utils/userUtils';
+import { useNotifications } from '../src/hooks/useNotifications';
 
 interface SettingsPageProps {
     onLogout?: () => void;
@@ -15,6 +16,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
   const [toastMessage, setToastMessage] = useState('');
   const [isCompressing, setIsCompressing] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const { permissionStatus, requestPermissionAndGetToken } = useNotifications();
 
   // --- PROFILE STATE ---
   const [profile, setProfile] = useState({
@@ -205,36 +207,72 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
       case 'notifications':
         return (
             <div className="animate-in fade-in slide-in-from-right-4 duration-300">
-                <h2 className="text-xl font-bold text-gray-800 mb-6">Notifications</h2>
+                <h2 className="text-xl font-bold text-gray-800 mb-6">Notifications & Alertes</h2>
+                
+                <div className="bg-sky-50 p-5 rounded-2xl border border-sky-100 mb-6 space-y-3">
+                    <div className="flex items-center gap-3">
+                        <Bell className="text-sky-600" size={24} />
+                        <h3 className="font-bold text-sky-900 text-lg">Notifications App & PWA</h3>
+                    </div>
+                    <p className="text-sm text-sky-800">
+                        Activez les notifications pour recevoir les alertes en temps réel, même lorsque l'application est fermée (sur le Web et sur mobile).
+                    </p>
+                    <div className="flex items-center justify-between pt-2">
+                        <span className="text-sm font-semibold text-sky-900">Statut: <span className="font-bold uppercase">{permissionStatus === 'granted' ? 'Autorisé' : permissionStatus === 'denied' ? 'Refusé' : 'Non demandé'}</span></span>
+                        
+                        {permissionStatus !== 'granted' && (
+                            <button 
+                                onClick={requestPermissionAndGetToken}
+                                className="px-5 py-2.5 bg-sky-600 text-white font-bold rounded-xl shadow hover:bg-sky-700 transition-all text-sm"
+                            >
+                                Activer les notifications
+                            </button>
+                        )}
+                        {permissionStatus === 'granted' && (
+                            <div className="px-5 py-2.5 bg-emerald-100 text-emerald-700 font-bold rounded-xl shadow-sm border border-emerald-200 text-sm flex items-center gap-2">
+                                <CheckCircle2 size={18} />
+                                Activé
+                            </div>
+                        )}
+                    </div>
+                </div>
+
                 <div className="space-y-4">
                     <ToggleItem 
-                        title="Email Alerts" 
-                        description="Receive updates about class performance via email."
+                        title="Alertes Email" 
+                        description="Recevoir des mises à jour sur les performances de la classe par email."
                         icon={<Mail size={20} />}
                         active={notifications.emailAlerts}
                         onToggle={() => toggleNotification('emailAlerts')}
                     />
                     <ToggleItem 
-                        title="Push Notifications" 
-                        description="Get alerts on your mobile device."
-                        icon={<Smartphone size={20} />}
-                        active={notifications.pushNotifications}
-                        onToggle={() => toggleNotification('pushNotifications')}
-                    />
-                    <ToggleItem 
-                        title="Weekly Digest" 
-                        description="A summary of school statistics every Monday."
+                        title="Bilan Hebdomadaire" 
+                        description="Un résumé des statistiques scolaires chaque lundi."
                         icon={<Bell size={20} />}
                         active={notifications.weeklyDigest}
                         onToggle={() => toggleNotification('weeklyDigest')}
                     />
                 </div>
-                <div className="mt-8 flex justify-end">
+                
+                <div className="mt-8 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <h4 className="text-sm font-bold text-slate-800 mb-2 flex items-center gap-2"><Smartphone size={16}/> Comment ça marche sur mobile et PC ?</h4>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                        • <b>Sur Web / PWA :</b> Le navigateur demandera l'autorisation. Les notifications arriveront via le Service Worker.<br/>
+                        • <b>Sur iOS / Android (Capacitor) :</b> L'application native gère les push notifications silencieusement en arrière-plan.<br/>
+                        • <b>Sur Windows / Mac (Electron) :</b> Le système de notification natif de votre ordinateur sera utilisé.
+                    </p>
+                </div>
+
+                <div className="mt-6 flex justify-end">
                     <button 
-                        onClick={() => handleSave('Notification')}
+                        onClick={() => {
+                            setToastMessage("Préférences sauvegardées !");
+                            setShowToast(true);
+                            setTimeout(() => setShowToast(false), 3000);
+                        }}
                         className="px-8 py-3 bg-[#0ea5e9] text-white font-bold rounded-xl shadow-lg shadow-sky-200 hover:bg-sky-600 transition-all"
                     >
-                        Save Preferences
+                        Sauvegarder les préférences
                     </button>
                 </div>
             </div>

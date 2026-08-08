@@ -44,4 +44,12 @@ export type RegisteredUser = {
   accreditationCode?: string;
 };
 
+declare global {
+  interface Window {
+    electronAPI?: {
+      setTitleBarColor: (color: string, symbolColor?: string) => void;
+    };
+  }
+}
+
 export type ScreenState = 'welcome' | 'auth' | 'dashboard' | 'invite' | 'create' | 'publications' | 'create_task' | 'offer_details' | 'categories_list' | 'freelancer_profile' | 'chat' | 'news' | 'info' | 'payment' | 'settings' | 'qr_code' | 'map' | 'balance' | 'expenses' | 'blank' | 'profile_detail' | 'password' | 'notifications' | 'assistance' | 'report_problem' | 'about' | 'language' | 'privacy_policy' | 'calendar' | 'freelancer_calendar' | 'studio_taskup';

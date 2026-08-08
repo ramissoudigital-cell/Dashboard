@@ -238,7 +238,7 @@ export const ResponsablesUPPage: React.FC<ResponsablesUPPageProps> = ({
               <div class="mb-6 pb-4 border-b-2 border-slate-900 flex justify-between items-center">
                 <div class="flex items-center gap-3">
                   <div class="w-12 h-12 flex items-center justify-center shrink-0">
-                    <img src="/icone.png" alt="Logo" class="w-12 h-12 object-contain" />
+                    <img src="icone.png" alt="Logo" class="w-12 h-12 object-contain" />
                   </div>
                   <div class="text-left">
                     <h1 class="text-xl font-black uppercase text-slate-900">${title}</h1>

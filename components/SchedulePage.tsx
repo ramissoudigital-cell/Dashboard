@@ -759,7 +759,7 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
               <div class="mb-6 pb-4 border-b-2 border-slate-900 flex justify-between items-center">
                 <div class="flex items-center gap-3">
                   <div class="w-12 h-12 flex items-center justify-center shrink-0">
-                    <img src="/icone.png" alt="Logo" class="w-12 h-12 object-contain" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=150';" />
+                    <img src="icone.png" alt="Logo" class="w-12 h-12 object-contain" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=150';" />
                   </div>
                   <div>
                     <h1 class="text-xl font-black uppercase text-slate-900">${title}</h1>
