@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
+import { compressImage } from '../src/utils/userUtils';
 import { PenLine, Trash2, Shield, Globe, Award, Sparkles, PhoneCall, Phone, AlertTriangle, UserCheck, Wifi, Eye, CheckCircle2, CreditCard, Clock, ArrowRight, MessageSquare, Send, Camera } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Student } from '../types';
@@ -8,6 +9,7 @@ interface StudentCardSliderProps {
   student: Student;
   onEdit?: () => void;
   onDelete?: () => void;
+  onPhotoChange?: (newPhotoUrl: string) => void;
   readOnly?: boolean;
   schoolName?: string;
   onNavigate?: (page: string) => void;
@@ -18,6 +20,7 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
   student,
   onEdit,
   onDelete,
+  onPhotoChange,
   readOnly = false,
   schoolName = 'Collège Faoummaba',
   onNavigate,
@@ -25,6 +28,132 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
 }) => {
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const [localPhotoUrl, setLocalPhotoUrl] = useState<string | null>(null);
+  const [photoSavedMessage, setPhotoSavedMessage] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    setLocalPhotoUrl(null);
+  }, [student?.id, student?.photoUrl]);
+
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      try {
+        // Compress the image before saving (crucial for phone cameras to avoid exceeding Firestore 1MB limit)
+        const dataUrl = await compressImage(file, 400, 400, 0.85);
+        setLocalPhotoUrl(dataUrl);
+
+        if (student) {
+          student.photoUrl = dataUrl;
+        }
+
+        // Automatic Persistence Steps
+        // 1. Update in school_db_students in localStorage
+        const savedStudentsStr = localStorage.getItem('school_db_students');
+        let realStudentId: string | number | undefined = student?.id;
+        if (savedStudentsStr) {
+          try {
+            const studentsList = JSON.parse(savedStudentsStr);
+            if (Array.isArray(studentsList)) {
+              let updated = false;
+              const newStudentsList = studentsList.map((st: any) => {
+                const isMatch = 
+                  (student && student.id && String(student.id) !== '1' && String(st.id) === String(student.id)) ||
+                  (student && student.studentId && st.studentId && String(st.studentId).toLowerCase() === String(student.studentId).toLowerCase()) ||
+                  (student && student.name && st.name && st.name.toLowerCase() === student.name.toLowerCase());
+                if (isMatch) {
+                  updated = true;
+                  realStudentId = st.id;
+                  return { ...st, photoUrl: dataUrl, photo: dataUrl };
+                }
+                return st;
+              });
+              if (updated) {
+                localStorage.setItem('school_db_students', JSON.stringify(newStudentsList));
+              }
+            }
+          } catch (err) {}
+        }
+
+        // 2. Update current user sessions in localStorage if matching student
+        const sessionKeys = ['school_user_session', 'school_user'];
+        sessionKeys.forEach(key => {
+          const str = localStorage.getItem(key);
+          if (str) {
+            try {
+              const u = JSON.parse(str);
+              if (
+                u && student && (
+                  (student.studentId && u.matricule && String(u.matricule).toLowerCase() === String(student.studentId).toLowerCase()) ||
+                  (student.id && String(u.id) === String(student.id)) ||
+                  (student.name && u.name && u.name.toLowerCase() === student.name.toLowerCase())
+                )
+              ) {
+                u.photo = dataUrl;
+                u.photoUrl = dataUrl;
+                localStorage.setItem(key, JSON.stringify(u));
+              }
+            } catch (err) {}
+          }
+        });
+
+        // 3. Save to Firestore real-time 'students' collection (only if valid, non-mock ID)
+        if (student && realStudentId && String(realStudentId) !== '1') {
+          const { saveRealtimeDocument } = await import('../src/services/firebaseService');
+          await saveRealtimeDocument('students', String(realStudentId), {
+            ...student,
+            id: realStudentId,
+            photoUrl: dataUrl
+          }).catch(err => console.warn("Firestore students auto-save failed:", err));
+        }
+
+        // 4. Update Firestore 'users' collection doc if existing
+        try {
+          const { db } = await import('../src/lib/firebase');
+          const { collection, getDocs, doc, setDoc } = await import('firebase/firestore');
+          const usersSnap = await getDocs(collection(db, 'users'));
+          usersSnap.docs.forEach(async (uDoc) => {
+            const uData = uDoc.data();
+            const isMatch = 
+              student && (
+                String(uDoc.id) === String(realStudentId) ||
+                (student.studentId && uData.matricule && String(uData.matricule).toLowerCase() === String(student.studentId).toLowerCase()) ||
+                (student.name && uData.name && uData.name.toLowerCase() === student.name.toLowerCase())
+              );
+            if (isMatch) {
+              await setDoc(doc(db, 'users', uDoc.id), {
+                photo: dataUrl,
+                photoUrl: dataUrl
+              }, { merge: true }).catch(() => {});
+            }
+          });
+        } catch (e) {}
+
+        // 5. Dispatch custom event for real-time app reactivity
+        window.dispatchEvent(new CustomEvent('student-photo-updated', { 
+          detail: { studentId: realStudentId || student?.id, matricule: student?.studentId, photoUrl: dataUrl } 
+        }));
+
+        // 6. Show toast notification
+        setPhotoSavedMessage('Photo sauvegardée automatiquement !');
+        setTimeout(() => {
+          setPhotoSavedMessage(null);
+        }, 3500);
+
+        if (onPhotoChange) {
+          onPhotoChange(dataUrl);
+        }
+
+      } catch (err: any) {
+        console.warn("Auto-save student photo failed:", err);
+        alert(err.message || "Erreur lors du traitement de la photo");
+      }
+    }
+    if (e.target) {
+      e.target.value = '';
+    }
+  };
 
   const totalCards = hideTuitionCard ? 3 : 4;
 
@@ -193,6 +322,13 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
 
   return (
     <div className="w-full select-none">
+      <input 
+        type="file" 
+        ref={photoInputRef} 
+        accept="image/*" 
+        className="hidden" 
+        onChange={handlePhotoSelect} 
+      />
       {/* Header title & controls */}
       <div className="flex justify-between items-center mb-3 px-1">
         <div className="flex items-center gap-2">
@@ -228,6 +364,20 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
 
       {/* Main Card Slider Container */}
       <div className="relative w-full aspect-[1.58/1] min-h-[220px] rounded-3xl overflow-hidden shadow-xl group">
+        <AnimatePresence>
+          {photoSavedMessage && (
+            <motion.div
+              initial={{ opacity: 0, y: -15, x: "-50%" }}
+              animate={{ opacity: 1, y: 0, x: "-50%" }}
+              exit={{ opacity: 0, y: -15, x: "-50%" }}
+              className="absolute top-4 left-1/2 -translate-x-1/2 z-[90] px-4 py-2 bg-emerald-600 text-white font-bold text-xs rounded-full shadow-xl flex items-center gap-2 border border-emerald-500/30 backdrop-blur-md"
+            >
+              <CheckCircle2 size={14} className="text-white animate-bounce shrink-0" />
+              <span className="whitespace-nowrap">{photoSavedMessage}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Animated Cards Container */}
         <div className="relative w-full h-full">
           <AnimatePresence mode="wait">
@@ -352,23 +502,30 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
                         {student.gender || 'M'}
                       </div>
                       <div 
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onTouchStart={(e) => e.stopPropagation()}
                         onClick={(e) => {
-                          if (!readOnly && onEdit) {
-                            e.stopPropagation();
+                          e.stopPropagation();
+                          e.preventDefault();
+                          if (!readOnly) {
+                            photoInputRef.current?.click();
+                          } else if (onEdit) {
                             onEdit();
                           }
                         }}
-                        className={`w-14 h-14 md:w-16 md:h-16 rounded-full border-2 overflow-hidden bg-white shrink-0 shadow-md ${theme.photoBorder} relative group ${!readOnly && onEdit ? 'cursor-pointer' : ''}`}
-                        title={!readOnly && onEdit ? "Cliquer pour modifier la photo" : undefined}
+                        className={`w-14 h-14 md:w-16 md:h-16 rounded-full border-2 overflow-hidden bg-white shrink-0 shadow-md ${theme.photoBorder} relative group cursor-pointer`}
+                        title="Cliquer pour changer la photo"
                       >
                         <img
-                          src={student.photoUrl || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=256&h=256&q=80'}
+                          src={localPhotoUrl || student.photoUrl || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=256&h=256&q=80'}
                           alt={student.name}
                           className="w-full h-full object-cover"
                         />
-                        {!readOnly && onEdit && (
-                          <div className="absolute inset-0 bg-black/40 backdrop-blur-[1px] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
-                            <Camera size={18} />
+                        {!readOnly && (
+                          <div className="absolute inset-0 bg-black/40 backdrop-blur-[1px] opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-center p-1">
+                            <Camera size={16} />
+                            <span className="text-[8px] font-bold mt-0.5 leading-none">Changer</span>
                           </div>
                         )}
                       </div>
@@ -581,65 +738,102 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
                   </div>
 
                   {/* Middle Section: Contacts (Parents & Student) */}
-                  <div className="my-auto py-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {/* Parent / Guardian Phone */}
-                    <div className="bg-white/10 backdrop-blur-md rounded-2xl p-2.5 border border-white/15 flex items-center justify-between gap-2 shadow-sm hover:bg-white/15 transition-all">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 shrink-0">
-                          <UserCheck size={16} />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-amber-200/80 text-[8px] md:text-[9px] font-extrabold uppercase tracking-widest truncate">
-                            PARENTS / TUTEUR
-                          </p>
-                          <a
-                            href={`tel:${student.parentPhone || '+225 07 08 09 10 11'}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="text-white font-mono font-black text-xs md:text-sm tracking-wider hover:text-amber-300 transition-colors block truncate"
-                          >
-                            {student.parentPhone || '+225 07 08 09 10 11'}
-                          </a>
-                        </div>
-                      </div>
-                      <a
-                        href={`tel:${student.parentPhone || '+225 07 08 09 10 11'}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="p-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold hover:scale-105 active:scale-95 transition-all shrink-0"
-                        title="Appeler le parent"
-                      >
-                        <PhoneCall size={14} />
-                      </a>
-                    </div>
+                  {(() => {
+                    const parentPhoneNum = (student.parentPhone || student.fatherPhone || student.motherPhone || student.tutorPhone || '').trim();
+                    const studentPhoneNum = (student.studentPhone || '').trim();
 
-                    {/* Student Phone */}
-                    <div className="bg-white/10 backdrop-blur-md rounded-2xl p-2.5 border border-white/15 flex items-center justify-between gap-2 shadow-sm hover:bg-white/15 transition-all">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div className="w-8 h-8 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300 shrink-0">
-                          <Phone size={16} />
+                    return (
+                      <div className="my-auto py-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {/* Parent / Guardian Phone */}
+                        <div className="bg-white/10 backdrop-blur-md rounded-2xl p-2.5 border border-white/15 flex items-center justify-between gap-2 shadow-sm hover:bg-white/15 transition-all">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 shrink-0">
+                              <UserCheck size={16} />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-amber-200/80 text-[8px] md:text-[9px] font-extrabold uppercase tracking-widest truncate">
+                                PARENTS / TUTEUR
+                              </p>
+                              {parentPhoneNum ? (
+                                <a
+                                  href={`tel:${parentPhoneNum.replace(/\s/g, '')}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="text-white font-mono font-black text-xs md:text-sm tracking-wider hover:text-amber-300 transition-colors block truncate"
+                                >
+                                  {parentPhoneNum}
+                                </a>
+                              ) : (
+                                <span className="text-amber-200/70 italic text-[10px] md:text-xs font-medium block truncate">
+                                  Aucun numéro ajouté pour le moment
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          {parentPhoneNum ? (
+                            <a
+                              href={`tel:${parentPhoneNum.replace(/\s/g, '')}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="p-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold hover:scale-105 active:scale-95 transition-all shrink-0"
+                              title="Appeler le parent"
+                            >
+                              <PhoneCall size={14} />
+                            </a>
+                          ) : (
+                            <div
+                              className="p-1.5 rounded-xl bg-white/10 text-white/30 cursor-not-allowed shrink-0"
+                              title="Aucun numéro à appeler"
+                            >
+                              <PhoneCall size={14} />
+                            </div>
+                          )}
                         </div>
-                        <div className="min-w-0">
-                          <p className="text-sky-200/80 text-[8px] md:text-[9px] font-extrabold uppercase tracking-widest truncate">
-                            Nº DE L'ÉLÈVE
-                          </p>
-                          <a
-                            href={`tel:${student.studentPhone || '+225 05 64 23 89 10'}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="text-white font-mono font-black text-xs md:text-sm tracking-wider hover:text-sky-300 transition-colors block truncate"
-                          >
-                            {student.studentPhone || '+225 05 64 23 89 10'}
-                          </a>
+
+                        {/* Student Phone */}
+                        <div className="bg-white/10 backdrop-blur-md rounded-2xl p-2.5 border border-white/15 flex items-center justify-between gap-2 shadow-sm hover:bg-white/15 transition-all">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-8 h-8 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300 shrink-0">
+                              <Phone size={16} />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sky-200/80 text-[8px] md:text-[9px] font-extrabold uppercase tracking-widest truncate">
+                                Nº DE L'ÉLÈVE
+                              </p>
+                              {studentPhoneNum ? (
+                                <a
+                                  href={`tel:${studentPhoneNum.replace(/\s/g, '')}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="text-white font-mono font-black text-xs md:text-sm tracking-wider hover:text-sky-300 transition-colors block truncate"
+                                >
+                                  {studentPhoneNum}
+                                </a>
+                              ) : (
+                                <span className="text-sky-200/70 italic text-[10px] md:text-xs font-medium block truncate">
+                                  Aucun numéro ajouté pour le moment
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          {studentPhoneNum ? (
+                            <a
+                              href={`tel:${studentPhoneNum.replace(/\s/g, '')}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="p-1.5 rounded-xl bg-sky-500 text-white font-bold hover:scale-105 active:scale-95 transition-all shrink-0"
+                              title="Appeler l'élève"
+                            >
+                              <Phone size={14} />
+                            </a>
+                          ) : (
+                            <div
+                              className="p-1.5 rounded-xl bg-white/10 text-white/30 cursor-not-allowed shrink-0"
+                              title="Aucun numéro à appeler"
+                            >
+                              <Phone size={14} />
+                            </div>
+                          )}
                         </div>
                       </div>
-                      <a
-                        href={`tel:${student.studentPhone || '+225 05 64 23 89 10'}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="p-1.5 rounded-xl bg-sky-500 text-white font-bold hover:scale-105 active:scale-95 transition-all shrink-0"
-                        title="Appeler l'élève"
-                      >
-                        <Phone size={14} />
-                      </a>
-                    </div>
-                  </div>
+                    );
+                  })()}
 
                   {/* Bottom Info Row */}
                   <div className="flex justify-between items-end border-t border-white/15 pt-2">

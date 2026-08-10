@@ -11,7 +11,9 @@
     "electron:build": "npm run build && electron-builder"
   },
   "dependencies": {
+    "@capacitor/core": "^8.5.0",
     "@capacitor/local-notifications": "^8.2.1",
+    "@capacitor/status-bar": "^8.0.3",
     "firebase": "^12.17.1",
     "framer-motion": "^12.42.2",
     "lucide-react": "^0.563.0",

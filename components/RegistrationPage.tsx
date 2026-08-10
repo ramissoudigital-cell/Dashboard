@@ -447,7 +447,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
   const currentPhoto = previewImage || `https://i.pravatar.cc/150?u=${activeTab === 'student' ? studentForm.firstName : teacherForm.firstName}`;
 
   return (
-    <div className="flex flex-col h-full animate-in fade-in duration-300 relative z-10 bg-[#BFDBFE] pt-12 md:pt-8 md:rounded-tl-[2.5rem]">
+    <div className="flex flex-col h-full animate-in fade-in duration-300 relative z-10 bg-[#BFDBFE] pt-12 md:pt-8">
       
       {/* Success Notification */}
       {showSuccess && (

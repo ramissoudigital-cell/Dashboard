@@ -1774,7 +1774,7 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                         <div className="flex items-center justify-between text-sm">
                             <div className="flex items-center gap-2 text-gray-600">
                                 <Users size={16} />
-                                <span className="font-medium">{allStudents.filter(s => s.class === cls.name).length} Élèves</span>
+                                <span className="font-medium">{allStudents.filter(s => s.class === cls.name || s.class === cls.code).length} Élèves</span>
                             </div>
                             <div className="w-8 h-8 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 group-hover:bg-sky-50 group-hover:text-sky-600 transition-colors">
                                 <ArrowRight size={16} />

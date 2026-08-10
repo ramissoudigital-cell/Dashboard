@@ -169,6 +169,7 @@ export interface User {
   section?: 'Primaire' | 'Secondaire';
   childrenCount?: number;
   children?: ParentChild[];
+  directorType?: 'Directeur des Études' | 'Directeur Exécutif' | string;
 }
 
 export interface MediaDocument {

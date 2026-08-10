@@ -65,7 +65,16 @@ interface ConseilEnseignementPageProps {
   onNavigate?: (page: string) => void;
 }
 
-const ALL_SUBJECTS = [
+interface SubjectConfig {
+  name: string;
+  color: string;
+  bgLight: string;
+  textColor: string;
+  borderColor: string;
+  isCustom?: boolean;
+}
+
+const DEFAULT_SUBJECTS: SubjectConfig[] = [
   { name: 'Mathématiques', color: 'from-blue-500 to-indigo-600', bgLight: 'bg-blue-50', textColor: 'text-blue-600', borderColor: 'border-blue-200' },
   { name: 'Français', color: 'from-purple-500 to-pink-600', bgLight: 'bg-purple-50', textColor: 'text-purple-600', borderColor: 'border-purple-200' },
   { name: 'Anglais', color: 'from-rose-500 to-red-600', bgLight: 'bg-rose-50', textColor: 'text-rose-600', borderColor: 'border-rose-200' },
@@ -76,6 +85,18 @@ const ALL_SUBJECTS = [
   { name: 'EPS', color: 'from-pink-500 to-rose-600', bgLight: 'bg-pink-50', textColor: 'text-pink-600', borderColor: 'border-pink-200' },
   { name: 'EDHC', color: 'from-orange-500 to-amber-600', bgLight: 'bg-orange-50', textColor: 'text-orange-600', borderColor: 'border-orange-200' },
   { name: 'Informatique', color: 'from-teal-500 to-cyan-600', bgLight: 'bg-teal-50', textColor: 'text-teal-600', borderColor: 'border-teal-200' },
+];
+
+const COLOR_THEMES = [
+  { name: 'Bleu', color: 'from-blue-500 to-indigo-600', bgLight: 'bg-blue-50', textColor: 'text-blue-600', borderColor: 'border-blue-200' },
+  { name: 'Violet', color: 'from-purple-500 to-pink-600', bgLight: 'bg-purple-50', textColor: 'text-purple-600', borderColor: 'border-purple-200' },
+  { name: 'Rouge / Rose', color: 'from-rose-500 to-red-600', bgLight: 'bg-rose-50', textColor: 'text-rose-600', borderColor: 'border-rose-200' },
+  { name: 'Ambre / Orange', color: 'from-amber-500 to-orange-600', bgLight: 'bg-amber-50', textColor: 'text-amber-600', borderColor: 'border-amber-200' },
+  { name: 'Vert / Émeraude', color: 'from-emerald-500 to-teal-600', bgLight: 'bg-emerald-50', textColor: 'text-emerald-600', borderColor: 'border-emerald-200' },
+  { name: 'Cyan / Ciel', color: 'from-cyan-500 to-sky-600', bgLight: 'bg-cyan-50', textColor: 'text-cyan-600', borderColor: 'border-cyan-200' },
+  { name: 'Indigo', color: 'from-indigo-500 to-violet-600', bgLight: 'bg-indigo-50', textColor: 'text-indigo-600', borderColor: 'border-indigo-200' },
+  { name: 'Fuchsia', color: 'from-fuchsia-500 to-pink-600', bgLight: 'bg-fuchsia-50', textColor: 'text-fuchsia-600', borderColor: 'border-fuchsia-200' },
+  { name: 'Teal / Turquoise', color: 'from-teal-500 to-cyan-600', bgLight: 'bg-teal-50', textColor: 'text-teal-600', borderColor: 'border-teal-200' },
 ];
 
 const DEFAULT_MEETINGS: MeetingCE[] = [
@@ -137,6 +158,18 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
   const [activeTabDetail, setActiveTabDetail] = useState<'members' | 'meetings' | 'program'>('members');
   const [searchTerm, setSearchTerm] = useState('');
   
+  // All Subjects state with localStorage persistence
+  const [allSubjects, setAllSubjects] = useState<SubjectConfig[]>(() => {
+    const saved = localStorage.getItem('school_db_ce_subjects');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch (e) {}
+    }
+    return DEFAULT_SUBJECTS;
+  });
+
   // Meetings state with localStorage
   const [meetings, setMeetings] = useState<MeetingCE[]>(() => {
     const saved = localStorage.getItem('school_db_ce_meetings');
@@ -169,7 +202,7 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
     if (saved) {
       try { return JSON.parse(saved); } catch (e) {}
     }
-    return ALL_SUBJECTS.map(s => s.name);
+    return allSubjects.map(s => s.name);
   });
 
   // Orientations state with localStorage
@@ -178,8 +211,12 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
     if (saved) {
       try { return JSON.parse(saved); } catch (e) {}
     }
-    return ALL_SUBJECTS.flatMap(s => getDefaultOrientationsForSubject(s.name));
+    return allSubjects.flatMap(s => getDefaultOrientationsForSubject(s.name));
   });
+
+  useEffect(() => {
+    localStorage.setItem('school_db_ce_subjects', JSON.stringify(allSubjects));
+  }, [allSubjects]);
 
   useEffect(() => {
     localStorage.setItem('school_db_ce_meetings', JSON.stringify(meetings));
@@ -206,6 +243,10 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
   }, [selectedSubject, initializedSubjects]);
 
   // Modal states
+  const [showAddSubjectModal, setShowAddSubjectModal] = useState(false);
+  const [newSubjectName, setNewSubjectName] = useState('');
+  const [selectedThemeIdx, setSelectedThemeIdx] = useState(0);
+
   const [showAddMeetingModal, setShowAddMeetingModal] = useState(false);
   const [editingMeetingId, setEditingMeetingId] = useState<string | null>(null);
   const [deletingMeetingId, setDeletingMeetingId] = useState<string | null>(null);
@@ -221,6 +262,44 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
     description: '',
     colorTheme: 'sky'
   });
+
+  const handleAddSubjectSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newSubjectName.trim();
+    if (!trimmed) return;
+
+    if (allSubjects.some(s => s.name.toLowerCase() === trimmed.toLowerCase())) {
+      alert(`La matière "${trimmed}" existe déjà dans la liste.`);
+      return;
+    }
+
+    const theme = COLOR_THEMES[selectedThemeIdx] || COLOR_THEMES[0];
+    const newSubject: SubjectConfig = {
+      name: trimmed,
+      color: theme.color,
+      bgLight: theme.bgLight,
+      textColor: theme.textColor,
+      borderColor: theme.borderColor,
+      isCustom: true
+    };
+
+    setAllSubjects(prev => [...prev, newSubject]);
+    setSelectedSubject(trimmed);
+    setActiveTabDetail('members');
+    setNewSubjectName('');
+    setSelectedThemeIdx(0);
+    setShowAddSubjectModal(false);
+  };
+
+  const handleDeleteSubject = (subjectName: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (confirm(`Voulez-vous vraiment supprimer la matière "${subjectName}" ?`)) {
+      setAllSubjects(prev => prev.filter(s => s.name !== subjectName));
+      if (selectedSubject === subjectName) {
+        setSelectedSubject(null);
+      }
+    }
+  };
 
   // New Meeting Form
   const [newMeeting, setNewMeeting] = useState({
@@ -276,7 +355,7 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
   // Group teachers by subject
   const teachersBySubject = useMemo(() => {
     const map: Record<string, Teacher[]> = {};
-    ALL_SUBJECTS.forEach(s => { map[s.name] = []; });
+    allSubjects.forEach(s => { map[s.name] = []; });
 
     teachers.forEach(teacher => {
       const subj = teacher.subject || 'Autre';
@@ -285,17 +364,17 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
     });
 
     return map;
-  }, [teachers]);
+  }, [teachers, allSubjects]);
 
   // Filtered Subjects list
   const filteredSubjects = useMemo(() => {
-    return ALL_SUBJECTS.filter(s => {
+    return allSubjects.filter(s => {
       const matchesName = s.name.toLowerCase().includes(searchTerm.toLowerCase());
       const teachersInSubject = teachersBySubject[s.name] || [];
       const matchesTeacher = teachersInSubject.some(t => t.name.toLowerCase().includes(searchTerm.toLowerCase()));
       return matchesName || matchesTeacher;
     });
-  }, [searchTerm, teachersBySubject]);
+  }, [searchTerm, teachersBySubject, allSubjects]);
 
   const handleAddMeetingSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -346,12 +425,12 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
   };
 
   // Stats calculation
-  const totalSubjectsCount = ALL_SUBJECTS.length;
+  const totalSubjectsCount = allSubjects.length;
   const totalTeachersCount = teachers.length;
   const totalPlannedMeetings = meetings.filter(m => m.status === 'planifiee').length;
   const totalCoordonnateurs = Object.keys(coordonnateurs).length;
 
-  const currentSubjectObj = ALL_SUBJECTS.find(s => s.name === selectedSubject);
+  const currentSubjectObj = allSubjects.find(s => s.name === selectedSubject);
   const currentTeachers = selectedSubject ? (teachersBySubject[selectedSubject] || []) : [];
   const currentCoordonnateurName = selectedSubject ? coordonnateurs[selectedSubject] : null;
   const currentCoordonnateur = currentTeachers.find(t => t.name === currentCoordonnateurName) || (currentTeachers[0] || null);
@@ -372,6 +451,16 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3 self-stretch sm:self-auto overflow-x-auto no-scrollbar pb-0.5">
+          {canEdit && (
+            <button
+              onClick={() => setShowAddSubjectModal(true)}
+              className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-xs sm:text-sm transition-all shadow-md shadow-emerald-900/20 shrink-0 cursor-pointer"
+            >
+              <Plus size={16} className="shrink-0" />
+              <span>Nouvelle Matière</span>
+            </button>
+          )}
+
           {onNavigate && (
             <button
               onClick={() => onNavigate('responsables_up')}
@@ -424,7 +513,7 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
         {/* PILL NAVIGATION TABS - SECTIONS PAR MATIÈRE */}
         <div>
           <div className="flex items-center gap-2 overflow-x-auto pb-2 pt-0.5 no-scrollbar max-w-full touch-pan-x">
-            {ALL_SUBJECTS.map((subj) => {
+            {allSubjects.map((subj) => {
               const isSelected = selectedSubject === subj.name;
               const teacherCount = (teachersBySubject[subj.name] || []).length;
               return (
@@ -450,6 +539,16 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
                 </button>
               );
             })}
+
+            {canEdit && (
+              <button
+                onClick={() => setShowAddSubjectModal(true)}
+                className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl font-extrabold text-xs sm:text-sm flex items-center gap-1.5 border border-dashed border-emerald-400 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-700 transition-all whitespace-nowrap shrink-0 active:scale-95 shadow-2xs cursor-pointer"
+              >
+                <Plus size={16} className="text-emerald-600 shrink-0" />
+                <span>Nouvelle Matière</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -497,8 +596,18 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
                         </div>
                       </div>
 
-                      <span className="px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold bg-slate-100 text-slate-700 shrink-0">
+                      <span className="px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold bg-slate-100 text-slate-700 shrink-0 flex items-center gap-1.5">
                         {teachersInSubject.length} prof{teachersInSubject.length > 1 ? 's' : ''}
+                        {subject.isCustom && (
+                          <button
+                            type="button"
+                            onClick={(e) => handleDeleteSubject(subject.name, e)}
+                            className="p-1 hover:bg-rose-100 hover:text-rose-600 rounded-full text-slate-400 transition-colors"
+                            title="Supprimer cette matière"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
                       </span>
                     </div>
 
@@ -576,6 +685,23 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
                 </div>
               );
             })}
+
+            {canEdit && (
+              <div
+                onClick={() => setShowAddSubjectModal(true)}
+                className="bg-slate-50 border-2 border-dashed border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 rounded-3xl p-6 transition-all cursor-pointer group flex flex-col items-center justify-center text-center min-h-[220px] active:scale-[0.99]"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shadow-2xs">
+                  <Plus size={24} />
+                </div>
+                <h3 className="font-extrabold text-slate-800 text-sm sm:text-base group-hover:text-emerald-700 transition-colors">
+                  Ajouter une nouvelle matière
+                </h3>
+                <p className="text-xs font-semibold text-slate-400 mt-1">
+                  Créer un conseil d'enseignement personnalisé
+                </p>
+              </div>
+            )}
           </div>
         ) : (
 
@@ -1508,6 +1634,100 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
                   Supprimer
                 </button>
               </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL 7: ADD NEW SUBJECT */}
+      <AnimatePresence>
+        {showAddSubjectModal && (
+          <div className="fixed inset-0 z-[500] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowAddSubjectModal(false)}
+              className="absolute inset-0 bg-slate-900/60 backdrop-blur-xs"
+            />
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="relative z-10 bg-white rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-2xl border border-slate-100"
+            >
+              <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center font-bold">
+                    <BookOpen size={20} />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-extrabold text-slate-900">Nouvelle Matière</h3>
+                    <p className="text-xs font-semibold text-slate-400">Ajouter une discipline au Conseil d'Enseignement</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowAddSubjectModal(false)}
+                  className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <form onSubmit={handleAddSubjectSubmit} className="space-y-4 pt-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Nom de la matière
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newSubjectName}
+                    onChange={(e) => setNewSubjectName(e.target.value)}
+                    placeholder="Ex: Espagnol, Économie, Musique, Arts Plastiques..."
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                    Couleur du thème
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {COLOR_THEMES.map((theme, idx) => (
+                      <button
+                        key={theme.name}
+                        type="button"
+                        onClick={() => setSelectedThemeIdx(idx)}
+                        className={`p-2 rounded-xl text-left border flex items-center gap-2 transition-all cursor-pointer ${
+                          selectedThemeIdx === idx
+                            ? 'border-emerald-500 ring-2 ring-emerald-100 bg-emerald-50/50'
+                            : 'border-slate-200 hover:border-slate-300 bg-white'
+                        }`}
+                      >
+                        <div className={`w-4 h-4 rounded-full bg-gradient-to-r ${theme.color} shrink-0`} />
+                        <span className="text-[11px] font-bold text-slate-700 truncate">{theme.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex gap-3 pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddSubjectModal(false)}
+                    className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-colors shadow-sm active:scale-95 cursor-pointer"
+                  >
+                    Ajouter la matière
+                  </button>
+                </div>
+              </form>
             </motion.div>
           </div>
         )}

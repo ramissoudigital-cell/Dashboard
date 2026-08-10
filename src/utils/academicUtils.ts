@@ -127,6 +127,34 @@ export const calculateAnnualAverage = (
   return parseFloat((total / coefSum).toFixed(2));
 };
 
+export const getNextClass = (currentClass: string): string => {
+  if (!currentClass) return 'CP1';
+  const raw = currentClass.trim();
+  
+  // Separate primary grade name from section/number suffix (e.g. "6ème 1" => base "6ème", suffix " 1")
+  const parts = raw.split(/\s+/);
+  let base = parts[0];
+  let suffix = parts.length > 1 ? ' ' + parts.slice(1).join(' ') : '';
+  
+  const baseLower = base.toLowerCase();
+  
+  if (baseLower.includes('cp1')) return 'CP2' + suffix;
+  if (baseLower.includes('cp2')) return 'CE1' + suffix;
+  if (baseLower.includes('ce1')) return 'CE2' + suffix;
+  if (baseLower.includes('ce2')) return 'CM1' + suffix;
+  if (baseLower.includes('cm1')) return 'CM2' + suffix;
+  if (baseLower.includes('cm2')) return '6ème' + suffix;
+  if (baseLower.includes('6ème') || baseLower.includes('6eme') || baseLower === '6e') return '5ème' + suffix;
+  if (baseLower.includes('5ème') || baseLower.includes('5eme') || baseLower === '5e') return '4ème' + suffix;
+  if (baseLower.includes('4ème') || baseLower.includes('4eme') || baseLower === '4e') return '3ème' + suffix;
+  if (baseLower.includes('3ème') || baseLower.includes('3eme') || baseLower === '3e') return '2nde' + suffix;
+  if (baseLower.includes('2nde') || baseLower.includes('seconde') || baseLower === '2nd') return '1ère' + suffix;
+  if (baseLower.includes('1ère') || baseLower.includes('1ere') || baseLower === '1er') return 'Terminale' + suffix;
+  if (baseLower.includes('terminale') || baseLower.includes('tle')) return 'Diplômé';
+  
+  return currentClass;
+};
+
 export const isSubjectNameMatch = (subName?: string, discName?: string): boolean => {
   if (!subName || !discName) return false;
   const s = subName.toLowerCase().trim();

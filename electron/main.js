@@ -11,6 +11,7 @@ const isDev = process.env.NODE_ENV === 'development';
 app.commandLine.appendSwitch('enable-gpu-rasterization');
 app.commandLine.appendSwitch('enable-zero-copy');
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
+app.commandLine.appendSwitch('enable-print-preview');
 
 function createWindow() {
   const possibleIconPath = isDev 
@@ -54,6 +55,17 @@ ipcMain.on('set-title-bar-color', (event, color, symbolColor) => {
     window.setTitleBarOverlay({
       color: color,
       symbolColor: symbolColor || '#1e293b'
+    });
+  }
+});
+
+ipcMain.on('print-page', (event) => {
+  const webContents = event.sender;
+  if (webContents) {
+    webContents.print({
+      silent: false,
+      printBackground: true,
+      color: true
     });
   }
 });

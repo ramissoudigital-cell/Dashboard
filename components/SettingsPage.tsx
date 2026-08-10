@@ -2,20 +2,25 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Save, User, Bell, Lock, Camera, CheckCircle, Shield, Smartphone, Mail, Eye, EyeOff, LogOut, Info, Sparkles, GraduationCap, ShieldCheck, Heart, HelpCircle, Globe, Code, CheckCircle2, Zap, Loader2, Trash2 } from 'lucide-react';
 import { User as UserType } from '../types';
 import { compressImage, getDefaultAvatar, getRoleLabel } from '../src/utils/userUtils';
+import { BilanFinAnnee } from "./BilanFinAnnee";
 import { useNotifications } from '../src/hooks/useNotifications';
 
 interface SettingsPageProps {
     onLogout?: () => void;
     currentUser?: UserType | null;
+    allStudents?: any[];
+    onUpdateAllStudents?: (students: any[]) => void;
     onUpdateUser?: (updated: UserType) => void;
 }
 
-export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUser, onUpdateUser }) => {
+export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUser, onUpdateUser, allStudents, onUpdateAllStudents }) => {
   const [activeTab, setActiveTab] = useState('profile');
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   const [isCompressing, setIsCompressing] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [isBilanOpen, setIsBilanOpen] = useState(false);
+
   const { permissionStatus, requestPermissionAndGetToken } = useNotifications();
 
   // --- PROFILE STATE ---
@@ -576,6 +581,25 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
                 Sauvegarder les codes
               </button>
             </div>
+            <div className="mt-12 pt-8 border-t border-slate-100">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600">
+                    <GraduationCap size={24} />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-bold text-gray-800">Gestion de Fin d'Année</h2>
+                    <p className="text-sm text-gray-500">Clôturer l'année scolaire, calculer les moyennes annuelles et appliquer les décisions (Passage / Redoublement).</p>
+                  </div>
+                </div>
+                <button
+                    onClick={() => setIsBilanOpen(true)}
+                    className="flex items-center gap-2 px-6 py-3 bg-indigo-600 text-white rounded-xl font-bold text-sm hover:bg-indigo-700 transition-all shadow-md shadow-indigo-600/20 active:scale-95 w-fit"
+                >
+                    <Sparkles size={18} />
+                    Lancer la Clôture de l'Année
+                </button>
+            </div>
+
           </div>
         );
       default:
@@ -657,6 +681,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
       </div>
 
       {/* Confirmation Modal */}
+      {isBilanOpen && (
+          <BilanFinAnnee students={allStudents || []} onUpdateAllStudents={onUpdateAllStudents || (() => {})} onClose={() => setIsBilanOpen(false)} />
+      )}
       {showLogoutConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
           <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-sm w-full shadow-2xl border border-slate-100 text-center">

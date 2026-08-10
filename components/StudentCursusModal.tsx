@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { X, GraduationCap, Award, Calendar, School, CheckCircle2, Plus, Trash2, Edit3, Save, Printer, FileText, Sparkles, BookOpen, ShieldCheck, ArrowLeft } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { X, GraduationCap, Award, Calendar, School, CheckCircle2, Plus, Trash2, Edit3, Save, Printer, FileText, Sparkles, BookOpen, ShieldCheck, ArrowLeft, Camera } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Student } from '../types';
 import { isTechnicalClass, calculateAnnualAverage } from '../src/utils/academicUtils';
@@ -20,6 +20,7 @@ interface StudentCursusModalProps {
   onClose: () => void;
   student: Student | null;
   readOnly?: boolean;
+  onUpdateStudent?: (student: Student) => void;
 }
 
 const getDefaultCursusForStudent = (student: Student): CursusEntry[] => {
@@ -90,13 +91,30 @@ export const StudentCursusModal: React.FC<StudentCursusModalProps> = ({
   isOpen,
   onClose,
   student,
-  readOnly = false
+  readOnly = false,
+  onUpdateStudent
 }) => {
   const [cursusList, setCursusList] = useState<CursusEntry[]>([]);
   const [isAddFormOpen, setIsAddFormOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<CursusEntry | null>(null);
   const [deletingEntry, setDeletingEntry] = useState<CursusEntry | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const handleCursusPhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file && student) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const dataUrl = reader.result as string;
+        student.photoUrl = dataUrl;
+        if (onUpdateStudent) {
+          onUpdateStudent({ ...student, photoUrl: dataUrl });
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
   const [directorStudiesName, setDirectorStudiesName] = useState<string>(() => {
     return localStorage.getItem('school_director_studies_name') || 'M. TAPE MAURICE';
   });
@@ -219,59 +237,6 @@ export const StudentCursusModal: React.FC<StudentCursusModalProps> = ({
   };
 
   const handlePrint = () => {
-    const printElement = document.getElementById('printable-cursus-content') || document.getElementById('printable-cursus');
-    
-    // Attempt 1: Open a dedicated window/tab which bypasses iframe sandbox restrictions
-    try {
-      const win = window.open('', '_blank');
-      if (win && printElement) {
-        win.document.write(`
-          <!DOCTYPE html>
-          <html lang="fr">
-            <head>
-              <meta charset="utf-8">
-              <title>Cursus Scolaire - ${student.name}</title>
-              <script src="https://cdn.tailwindcss.com"></script>
-              <style>
-                @media print {
-                  @page { size: A4 portrait; margin: 6mm; }
-                  .no-print { display: none !important; }
-                }
-                body { background-color: white !important; color: black !important; font-family: system-ui, -apple-system, sans-serif; padding: 15px; }
-              </style>
-            </head>
-            <body>
-              <div class="no-print" style="margin-bottom: 16px; padding: 12px 16px; background-color: #0f172a; color: white; display: flex; justify-content: space-between; align-items: center; border-radius: 12px; font-family: sans-serif;">
-                <div>
-                  <strong style="font-size: 14px;">Impression du Cursus Scolaire</strong>
-                  <p style="font-size: 12px; margin: 2px 0 0 0; color: #94a3b8;">${student.name} - ${student.class}</p>
-                </div>
-                <div style="display: flex; gap: 8px;">
-                  <button onclick="window.print()" class="btn-print" style="padding: 8px 16px; background-color: #0284c7; color: white; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; font-size: 13px;">
-                    🖨️ Imprimer ce document
-                  </button>
-                  <button onclick="window.close()" style="padding: 8px 12px; background-color: #334155; color: white; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; font-size: 13px;">
-                    Fermer
-                  </button>
-                </div>
-              </div>
-              ${printElement.outerHTML}
-              <script>
-                setTimeout(function() {
-                  window.print();
-                }, 500);
-              </script>
-            </body>
-          </html>
-        `);
-        win.document.close();
-        return;
-      }
-    } catch (e) {
-      console.warn("window.open print failed, falling back to window.print()", e);
-    }
-
-    // Attempt 2: Direct window.print()
     try {
       window.print();
     } catch (err) {
@@ -747,12 +712,27 @@ export const StudentCursusModal: React.FC<StudentCursusModalProps> = ({
               <p className="text-[8px] italic font-semibold">Union - Discipline - Travail</p>
               
               {/* Student Photo */}
-              <div className="mt-1 w-20 h-24 border-2 border-black bg-slate-100 overflow-hidden flex items-center justify-center">
+              <input 
+                type="file" 
+                ref={photoInputRef} 
+                accept="image/*" 
+                className="hidden" 
+                onChange={handleCursusPhotoSelect} 
+              />
+              <div 
+                onClick={() => photoInputRef.current?.click()}
+                className="mt-1 w-20 h-24 border-2 border-black bg-slate-100 overflow-hidden flex items-center justify-center relative group cursor-pointer"
+                title="Cliquer pour changer la photo"
+              >
                 {student.photoUrl ? (
                   <img src={student.photoUrl} alt={student.name} className="w-full h-full object-cover" />
                 ) : (
                   <span className="text-[8px] text-slate-400 font-bold">PHOTO</span>
                 )}
+                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-center p-1">
+                  <Camera size={16} />
+                  <span className="text-[8px] font-bold mt-0.5">Changer</span>
+                </div>
               </div>
             </div>
           </div>

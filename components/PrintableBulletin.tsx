@@ -5,6 +5,7 @@ import { Printer, X, Download, FileText, CheckCircle2 } from 'lucide-react';
 import { getClassPrincipalTeacherSignature } from '../src/utils/teacherUtils';
 import { getTeacherForSubject } from './SchedulePage';
 import { getAutoAppreciation } from '../src/utils/bulletinUtils';
+import { isTechnicalClass, calculateAnnualAverage, getStudentTrimesterAverage } from '../src/utils/academicUtils';
 
 interface PrintableBulletinProps {
   currentUser?: any;
@@ -202,63 +203,64 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
     return 'TRAVAIL INSUFFISANT - EFFORTS REQUIS';
   };
 
-  const handlePrint = () => {
-    const printElement = document.getElementById('printable-bulletin');
-    
-    // Attempt 1: Open dedicated window/tab which bypasses iframe sandbox restrictions
-    try {
-      const win = window.open('', '_blank');
-      if (win && printElement) {
-        win.document.write(`
-          <!DOCTYPE html>
-          <html lang="fr">
-            <head>
-              <meta charset="utf-8">
-              <title>Bulletin de Notes - ${student.name}</title>
-              <script src="https://cdn.tailwindcss.com"></script>
-              <style>
-                @media print {
-                  @page { size: A4 portrait; margin: 0; }
-                  .no-print { display: none !important; }
-                  body { margin: 0 !important; padding: 0 !important; overflow: hidden !important; background: white !important; }
-                  #printable-bulletin { height: 297mm; width: 210mm; display: flex; flex-direction: column; justify-content: space-between; margin: 0 auto !important; padding: 0 !important; box-sizing: border-box; }
-                  #printable-bulletin-content { transform: scale(0.94); transform-origin: top center; width: 100%; page-break-inside: avoid; margin-top: 5mm; }
-                }
-                body { background-color: white !important; color: black !important; font-family: system-ui, -apple-system, sans-serif; padding: 15px; }
-              </style>
-            </head>
-            <body>
-              <div class="no-print" style="margin-bottom: 16px; padding: 12px 16px; background-color: #0f172a; color: white; display: flex; justify-content: space-between; align-items: center; border-radius: 12px; font-family: sans-serif;">
-                <div>
-                  <strong style="font-size: 14px;">Impression du Bulletin de Notes</strong>
-                  <p style="font-size: 12px; margin: 2px 0 0 0; color: #94a3b8;">${student.name} - ${student.class}</p>
-                </div>
-                <div style="display: flex; gap: 8px;">
-                  <button onclick="window.print()" style="padding: 8px 16px; background-color: #0284c7; color: white; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; font-size: 13px;">
-                    🖨️ Imprimer ce document
-                  </button>
-                  <button onclick="window.close()" style="padding: 8px 12px; background-color: #334155; color: white; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; font-size: 13px;">
-                    Fermer
-                  </button>
-                </div>
-              </div>
-              ${printElement.outerHTML}
-              <script>
-                setTimeout(function() {
-                  window.print();
-                }, 500);
-              </script>
-            </body>
-          </html>
-        `);
-        win.document.close();
-        return;
-      }
-    } catch (e) {
-      console.warn("window.open print failed, falling back to window.print()", e);
-    }
+  // 3rd Trimester & Annual Bilan calculations
+  const is3rdTrimester = selectedTrimester.includes('3') || 
+    selectedTrimester.toLowerCase().includes('trois') || 
+    selectedTrimester.toLowerCase().includes('3e') ||
+    selectedTrimester.toLowerCase().includes('3ème');
 
-    // Attempt 2: Direct window.print()
+  const isTech = isTechnicalClass(student?.class);
+  const c1 = 1;
+  const c2 = isTech ? 1 : 2;
+  const c3 = isTech ? 1 : 2;
+
+  const t1Val = getStudentTrimesterAverage(student, '1er trim') ?? student?.trimesters?.['1er trim']?.average ?? null;
+  const t2Val = getStudentTrimesterAverage(student, '2ème trim') ?? student?.trimesters?.['2ème trim']?.average ?? null;
+
+  const currentAvgNum = parseFloat(calculatedAverage.replace(',', '.')) || null;
+  const t3Val = currentAvgNum ?? (getStudentTrimesterAverage(student, '3ème trim') ?? student?.trimesters?.['3ème trim']?.average ?? null);
+
+  const t1MoyXC = t1Val !== null ? t1Val * c1 : null;
+  const t2MoyXC = t2Val !== null ? t2Val * c2 : null;
+  const t3MoyXC = t3Val !== null ? t3Val * c3 : null;
+
+  const annualAverageNum = calculateAnnualAverage(t1Val, t2Val, t3Val, isTech);
+
+  const t1Rank = student?.trimesters?.['1er trim']?.rank || `${studentRank}e`;
+  const t2Rank = student?.trimesters?.['2ème trim']?.rank || `${studentRank}e`;
+  const t3Rank = `${studentRank}e`;
+  const annualRank = student?.annualRank || `${studentRank}e`;
+
+  const fmtNumPad = (num: number | string | null | undefined) => {
+    if (num === null || num === undefined || num === '') return '-';
+    const val = typeof num === 'string' ? parseFloat(num.replace(',', '.')) : num;
+    if (isNaN(val)) return '-';
+    const formatted = val.toFixed(2).replace('.', ',');
+    return (val < 10 && val >= 0) ? `0${formatted}` : formatted;
+  };
+
+  const getDecisionDeFinDannee = (annualAvg: number | null, studentClass?: string) => {
+    if (annualAvg === null || isNaN(annualAvg)) return 'Admis(e)';
+    if (annualAvg >= 10.0) {
+      const cls = (studentClass || '').toUpperCase();
+      if (cls.includes('6')) return 'Admis(e) en 5ème';
+      if (cls.includes('5')) return 'Admis(e) en 4ème';
+      if (cls.includes('4')) return 'Admis(e) en 3ème';
+      if (cls.includes('3')) return 'Orienté(e) / Admis(e) en 2de';
+      if (cls.includes('2')) return 'Admis(e) en 1ère';
+      if (cls.includes('1')) return 'Admis(e) en Tle';
+      if (cls.includes('T')) return 'Admis(e) au Supérieur';
+      return 'Admis(e) en classe supérieure';
+    } else if (annualAvg >= 8.5) {
+      return 'Autorisé(e) à redoubler';
+    } else {
+      return 'Exclu(e) pour insuffisance';
+    }
+  };
+
+  const cellPad = is3rdTrimester ? 'p-0.5' : 'p-1';
+
+  const handlePrint = () => {
     try {
       window.print();
     } catch (err) {
@@ -310,16 +312,16 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
         className="w-full max-w-[210mm] min-h-[297mm] flex flex-col bg-white text-black font-sans shadow-2xl rounded-sm overflow-hidden print:shadow-none print:max-w-full print:p-0 print:m-0 print:rounded-none"
       >
         <div className="flex-1 bg-white p-4 sm:p-6 print:p-0 flex flex-col justify-between items-center">
-          <div id="printable-bulletin-content" className="border-2 border-black p-1.5 space-y-1.5 shrink-0 w-full my-auto">
+          <div id="printable-bulletin-content" className={`border-2 border-black ${is3rdTrimester ? 'p-1 space-y-1' : 'p-1.5 space-y-1.5'} shrink-0 w-full my-auto`}>
           
           {/* HEADER TOP ROW */}
-          <div className="flex justify-between items-start border-b-2 border-black pb-2">
+          <div className={`flex justify-between items-start border-b-2 border-black ${is3rdTrimester ? 'pb-1' : 'pb-2'}`}>
             {/* Left Block */}
             <div className="w-1/3 space-y-1">
               <p className="font-bold text-[9.5px] uppercase tracking-tighter">Ministère de l'Éducation Nationale</p>
               <div className="flex items-center gap-2 pt-1">
-                <div className="w-12 h-12 flex items-center justify-center shrink-0">
-                  <img src="icone.png" alt="Logo" className="w-12 h-12 object-contain" />
+                <div className={`${is3rdTrimester ? 'w-10 h-10' : 'w-12 h-12'} flex items-center justify-center shrink-0`}>
+                  <img src="icone.png" alt="Logo" className={`${is3rdTrimester ? 'w-10 h-10' : 'w-12 h-12'} object-contain`} />
                 </div>
                 <div className="text-[9px] font-bold leading-snug">
                   <p className="text-[10.5px] font-extrabold uppercase">COLLÈGE FAOUMMABA</p>
@@ -343,7 +345,7 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
               <p className="text-[8px] italic font-semibold">Union - Discipline - Travail</p>
               
               {/* Student Photo */}
-              <div className="mt-1 w-20 h-24 border-2 border-black bg-slate-100 overflow-hidden flex items-center justify-center">
+              <div className={`mt-1 ${is3rdTrimester ? 'w-16 h-20' : 'w-20 h-24'} border-2 border-black bg-slate-100 overflow-hidden flex items-center justify-center`}>
                 {student.photoUrl ? (
                   <img src={student.photoUrl} alt={student.name} className="w-full h-full object-cover" />
                 ) : (
@@ -354,16 +356,16 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
           </div>
 
           {/* STUDENT INFO BOX */}
-          <div className="border border-black text-[10px] grid grid-cols-12 divide-x divide-y divide-black bg-slate-50/50">
-            <div className="col-span-4 p-1 flex gap-1">
+          <div className={`border border-black ${is3rdTrimester ? 'text-[9px]' : 'text-[10px]'} grid grid-cols-12 divide-x divide-y divide-black bg-slate-50/50`}>
+            <div className={`col-span-4 ${cellPad} flex gap-1`}>
               <span className="font-bold">Année Scolaire :</span>
               <span>2025-2026</span>
             </div>
-            <div className="col-span-4 p-1 flex gap-1">
+            <div className={`col-span-4 ${cellPad} flex gap-1`}>
               <span className="font-bold">Classe :</span>
-              <span className="font-black text-sm">{student.class}</span>
+              <span className={`font-black ${is3rdTrimester ? 'text-xs' : 'text-sm'}`}>{student.class}</span>
             </div>
-            <div className="col-span-4 p-1 flex justify-between items-center">
+            <div className={`col-span-4 ${cellPad} flex justify-between items-center`}>
               <div>
                 <span className="font-bold">Effectif :</span>
                 <span className="ml-1 font-bold">{totalClassSize}</span>
@@ -371,50 +373,50 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
               <div className="font-black text-xs tracking-wider pr-1">{student.studentId}</div>
             </div>
 
-            <div className="col-span-12 p-1 flex gap-2 border-t border-black">
+            <div className={`col-span-12 ${cellPad} flex gap-2 border-t border-black`}>
               <span className="font-bold">Nom et Prénoms :</span>
-              <span className="font-black text-sm uppercase">{student.name}</span>
+              <span className={`font-black ${is3rdTrimester ? 'text-xs' : 'text-sm'} uppercase`}>{student.name}</span>
             </div>
 
-            <div className="col-span-6 p-1 flex gap-1 border-t border-black">
+            <div className={`col-span-6 ${cellPad} flex gap-1 border-t border-black`}>
               <span className="font-bold">Né (e) le :</span>
               <span>{student.birthDate}</span>
               <span className="font-bold ml-2">à :</span>
               <span>{student.birthPlace || 'Abidjan'}</span>
             </div>
-            <div className="col-span-6 p-1 flex gap-1 border-t border-black">
+            <div className={`col-span-6 ${cellPad} flex gap-1 border-t border-black`}>
               <span className="font-bold">Redoublant(e) :</span>
               <span>Non</span>
             </div>
 
-            <div className="col-span-4 p-1 flex gap-1 border-t border-black">
+            <div className={`col-span-4 ${cellPad} flex gap-1 border-t border-black`}>
               <span className="font-bold">NATIONALITÉ :</span>
               <span>{student.nationality || 'Ivoirienne'}</span>
             </div>
-            <div className="col-span-4 p-1 flex gap-1 border-t border-black">
+            <div className={`col-span-4 ${cellPad} flex gap-1 border-t border-black`}>
               <span className="font-bold">Affecté(e) :</span>
               <span className="font-black">✓</span>
             </div>
-            <div className="col-span-4 p-1 flex gap-1 border-t border-black">
+            <div className={`col-span-4 ${cellPad} flex gap-1 border-t border-black`}>
               <span className="font-bold">Sexe :</span>
               <span>{student.gender || 'F'}</span>
             </div>
           </div>
 
           {/* GRADES TABLE */}
-          <table className="w-full border-collapse border border-black text-[9.5px]">
+          <table className={`w-full border-collapse border border-black ${is3rdTrimester ? 'text-[8.5px]' : 'text-[9.5px]'}`}>
             <thead>
               <tr className="bg-slate-200 border-b border-black text-center font-bold">
-                <th rowSpan={2} className="border border-black p-1 text-left w-[24%]">DISCIPLINES</th>
-                <th rowSpan={2} className="border border-black p-1 w-[8%]">MOY./20</th>
-                <th rowSpan={2} className="border border-black p-1 w-[6%]">COEF.</th>
-                <th rowSpan={2} className="border border-black p-1 w-[10%]">MOY COEF</th>
-                <th rowSpan={2} className="border border-black p-1 w-[8%]">RANG</th>
-                <th colSpan={2} className="border border-black p-1">PROFESSEUR</th>
+                <th rowSpan={2} className={`border border-black ${cellPad} text-left w-[24%]`}>DISCIPLINES</th>
+                <th rowSpan={2} className={`border border-black ${cellPad} w-[8%]`}>MOY./20</th>
+                <th rowSpan={2} className={`border border-black ${cellPad} w-[6%]`}>COEF.</th>
+                <th rowSpan={2} className={`border border-black ${cellPad} w-[10%]`}>MOY COEF</th>
+                <th rowSpan={2} className={`border border-black ${cellPad} w-[8%]`}>RANG</th>
+                <th colSpan={2} className={`border border-black ${cellPad}`}>PROFESSEUR</th>
               </tr>
               <tr className="bg-slate-200 border-b border-black text-center font-bold">
-                <th className="border border-black p-1 w-[18%]">APPRECIATION</th>
-                <th className="border border-black p-1 w-[26%]">NOM, PRENOMS ET SIGNATURE</th>
+                <th className={`border border-black ${cellPad} w-[18%]`}>APPRECIATION</th>
+                <th className={`border border-black ${cellPad} w-[26%]`}>NOM, PRENOMS ET SIGNATURE</th>
               </tr>
             </thead>
             <tbody>
@@ -613,149 +615,401 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
 
             </div>
 
-            {/* BOTTOM ROW: 3 EQUAL COLUMNS */}
-            <div className="grid grid-cols-3 divide-x-2 divide-black min-h-[185px]">
-              
-              {/* COL 1: MENTIONS DU CONSEIL DE CLASSE */}
-              <div className="p-2 space-y-2 text-[9px] flex flex-col justify-between">
-                <div>
-                  <div className="font-bold underline text-center text-[10px] mb-2">Mentions du Conseil de classe</div>
-                  
-                  <div className="mb-2">
-                    <p className="font-bold underline uppercase text-[8.5px] mb-1">DISTINCTIONS</p>
-                    <div className="space-y-1 pl-0.5">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-3.5 h-3.5 border border-black inline-flex items-center justify-center text-[9px] font-black leading-none shrink-0">
-                          {isDistinctionChecked("Félicitation") ? '✓' : ''}
-                        </span>
-                        <span>Tableau d'Honneur + Félicitations</span>
+            {/* BOTTOM ROW: 3 EQUAL COLUMNS OR 2 COLUMNS + BILAN DE FIN D'ANNEE FOR 3RD TRIMESTER */}
+            {is3rdTrimester ? (
+              <>
+                {/* 3RD TRIMESTER MIDDLE ROW: MENTIONS & APPRÉCIATIONS */}
+                <div className="grid grid-cols-2 divide-x-2 divide-black min-h-[105px]">
+                  {/* COL 1: MENTIONS DU CONSEIL DE CLASSE */}
+                  <div className="p-1 space-y-1 text-[8.5px] flex flex-col justify-between">
+                    <div>
+                      <div className="font-bold underline text-center text-[9px] mb-1">Mentions du Conseil de classe</div>
+                      
+                      <div className="mb-1">
+                        <p className="font-bold underline uppercase text-[8px] mb-0.5">DISTINCTIONS</p>
+                        <div className="space-y-0.5 pl-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-3 h-3 border border-black inline-flex items-center justify-center text-[8px] font-black leading-none shrink-0">
+                              {isDistinctionChecked("Félicitation") ? '✓' : ''}
+                            </span>
+                            <span>Tableau d'Honneur + Félicitations</span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-3 h-3 border border-black inline-flex items-center justify-center text-[8px] font-black leading-none shrink-0">
+                              {isDistinctionChecked("Encouragement") ? '✓' : ''}
+                            </span>
+                            <span>Tableau d'Honneur + Encouragements</span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-3 h-3 border border-black inline-flex items-center justify-center text-[8px] font-black leading-none shrink-0">
+                              {isDistinctionChecked("Tableau d'Honneur") ? '✓' : ''}
+                            </span>
+                            <span>Tableau d'Honneur</span>
+                          </div>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-3.5 h-3.5 border border-black inline-flex items-center justify-center text-[9px] font-black leading-none shrink-0">
-                          {isDistinctionChecked("Encouragement") ? '✓' : ''}
-                        </span>
-                        <span>Tableau d'Honneur + Encouragements</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-3.5 h-3.5 border border-black inline-flex items-center justify-center text-[9px] font-black leading-none shrink-0">
-                          {isDistinctionChecked("Tableau d'Honneur") ? '✓' : ''}
-                        </span>
-                        <span>Tableau d'Honneur</span>
+
+                      <div>
+                        <p className="font-bold underline uppercase text-[8px] mb-0.5">SANCTIONS</p>
+                        <div className="space-y-0.5 pl-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-3 h-3 border border-black inline-flex items-center justify-center text-[8px] font-black leading-none shrink-0">
+                              {isSanctionChecked("Avertissement travail") ? '✓' : ''}
+                            </span>
+                            <span>Avertissement travail</span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-3 h-3 border border-black inline-flex items-center justify-center text-[8px] font-black leading-none shrink-0">
+                              {isSanctionChecked("Avertissement conduite") ? '✓' : ''}
+                            </span>
+                            <span>Avertissement conduite</span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-3 h-3 border border-black inline-flex items-center justify-center text-[8px] font-black leading-none shrink-0">
+                              {isSanctionChecked("Blâme travail") ? '✓' : ''}
+                            </span>
+                            <span>Blâme Travail</span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-3 h-3 border border-black inline-flex items-center justify-center text-[8px] font-black leading-none shrink-0">
+                              {isSanctionChecked("Blâme conduite") ? '✓' : ''}
+                            </span>
+                            <span>Blâme conduite</span>
+                          </div>
+                        </div>
                       </div>
                     </div>
+                  </div>
+
+                  {/* COL 2: APPRÉCIATIONS DU CONSEIL DE CLASSE */}
+                  <div className="p-1 flex flex-col justify-between text-center relative">
+                    <div className="font-bold underline text-[9px]">Appréciations du Conseil de classe</div>
+                    
+                    {/* Handwritten Cursive Red Comment */}
+                    <div className="my-auto py-0.5">
+                      <span className="text-red-500 font-serif italic text-base font-bold tracking-wide transform -rotate-2 inline-block">
+                        {selectedAppreciation || getAutoAppreciation(avgNum)}
+                      </span>
+                    </div>
+
+                    <div className="pt-1 border-t border-black/20">
+                      <p className="italic underline text-[8px] mb-0.5">Nom/Signature du professeur principal</p>
+                      
+                      <div className="h-6 flex items-center justify-center my-0.5 overflow-hidden">
+                        {effectiveTeacherSig ? (
+                          effectiveTeacherSig.startsWith('data:image') || effectiveTeacherSig.startsWith('http') || effectiveTeacherSig.startsWith('blob') ? (
+                            <img 
+                              src={effectiveTeacherSig} 
+                              alt="Signature Professeur Principal" 
+                              className="max-h-6 max-w-[120px] object-contain transform -rotate-1 select-none" 
+                            />
+                          ) : (
+                            <span 
+                              style={{ fontFamily: "'Brush Script MT', 'Caveat', 'Cedarville Cursive', cursive" }}
+                              className="text-red-600 font-bold text-base transform -rotate-3 select-none"
+                            >
+                              {effectiveTeacherSig}
+                            </span>
+                          )
+                        ) : effectiveIsSigned && effectiveTeacherName ? (
+                          <span 
+                            style={{ fontFamily: "'Brush Script MT', 'Caveat', 'Cedarville Cursive', cursive" }}
+                            className="text-red-600 font-bold text-sm transform -rotate-3 select-none"
+                          >
+                            {effectiveTeacherName}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <p className="font-black text-[8.5px] uppercase text-slate-900">
+                        {effectiveTeacherName || 'BRINDOU OLGA'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3RD TRIMESTER BILAN DE FIN D'ANNEE SECTION */}
+                <div className="bg-slate-200 border-t-2 border-b-2 border-black p-0.5 text-center font-black uppercase tracking-wider text-[10px]">
+                  BILAN DE FIN D'ANNEE
+                </div>
+
+                <div className="grid grid-cols-3 divide-x-2 divide-black min-h-[110px]">
+                  {/* RECAPITULATIF TABLE */}
+                  <div className="p-1 flex flex-col justify-between text-center">
+                    <div className="font-bold underline text-[9px] uppercase mb-0.5">RECAPITULATIF</div>
+                    <table className="w-full text-[8px] border-collapse border border-black text-center mb-0.5">
+                      <thead>
+                        <tr className="bg-slate-100 font-bold border-b border-black">
+                          <th className="p-0.5 border-r border-black text-left pl-1"></th>
+                          <th className="p-0.5 border-r border-black">MOY.</th>
+                          <th className="p-0.5 border-r border-black">COEF</th>
+                          <th className="p-0.5 border-r border-black">MOY x C</th>
+                          <th className="p-0.5">RANG</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-black">
+                        <tr>
+                          <td className="p-0.5 border-r border-black font-semibold text-left pl-1">1e Trim</td>
+                          <td className="p-0.5 border-r border-black font-bold">{fmtNumPad(t1Val)}</td>
+                          <td className="p-0.5 border-r border-black">{c1}</td>
+                          <td className="p-0.5 border-r border-black font-semibold">{fmtNumPad(t1MoyXC)}</td>
+                          <td className="p-0.5">{t1Rank}</td>
+                        </tr>
+                        <tr>
+                          <td className="p-0.5 border-r border-black font-semibold text-left pl-1">2e Trim</td>
+                          <td className="p-0.5 border-r border-black font-bold">{fmtNumPad(t2Val)}</td>
+                          <td className="p-0.5 border-r border-black">{c2}</td>
+                          <td className="p-0.5 border-r border-black font-semibold">{fmtNumPad(t2MoyXC)}</td>
+                          <td className="p-0.5">{t2Rank}</td>
+                        </tr>
+                        <tr>
+                          <td className="p-0.5 border-r border-black font-semibold text-left pl-1">3e Trim</td>
+                          <td className="p-0.5 border-r border-black font-bold">{fmtNumPad(t3Val)}</td>
+                          <td className="p-0.5 border-r border-black">{c3}</td>
+                          <td className="p-0.5 border-r border-black font-semibold">{fmtNumPad(t3MoyXC)}</td>
+                          <td className="p-0.5">{t3Rank}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+
+                    <div className="border-t border-black pt-0.5 text-left text-[8px] space-y-0.5">
+                      <div className="flex justify-between items-center font-bold">
+                        <span className="uppercase text-[7.5px]">MOYENNE GENERALE ANNUELLE</span>
+                        <span className="text-[10px] font-black text-slate-900 pr-1">{fmtNumPad(annualAverageNum)} / 20</span>
+                      </div>
+                      <div className="flex justify-between items-center text-[8px]">
+                        <span className="font-bold uppercase">RANG ANNUEL</span>
+                        <span className="font-black pr-1"><span className="underline">{annualRank}</span> sur <span className="underline">{totalClassSize}</span></span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* DÉCISION DE FIN D'ANNÉE */}
+                  <div className="p-1 flex flex-col justify-between text-center relative">
+                    <div className="font-bold underline text-[9px] mb-0.5">Décision de fin d'année</div>
+                    
+                    <div className="my-auto py-1">
+                      <span 
+                        style={{ fontFamily: "'Brush Script MT', 'Caveat', 'Cedarville Cursive', cursive" }}
+                        className="text-red-500 italic text-base font-bold tracking-wide transform -rotate-2 inline-block"
+                      >
+                        {getDecisionDeFinDannee(annualAverageNum, student?.class)}
+                      </span>
+                    </div>
+
+                    <div className="pt-1 border-t border-black/20">
+                      <p className="italic underline text-[7.5px] mb-0.5">Nom/Signature du professeur principal</p>
+                      
+                      <div className="h-6 flex items-center justify-center overflow-hidden">
+                        {effectiveTeacherSig ? (
+                          effectiveTeacherSig.startsWith('data:image') || effectiveTeacherSig.startsWith('http') || effectiveTeacherSig.startsWith('blob') ? (
+                            <img 
+                              src={effectiveTeacherSig} 
+                              alt="Signature Prof" 
+                              className="max-h-6 max-w-[120px] object-contain transform -rotate-1 select-none" 
+                            />
+                          ) : (
+                            <span 
+                              style={{ fontFamily: "'Brush Script MT', 'Caveat', 'Cedarville Cursive', cursive" }}
+                              className="text-red-600 font-bold text-base transform -rotate-3 select-none"
+                            >
+                              {effectiveTeacherSig}
+                            </span>
+                          )
+                        ) : effectiveIsSigned && effectiveTeacherName ? (
+                          <span 
+                            style={{ fontFamily: "'Brush Script MT', 'Caveat', 'Cedarville Cursive', cursive" }}
+                            className="text-red-600 font-bold text-sm transform -rotate-3 select-none"
+                          >
+                            {effectiveTeacherName}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <p className="font-black text-[8.5px] uppercase text-slate-900">
+                        {effectiveTeacherName || 'DADIE EUNICE'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* NOM / SIGNATURE ET CACHET DU CHEF D'ETABLISSEMENT */}
+                  <div className="p-1 flex flex-col justify-between text-center relative">
+                    <div>
+                      <div className="font-bold underline text-[8.5px] mb-0.5">Nom/Signature et Cachet du Chef d'Etablissement</div>
+                      <p className="text-[7.5px] text-slate-800 font-medium">Fait à {faitA || 'ABIDJAN'}, le {faitLe || '30 juin 2026'}</p>
+                    </div>
+
+                    <div className="my-auto py-0.5 flex flex-col items-center justify-center">
+                      <p className="font-black underline text-[9px] text-slate-900 mb-0.5">DIRECTEUR DES ETUDES</p>
+                      
+                      {stampImage ? (
+                        <div className="my-0.5 h-10 flex items-center justify-center">
+                          <img src={stampImage} alt="Cachet" className="max-h-10 max-w-[90px] object-contain transform -rotate-3" />
+                        </div>
+                      ) : signatureText && signatureText.trim() !== '' ? (
+                        <div className="my-0.5 py-0.5 font-serif italic text-blue-900 font-bold transform -rotate-2">
+                          <span style={{ fontFamily: "'Brush Script MT', 'Caveat', 'Cedarville Cursive', cursive" }} className="text-base">
+                            {signatureText}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="h-6 w-full"></div>
+                      )}
+                    </div>
+
+                    <div>
+                      <p className="font-black text-[8.5px] uppercase text-slate-900">
+                        {directorName === "" ? "" : (directorName || 'BINATE VASSOULEYMANE')}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : (
+              /* STANDARD 1ST & 2ND TRIMESTER BOTTOM ROW: 3 EQUAL COLUMNS */
+              <div className="grid grid-cols-3 divide-x-2 divide-black min-h-[185px]">
+                
+                {/* COL 1: MENTIONS DU CONSEIL DE CLASSE */}
+                <div className="p-2 space-y-2 text-[9px] flex flex-col justify-between">
+                  <div>
+                    <div className="font-bold underline text-center text-[10px] mb-2">Mentions du Conseil de classe</div>
+                    
+                    <div className="mb-2">
+                      <p className="font-bold underline uppercase text-[8.5px] mb-1">DISTINCTIONS</p>
+                      <div className="space-y-1 pl-0.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-3.5 h-3.5 border border-black inline-flex items-center justify-center text-[9px] font-black leading-none shrink-0">
+                            {isDistinctionChecked("Félicitation") ? '✓' : ''}
+                          </span>
+                          <span>Tableau d'Honneur + Félicitations</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-3.5 h-3.5 border border-black inline-flex items-center justify-center text-[9px] font-black leading-none shrink-0">
+                            {isDistinctionChecked("Encouragement") ? '✓' : ''}
+                          </span>
+                          <span>Tableau d'Honneur + Encouragements</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-3.5 h-3.5 border border-black inline-flex items-center justify-center text-[9px] font-black leading-none shrink-0">
+                            {isDistinctionChecked("Tableau d'Honneur") ? '✓' : ''}
+                          </span>
+                          <span>Tableau d'Honneur</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <p className="font-bold underline uppercase text-[8.5px] mb-1">SANCTIONS</p>
+                      <div className="space-y-1 pl-0.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-3.5 h-3.5 border border-black inline-flex items-center justify-center text-[9px] font-black leading-none shrink-0">
+                            {isSanctionChecked("Avertissement travail") ? '✓' : ''}
+                          </span>
+                          <span>Avertissement travail</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-3.5 h-3.5 border border-black inline-flex items-center justify-center text-[9px] font-black leading-none shrink-0">
+                            {isSanctionChecked("Avertissement conduite") ? '✓' : ''}
+                          </span>
+                          <span>Avertissement conduite</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-3.5 h-3.5 border border-black inline-flex items-center justify-center text-[9px] font-black leading-none shrink-0">
+                            {isSanctionChecked("Blâme travail") ? '✓' : ''}
+                          </span>
+                          <span>Blâme Travail</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-3.5 h-3.5 border border-black inline-flex items-center justify-center text-[9px] font-black leading-none shrink-0">
+                            {isSanctionChecked("Blâme conduite") ? '✓' : ''}
+                          </span>
+                          <span>Blâme conduite</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* COL 2: APPRÉCIATIONS DU CONSEIL DE CLASSE */}
+                <div className="p-2 flex flex-col justify-between text-center relative">
+                  <div className="font-bold underline text-[10px]">Appréciations du Conseil de classe</div>
+                  
+                  {/* Handwritten Cursive Red Comment */}
+                  <div className="my-auto py-2">
+                    <span className="text-red-500 font-serif italic text-xl font-bold tracking-wide transform -rotate-2 inline-block">
+                      {selectedAppreciation || getAutoAppreciation(avgNum)}
+                    </span>
+                  </div>
+
+                  <div className="pt-2 border-t border-black/20">
+                    <p className="italic underline text-[8.5px] mb-1">Nom/Signature du professeur principal</p>
+                    
+                    {/* Signature or empty space for manual signature */}
+                    <div className="h-10 flex items-center justify-center my-0.5 overflow-hidden">
+                      {effectiveTeacherSig ? (
+                        effectiveTeacherSig.startsWith('data:image') || effectiveTeacherSig.startsWith('http') || effectiveTeacherSig.startsWith('blob') ? (
+                          <img 
+                            src={effectiveTeacherSig} 
+                            alt="Signature Professeur Principal" 
+                            className="max-h-10 max-w-[160px] object-contain transform -rotate-1 select-none" 
+                          />
+                        ) : (
+                          <span 
+                            style={{ fontFamily: "'Brush Script MT', 'Caveat', 'Cedarville Cursive', cursive" }}
+                            className="text-red-600 font-bold text-xl transform -rotate-3 select-none"
+                          >
+                            {effectiveTeacherSig}
+                          </span>
+                        )
+                      ) : effectiveIsSigned && effectiveTeacherName ? (
+                        <span 
+                          style={{ fontFamily: "'Brush Script MT', 'Caveat', 'Cedarville Cursive', cursive" }}
+                          className="text-red-600 font-bold text-lg transform -rotate-3 select-none"
+                        >
+                          {effectiveTeacherName}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <p className="font-black text-[9.5px] uppercase text-slate-900 mt-0.5">
+                      {effectiveTeacherName || 'BRINDOU OLGA'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* COL 3: NOM/SIGNATURE ET CACHET DU CHEF D'ETABLISSEMENT */}
+                <div className="p-2 flex flex-col justify-between text-center relative">
+                  <div>
+                    <div className="font-bold underline text-[9.5px] mb-1">Nom/Signature et Cachet du Chef d'Etablissement</div>
+                    <p className="text-[8.5px] text-slate-800 font-medium">Fait à {faitA || 'ABIDJAN'}, le {faitLe || new Date().toLocaleDateString('fr-FR')}</p>
+                  </div>
+
+                  <div className="my-auto py-1 flex flex-col items-center justify-center">
+                    <p className="font-black underline text-[11px] text-slate-900 mb-0.5">DIRECTEUR DES ETUDES</p>
+                    
+                    {stampImage ? (
+                      <div className="my-0.5 h-16 flex items-center justify-center">
+                        <img src={stampImage} alt="Cachet" className="max-h-16 max-w-[120px] object-contain transform -rotate-3" />
+                      </div>
+                    ) : signatureText && signatureText.trim() !== '' ? (
+                      <div className="my-1 py-1 font-serif italic text-blue-900 font-bold transform -rotate-2">
+                        <span style={{ fontFamily: "'Brush Script MT', 'Caveat', 'Cedarville Cursive', cursive" }} className="text-xl">
+                          {signatureText}
+                        </span>
+                      </div>
+                    ) : (
+                      /* Empty space for manual signature when printing */
+                      <div className="h-12 w-full"></div>
+                    )}
                   </div>
 
                   <div>
-                    <p className="font-bold underline uppercase text-[8.5px] mb-1">SANCTIONS</p>
-                    <div className="space-y-1 pl-0.5">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-3.5 h-3.5 border border-black inline-flex items-center justify-center text-[9px] font-black leading-none shrink-0">
-                          {isSanctionChecked("Avertissement travail") ? '✓' : ''}
-                        </span>
-                        <span>Avertissement travail</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-3.5 h-3.5 border border-black inline-flex items-center justify-center text-[9px] font-black leading-none shrink-0">
-                          {isSanctionChecked("Avertissement conduite") ? '✓' : ''}
-                        </span>
-                        <span>Avertissement conduite</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-3.5 h-3.5 border border-black inline-flex items-center justify-center text-[9px] font-black leading-none shrink-0">
-                          {isSanctionChecked("Blâme travail") ? '✓' : ''}
-                        </span>
-                        <span>Blâme Travail</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-3.5 h-3.5 border border-black inline-flex items-center justify-center text-[9px] font-black leading-none shrink-0">
-                          {isSanctionChecked("Blâme conduite") ? '✓' : ''}
-                        </span>
-                        <span>Blâme conduite</span>
-                      </div>
-                    </div>
+                    <p className="font-black text-[10px] uppercase text-slate-900">{directorName === "" ? "" : (directorName || 'M, SEIDOU OUATTARA')}</p>
                   </div>
                 </div>
+
               </div>
-
-              {/* COL 2: APPRÉCIATIONS DU CONSEIL DE CLASSE */}
-              <div className="p-2 flex flex-col justify-between text-center relative">
-                <div className="font-bold underline text-[10px]">Appréciations du Conseil de classe</div>
-                
-                {/* Handwritten Cursive Red Comment */}
-                <div className="my-auto py-2">
-                  <span className="text-red-500 font-serif italic text-xl font-bold tracking-wide transform -rotate-2 inline-block">
-                    {selectedAppreciation || getAutoAppreciation(avgNum)}
-                  </span>
-                </div>
-
-                <div className="pt-2 border-t border-black/20">
-                  <p className="italic underline text-[8.5px] mb-1">Nom/Signature du professeur principal</p>
-                  
-                  {/* Signature or empty space for manual signature */}
-                  <div className="h-10 flex items-center justify-center my-0.5 overflow-hidden">
-                    {effectiveTeacherSig ? (
-                      effectiveTeacherSig.startsWith('data:image') || effectiveTeacherSig.startsWith('http') || effectiveTeacherSig.startsWith('blob') ? (
-                        <img 
-                          src={effectiveTeacherSig} 
-                          alt="Signature Professeur Principal" 
-                          className="max-h-10 max-w-[160px] object-contain transform -rotate-1 select-none" 
-                        />
-                      ) : (
-                        <span 
-                          style={{ fontFamily: "'Brush Script MT', 'Caveat', 'Cedarville Cursive', cursive" }}
-                          className="text-red-600 font-bold text-xl transform -rotate-3 select-none"
-                        >
-                          {effectiveTeacherSig}
-                        </span>
-                      )
-                    ) : effectiveIsSigned && effectiveTeacherName ? (
-                      <span 
-                        style={{ fontFamily: "'Brush Script MT', 'Caveat', 'Cedarville Cursive', cursive" }}
-                        className="text-red-600 font-bold text-lg transform -rotate-3 select-none"
-                      >
-                        {effectiveTeacherName}
-                      </span>
-                    ) : null}
-                  </div>
-
-                  <p className="font-black text-[9.5px] uppercase text-slate-900 mt-0.5">
-                    {effectiveTeacherName || 'BRINDOU OLGA'}
-                  </p>
-                </div>
-              </div>
-
-              {/* COL 3: NOM/SIGNATURE ET CACHET DU CHEF D'ETABLISSEMENT */}
-              <div className="p-2 flex flex-col justify-between text-center relative">
-                <div>
-                  <div className="font-bold underline text-[9.5px] mb-1">Nom/Signature et Cachet du Chef d'Etablissement</div>
-                  <p className="text-[8.5px] text-slate-800 font-medium">Fait à {faitA || 'ABIDJAN'}, le {faitLe || new Date().toLocaleDateString('fr-FR')}</p>
-                </div>
-
-                <div className="my-auto py-1 flex flex-col items-center justify-center">
-                  <p className="font-black underline text-[11px] text-slate-900 mb-0.5">DIRECTEUR DES ETUDES</p>
-                  
-                  {stampImage ? (
-                    <div className="my-0.5 h-16 flex items-center justify-center">
-                      <img src={stampImage} alt="Cachet" className="max-h-16 max-w-[120px] object-contain transform -rotate-3" />
-                    </div>
-                  ) : signatureText && signatureText.trim() !== '' ? (
-                    <div className="my-1 py-1 font-serif italic text-blue-900 font-bold transform -rotate-2">
-                      <span style={{ fontFamily: "'Brush Script MT', 'Caveat', 'Cedarville Cursive', cursive" }} className="text-xl">
-                        {signatureText}
-                      </span>
-                    </div>
-                  ) : (
-                    /* Empty space for manual signature when printing */
-                    <div className="h-12 w-full"></div>
-                  )}
-                </div>
-
-                <div>
-                  <p className="font-black text-[10px] uppercase text-slate-900">{directorName === "" ? "" : (directorName || 'M, SEIDOU OUATTARA')}</p>
-                </div>
-              </div>
-
-            </div>
+            )}
 
           </div>
 
@@ -763,10 +1017,10 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
 
         </div>
           
-          <div className="w-full shrink-0 print:flex print:visible pb-4 pt-4">
-            <div className="w-full text-center border-t-[1.5px] border-black pt-1.5 max-w-[95%] mx-auto">
-              <p className="uppercase tracking-widest font-black text-slate-800 text-[10px]">AVEC COLLÈGE FAOUMMABA, VOLEZ VERS LE SUCCÈS !</p>
-              <p className="italic font-normal text-slate-600 text-[8.5px] mt-0.5">Bulletin Informatisé. Aucun duplicata ne sera délivré.</p>
+          <div className={`w-full shrink-0 print:flex print:visible ${is3rdTrimester ? 'pb-1 pt-1' : 'pb-4 pt-4'}`}>
+            <div className="w-full text-center border-t-[1.5px] border-black pt-1 max-w-[95%] mx-auto">
+              <p className={`uppercase tracking-widest font-black text-slate-800 ${is3rdTrimester ? 'text-[8.5px]' : 'text-[10px]'}`}>AVEC COLLÈGE FAOUMMABA, VOLEZ VERS LE SUCCÈS !</p>
+              <p className={`italic font-normal text-slate-600 ${is3rdTrimester ? 'text-[7.5px]' : 'text-[8.5px]'} mt-0.5`}>Bulletin Informatisé. Aucun duplicata ne sera délivré.</p>
             </div>
           </div>
         </div>

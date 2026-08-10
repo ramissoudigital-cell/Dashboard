@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { LayoutDashboard, Users, GraduationCap, Calendar, Settings, BookOpen, School, UserPlus, BarChart3, ClipboardCheck, Megaphone, X, MessageSquare, Bell, Building2, Crown, Award, HeartHandshake, FileText, UserCheck } from 'lucide-react';
 import { User } from '../types';
+import { motion, AnimatePresence } from 'framer-motion';
 import { getDefaultAvatar, getRoleLabel } from '../src/utils/userUtils';
 
 interface SidebarProps {
@@ -15,19 +16,23 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ activePage, onNavigate, userRole, userLevel, userSection, currentUser }) => {
-  const [isHidden, setIsHidden] = useState(false);
+    const [isHidden, setIsHidden] = useState(false);
 
   useEffect(() => {
-    const handleModalState = (e: any) => {
-      setIsHidden(e.detail.isOpen);
+    const handleHideNav = (e: CustomEvent) => {
+      setIsHidden(e.detail.isHidden);
     };
-    window.addEventListener('modal-state-change', handleModalState);
-    return () => window.removeEventListener('modal-state-change', handleModalState);
+
+    window.addEventListener('hide-bottom-nav', handleHideNav as EventListener);
+    return () => {
+      window.removeEventListener('hide-bottom-nav', handleHideNav as EventListener);
+    };
   }, []);
+
 
   const isPrimaryUser = userSection === 'Primaire';
 
-    // Navigation Items Config
+  // Navigation Items Config
   const navItems = [
       { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
       { id: 'announcements', label: 'Annonces', icon: <Bell size={20} /> },
@@ -49,16 +54,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ activePage, onNavigate, userRo
   ];
 
   return (
+    <AnimatePresence>
+      {!isHidden && (
+        <motion.div
+          initial={{ width: 0, opacity: 0, x: -50 }}
+          animate={{ width: 270, opacity: 1, x: 0, transition: { type: "spring", stiffness: 300, damping: 30, duration: 0.4 } }}
+          exit={{ width: 0, opacity: 0, x: -50, transition: { type: "spring", stiffness: 300, damping: 30, duration: 0.3 } }}
+          className="hidden md:flex print:hidden relative h-full shrink-0"
+        >
     <>
-      {/* Sidebar Container - Now HIDDEN on mobile (hidden md:flex) */}
-      <div className={`
-          hidden md:flex print:hidden
-          fixed inset-y-0 left-0 z-50 bg-[#BFDBFE] text-slate-900 h-full shadow-2xl 
-          transition-all duration-300 ease-in-out overflow-hidden
-          md:static md:shadow-none relative
-          ${isHidden ? 'w-0 md:w-0 opacity-0 pointer-events-none' : 'w-72 md:w-[270px] opacity-100'}
-      `}>
-        <div className="w-[270px] h-full py-8 pl-6 pr-0 flex flex-col shrink-0">
+      {/* Sidebar Container - HIDDEN on mobile (hidden md:flex) */}
+      <div className="relative w-[270px] bg-[#BFDBFE] text-slate-900 h-full overflow-hidden overflow-x-hidden shrink-0 select-none">
+        <div className="w-[270px] h-full py-8 pl-6 pr-0 flex flex-col shrink-0 overflow-x-hidden">
         
         {/* Decorative Background Blobs */}
         <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
@@ -94,7 +101,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activePage, onNavigate, userRo
         </div>
 
         {/* Navigation */}
-        <nav className="relative z-10 flex-1 flex flex-col gap-1.5 overflow-y-auto pb-10 pr-0 custom-scrollbar [&::-webkit-scrollbar]:hidden [-ms-overflow-style:'none'] [scrollbar-width:'none']">
+        <nav className="relative z-10 flex-1 flex flex-col gap-1.5 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-x-contain pb-10 pr-0 custom-scrollbar [&::-webkit-scrollbar]:hidden [-ms-overflow-style:'none'] [scrollbar-width:'none']">
             {navItems.map((item) => (
                 <React.Fragment key={item.id}>
                     {item.id === 'registration' && <div className="w-full h-px bg-white/40 my-2 shrink-0 mr-8"></div>}
@@ -111,6 +118,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ activePage, onNavigate, userRo
         </div>
       </div>
     </>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };
 
@@ -122,7 +132,29 @@ interface NavItemProps {
   onClick: () => void;
 }
 
-const NavItem: React.FC<NavItemProps> = ({ icon, label, active, onClick }) => {
+const NavItem: React.FC<NavItemProps> = ({ icon, label, active, id, onClick }) => {
+  const isSpecialSelection = id === 'dashboard' || id === 'announcements';
+
+  if (isSpecialSelection) {
+    return (
+      <div className="relative w-full px-2">
+        <button
+          onClick={onClick}
+          className={`w-full flex items-center gap-3.5 px-4 py-3 text-xs sm:text-sm transition-all relative z-20 cursor-pointer rounded-full ${
+            active
+              ? 'bg-white text-sky-600 font-bold shadow-md'
+              : 'text-slate-600 hover:text-slate-900 font-medium hover:bg-white/30'
+          }`}
+        >
+          <div className={`transition-all shrink-0 ${active ? 'text-sky-600 scale-110' : 'text-slate-500'}`}>
+            {icon}
+          </div>
+          <span className={`tracking-wide whitespace-nowrap ${active ? 'font-bold' : ''}`}>{label}</span>
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div 
       onClick={onClick}

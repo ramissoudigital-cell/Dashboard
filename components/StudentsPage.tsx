@@ -224,10 +224,13 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
 
   // Dispatch modal-state-change when a class is selected to hide bottom nav
   React.useEffect(() => {
-    window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: !!selectedClass } }));
+    const isHidden = !!selectedClass;
+    window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden } }));
+    window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: isHidden } }));
     
     // Cleanup on unmount
     return () => {
+      window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: false } }));
       window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: false } }));
     }
   }, [selectedClass]);
@@ -248,7 +251,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
 
   const classStudents = useMemo(() => {
       if (!selectedClass) return [];
-      return students.filter(s => s.class === selectedClass.name);
+      return students.filter(s => s.class === selectedClass.name || s.class === selectedClass.code);
   }, [selectedClass, students]);
 
   // Synchronize local attendance map with actual student records for the selected subject and time
@@ -621,7 +624,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ students = [], onUpd
                                         </div>
                                         <div className="flex flex-col items-end">
                                             <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Effectif</span>
-                                            <span className="text-lg font-bold text-gray-800">{students.filter(s => s.class === cls.name).length}</span>
+                                            <span className="text-lg font-bold text-gray-800">{students.filter(s => s.class === cls.name || s.class === cls.code).length}</span>
                                         </div>
                                     </div>
                                     <h3 className="text-xl font-bold text-gray-800 mb-1">{cls.name}</h3>

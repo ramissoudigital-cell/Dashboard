@@ -35,12 +35,12 @@ html, body, #root {
   }
 
   #printable-bulletin, #printable-bulletin *,
-  #printable-cursus, #printable-cursus * {
+  #printable-cursus, #printable-cursus *, #printable-livret-area, #printable-livret-area * {
     visibility: visible !important;
   }
 
   #printable-bulletin,
-  #printable-cursus {
+  #printable-cursus, #printable-livret-area {
     display: block !important;
     position: absolute !important;
     left: 0 !important;

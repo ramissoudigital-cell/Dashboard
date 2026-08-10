@@ -8,6 +8,8 @@ import { TransactionList, getSubjectCoef, isSubjectMatch } from './TransactionLi
 import { AppreciationCard } from './AppreciationCard';
 import { MentionCard } from './MentionCard';
 import { ClassResultsCard } from './ClassResultsCard';
+import { BilanFinAnneeCard } from './BilanFinAnneeCard';
+import { BilanFinAnnee } from './BilanFinAnnee';
 import WalletDashboard from './WalletDashboard';
 import { StudentSuppliesModal } from './StudentSuppliesModal';
 import { StudentCursusModal } from './StudentCursusModal';
@@ -18,6 +20,7 @@ import { Student, AnalyticsData, getSubjectsForClass } from '../types';
 import { getParentChildren } from '../src/utils/parentUtils';
 import { checkIsPrincipalForClass, getClassPrincipalTeacherSignature, saveClassPrincipalTeacherSignature, deleteClassPrincipalTeacherSignature } from '../src/utils/teacherUtils';
 import { getAutoAppreciation, getAutoDistinctions, getAutoSanctions } from '../src/utils/bulletinUtils';
+import { isTechnicalClass, calculateAnnualAverage } from '../src/utils/academicUtils';
 import { getDisciplineMarkFromStudent } from '../src/utils/academicUtils';
 
 const SUBJECT_HEX_COLORS: Record<string, string> = {
@@ -44,11 +47,14 @@ const SUBJECT_HEX_COLORS: Record<string, string> = {
   'Sciences et Technologies (notions de base)': '#10b981'
 };
 import { motion, AnimatePresence } from 'framer-motion';
+import { COUNTRIES_DATA } from '../data/countries';
+import { mockClasses } from '../data/mockData';
 
 interface DashboardProps {
   preSelectedStudent?: Student | null;
   allStudents?: Student[];
   onUpdateStudent?: (updatedStudent: Student) => void;
+  onUpdateAllStudents?: (updatedStudents: Student[]) => void;
   onDeleteStudent?: (studentId: string) => void;
   readOnly?: boolean; // NEW PROP
   onNavigate?: (page: string) => void;
@@ -71,7 +77,7 @@ interface GradeItem {
 // ... (Helper functions omitted for brevity if not used directly in modified sections) ...
 
 
-export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStudents = [], onUpdateStudent, onDeleteStudent, readOnly = false, onNavigate, currentUser, selectedTrimester, onTrimesterChange, trimesterAverages, onSelectStudent }) => {
+export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStudents = [], onUpdateStudent, onUpdateAllStudents, onDeleteStudent, readOnly = false, onNavigate, currentUser, selectedTrimester, onTrimesterChange, trimesterAverages, onSelectStudent }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [currentStudent, setCurrentStudent] = useState<Student | null>(null);
   
@@ -94,6 +100,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
   const [showAbsenceModal, setShowAbsenceModal] = useState(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isLivretPrintModalOpen, setIsLivretPrintModalOpen] = useState(false);
+  const [isBilanModalOpen, setIsBilanModalOpen] = useState(false);
   
   // Subject & Grades State
   const [selectedSubject, setSelectedSubject] = useState<AnalyticsData | null>(null);
@@ -129,7 +136,27 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
 
   // Student Edit State
   const [showEditModal, setShowEditModal] = useState(false);
-  const [editForm, setEditForm] = useState({ name: '', school: '', matricule: '', className: '', dob: '', birthPlace: '', phone: '' });
+  const [editForm, setEditForm] = useState({
+      firstName: '',
+      lastName: '',
+      gender: 'F' as 'M' | 'F',
+      matricule: '',
+      dob: '',
+      birthCertificateNumber: '',
+      birthPlace: '',
+      className: '',
+      school: 'Collège Faoummaba',
+      country: "Côte d'Ivoire",
+      nationality: 'Ivoirienne',
+      assignedStatus: 'affecte' as 'affecte' | 'non_affecte',
+      fatherPhone: '',
+      motherPhone: '',
+      fatherEmail: '',
+      motherEmail: '',
+      studentPhone: '',
+      tutorPhone: '',
+      phone: ''
+  });
   const [showMobileSubjects, setShowMobileSubjects] = useState(false);
 
   useEffect(() => {
@@ -293,17 +320,41 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
     }
   }, [searchTerm, displayableStudents]);
 
+  const getNameParts = (fullName: string) => {
+    const trimmed = (fullName || '').trim();
+    const parts = trimmed.split(/\s+/);
+    if (parts.length <= 1) {
+      return { firstName: trimmed, lastName: '' };
+    }
+    const lastName = parts[parts.length - 1];
+    const firstName = parts.slice(0, -1).join(' ');
+    return { firstName, lastName };
+  };
+
   const handleEditClick = () => {
     if (readOnly) return; 
     if (currentStudent) {
+        const nameParts = getNameParts(currentStudent.name);
         setEditForm({
-            name: currentStudent.name,
-            school: "Collège Faoummaba",
+            firstName: nameParts.firstName,
+            lastName: nameParts.lastName,
+            gender: currentStudent.gender || 'F',
             matricule: currentStudent.studentId,
-            className: currentStudent.class,
             dob: currentStudent.birthDate,
+            birthCertificateNumber: currentStudent.birthCertificateNumber || "3913 DU 27/03/2006 ETABLI A ABOBO",
             birthPlace: currentStudent.birthPlace || 'Abidjan',
-            phone: currentStudent.parentPhone || ''
+            className: currentStudent.class,
+            school: "Collège Faoummaba",
+            country: currentStudent.country || "Côte d'Ivoire",
+            nationality: currentStudent.nationality || "Ivoirienne",
+            assignedStatus: currentStudent.assignedStatus || 'affecte',
+            fatherPhone: currentStudent.fatherPhone || "",
+            motherPhone: currentStudent.motherPhone || "",
+            fatherEmail: currentStudent.fatherEmail || "",
+            motherEmail: currentStudent.motherEmail || "",
+            studentPhone: currentStudent.studentPhone || "",
+            tutorPhone: currentStudent.tutorPhone || "",
+            phone: currentStudent.parentPhone || ""
         });
         setShowEditModal(true);
     }
@@ -311,14 +362,26 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
 
   const handleSaveEdit = () => {
       if (currentStudent && onUpdateStudent) {
-          const updated = {
+          const fullName = `${editForm.firstName} ${editForm.lastName}`.trim();
+          const updated: Student = {
               ...currentStudent,
-              name: editForm.name,
+              name: fullName,
               studentId: editForm.matricule,
               class: editForm.className,
               birthDate: editForm.dob,
               birthPlace: editForm.birthPlace,
-              parentPhone: editForm.phone
+              parentPhone: editForm.phone || editForm.fatherPhone || editForm.motherPhone,
+              gender: editForm.gender,
+              birthCertificateNumber: editForm.birthCertificateNumber,
+              country: editForm.country,
+              nationality: editForm.nationality,
+              assignedStatus: editForm.assignedStatus,
+              fatherPhone: editForm.fatherPhone,
+              motherPhone: editForm.motherPhone,
+              fatherEmail: editForm.fatherEmail,
+              motherEmail: editForm.motherEmail,
+              studentPhone: editForm.studentPhone,
+              tutorPhone: editForm.tutorPhone
           };
           onUpdateStudent(updated);
           setShowEditModal(false);
@@ -959,6 +1022,32 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
     );
   }
 
+  const t1Avg = currentStudent?.trimesters?.['1er trim']?.average ?? null;
+  const t2Avg = currentStudent?.trimesters?.['2ème trim']?.average ?? null;
+  const t3Avg = currentStudent?.trimesters?.['3ème trim']?.average ?? null;
+
+  const t1Rank = currentStudent?.trimesters?.['1er trim']?.rank || '-';
+  const t2Rank = currentStudent?.trimesters?.['2ème trim']?.rank || '-';
+  const t3Rank = currentStudent?.trimesters?.['3ème trim']?.rank || '-';
+
+  const isTech = isTechnicalClass(currentStudent?.class || '');
+  const t1Coef = isTech ? 1 : 1;
+  const t2Coef = isTech ? 1 : 2;
+  const t3Coef = isTech ? 1 : 2;
+
+  const annualAvg = calculateAnnualAverage(t1Avg, t2Avg, t3Avg, isTech);
+  const annualRank = currentStudent?.annualRank || (studentRank ? `${studentRank}e` : '-');
+  const annualDecision = (currentStudent as any)?.annualDecision || '';
+  
+  const handleAnnualDecisionChange = (decision: string) => {
+    if (currentStudent && onUpdateStudent) {
+      onUpdateStudent({
+        ...currentStudent,
+        annualDecision: decision
+      } as any);
+    }
+  };
+
   return (
     <>
     {/* MOBILE DASHBOARD CONTENT */}
@@ -991,6 +1080,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
             onDistinctionToggle={handleDistinctionToggle}
             selectedSanctions={effectiveSanctions}
             onSanctionToggle={handleSanctionToggle}
+            annualDecision={annualDecision}
+            onAnnualDecisionChange={handleAnnualDecisionChange}
             isCustomRank={isCustomRank}
             onRankChange={handleRankChange}
             isCustomAppreciation={isCustomAppreciation}
@@ -1178,6 +1269,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
                 student={currentStudent} 
                 onEdit={isStaffWhoCanManageStudents ? handleEditClick : undefined} 
                 onDelete={isStaffWhoCanManageStudents && onDeleteStudent ? () => onDeleteStudent(currentStudent.id) : undefined}
+                onPhotoChange={(newPhotoUrl) => {
+                  if (currentStudent && onUpdateStudent) {
+                    onUpdateStudent({
+                      ...currentStudent,
+                      photoUrl: newPhotoUrl
+                    });
+                  }
+                }}
                 onNavigate={onNavigate}
             />
             
@@ -1267,31 +1366,81 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
                      studentClass={currentStudent.class}
                  />
                </div>
-               <ClassResultsCard 
-                   minAverage={minAverage} 
-                   maxAverage={maxAverage} 
-                   classAverage={classAverage} 
-                   canEditDirectorSection={canEditDirectorSection}
-                   faitA={faitA}
-                   onFaitAChange={setFaitA}
-                   faitLe={faitLe}
-                   onFaitLeChange={setFaitLe}
-                   directorName={directorName}
-                   onDirectorNameChange={setDirectorName}
-                   signatureText={signatureText}
-                   onSignatureTextChange={setSignatureText}
-                   stampImage={stampImage}
-                   onStampImageChange={setStampImage}
+               <ClassResultsCard
+                 minAverage={minAverage}
+                 maxAverage={maxAverage}
+                 classAverage={classAverage}
+                 canEditDirectorSection={canEditDirectorSection}
+                 faitA={faitA}
+                 onFaitAChange={setFaitA}
+                 faitLe={faitLe}
+                 onFaitLeChange={setFaitLe}
+                 directorName={directorName}
+                 onDirectorNameChange={setDirectorName}
+                 signatureText={signatureText}
+                 onSignatureTextChange={setSignatureText}
+                 stampImage={stampImage}
+                 onStampImageChange={setStampImage}
                />
             </div>
           </div>
         </div>
+
+        {(selectedTrim === '3ème trim' || selectedTrim === '3ème Trimestre') && (
+          <div className="pb-8 space-y-4">
+            <BilanFinAnneeCard
+              t1Avg={t1Avg}
+              t2Avg={t2Avg}
+              t3Avg={t3Avg}
+              t1Coef={t1Coef}
+              t2Coef={t2Coef}
+              t3Coef={t3Coef}
+              t1Rank={t1Rank}
+              t2Rank={t2Rank}
+              t3Rank={t3Rank}
+              annualAvg={annualAvg}
+              annualRank={annualRank}
+              decision={annualDecision}
+              onDecisionChange={handleAnnualDecisionChange}
+              teacherName={teacherName}
+              onTeacherNameChange={setTeacherName}
+              isTeacherSigned={isTeacherSigned}
+              onToggleTeacherSigned={() => setIsTeacherSigned(!isTeacherSigned)}
+              teacherSignature={currentStudent?.teacherSignature || null}
+              faitA={faitA}
+              onFaitAChange={setFaitA}
+              faitLe={faitLe}
+              onFaitLeChange={setFaitLe}
+              directorName={directorName}
+              onDirectorNameChange={setDirectorName}
+              signatureText={signatureText}
+              onSignatureTextChange={setSignatureText}
+              stampImage={stampImage}
+              onStampImageChange={setStampImage}
+              canEditAppreciation={canEditAppreciation}
+              canEditDirectorSection={canEditDirectorSection}
+              onLaunchCloture={() => setIsBilanModalOpen(true)}
+            />
+
+            <div className="flex justify-center items-center pt-2">
+              <button
+                type="button"
+                onClick={() => setIsBilanModalOpen(true)}
+                className="px-8 py-3.5 bg-gradient-to-r from-indigo-600 via-sky-600 to-indigo-700 hover:from-indigo-700 hover:to-sky-700 text-white font-bold rounded-2xl shadow-xl shadow-indigo-500/25 hover:shadow-2xl hover:shadow-indigo-500/35 transition-all transform hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-3 text-sm sm:text-base border border-indigo-400/30 cursor-pointer"
+              >
+                <GraduationCap size={22} className="text-amber-300 animate-bounce" />
+                <span>Lancer la Clôture de l'Année (Calcul, Passages & Redoublements)</span>
+              </button>
+            </div>
+          </div>
+        )}
+
       </main>
 
       {/* Edit Modal */}
       <AnimatePresence>
       {showEditModal && !readOnly && (
-          <div className="fixed inset-0 z-[100] flex flex-col justify-end items-center">
+          <div className="fixed inset-0 z-[100] flex flex-col justify-end md:justify-center items-center">
               <motion.div 
                  initial={{ opacity: 0 }}
                  animate={{ opacity: 1 }}
@@ -1300,95 +1449,265 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
                  onClick={() => setShowEditModal(false)}
               ></motion.div>
               <motion.div 
-                 initial={{ y: "100%" }}
-                 animate={{ y: 0 }}
-                 exit={{ y: "100%" }}
+                 initial={{ y: "100%", scale: 1 }}
+                 animate={{ y: 0, scale: 1 }}
+                 exit={{ y: "100%", scale: 0.95 }}
                  transition={{ type: "spring", damping: 25, stiffness: 200 }}
-                 className="bg-white rounded-t-[2.5rem] md:rounded-[2.5rem] p-6 md:p-8 pb-safe relative z-50 w-full max-h-[90vh] md:h-auto md:max-w-md shadow-2xl flex flex-col"
+                 className="bg-white rounded-t-[2.5rem] md:rounded-[2.5rem] p-6 md:p-8 pb-safe relative z-50 w-full max-h-[90vh] md:max-h-[85vh] md:max-w-2xl shadow-2xl flex flex-col"
               >
                   <div className="w-12 h-1.5 bg-gray-200 rounded-full mx-auto mb-6 shrink-0 md:hidden" />
-                  <div className="flex justify-between items-center mb-6">
-                      <h2 className="text-xl font-bold text-gray-800">Modifier la Carte</h2>
-                      <button onClick={() => setShowEditModal(false)} className="p-2 hover:bg-gray-100 rounded-full"><X size={20}/></button>
+                  <div className="flex justify-between items-center mb-6 shrink-0">
+                      <div>
+                          <h2 className="text-xl font-bold text-gray-800">Modifier la Carte</h2>
+                          <p className="text-xs text-gray-500 font-medium mt-0.5">Mise à jour complète des informations de l'élève</p>
+                      </div>
+                      <button onClick={() => setShowEditModal(false)} className="p-2 hover:bg-gray-100 rounded-full transition-colors"><X size={20}/></button>
                   </div>
 
-                  <div className="space-y-4 overflow-y-auto custom-scrollbar pr-2 pb-6">
-                      <div>
-                          <label className="block text-sm font-semibold text-gray-700 mb-1">Nom Complet</label>
-                          <input 
-                              type="text" 
-                              value={editForm.name} 
-                              onChange={(e) => setEditForm({...editForm, name: e.target.value})}
-                              className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all font-medium"
-                          />
-                      </div>
-                      <div>
-                          <label className="block text-sm font-semibold text-gray-700 mb-1">École</label>
-                          <input 
-                              type="text" 
-                              value={editForm.school} 
-                              onChange={(e) => setEditForm({...editForm, school: e.target.value})}
-                              className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all font-medium"
-                          />
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                          <div>
-                              <label className="block text-sm font-semibold text-gray-700 mb-1">Matricule</label>
-                              <input 
-                                  type="text" 
-                                  value={editForm.matricule} 
-                                  onChange={(e) => setEditForm({...editForm, matricule: e.target.value})}
-                                  className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all font-medium"
-                              />
+                  <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 space-y-5 pb-6">
+                      
+                      {/* Section 1: État Civil / Identité */}
+                      <div className="bg-slate-50/80 p-5 rounded-2xl border border-slate-100/80 space-y-4">
+                          <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                              <span className="w-1.5 h-1.5 bg-sky-500 rounded-full"></span>
+                              État Civil / Identité
+                          </h4>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              <div>
+                                  <label className="block text-xs font-semibold text-gray-700 mb-1">Prénom</label>
+                                  <input 
+                                      type="text" 
+                                      value={editForm.firstName} 
+                                      onChange={(e) => setEditForm({...editForm, firstName: e.target.value})}
+                                      placeholder="Ex: Jean"
+                                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white font-medium"
+                                  />
+                              </div>
+                              <div>
+                                  <label className="block text-xs font-semibold text-gray-700 mb-1">Nom</label>
+                                  <input 
+                                      type="text" 
+                                      value={editForm.lastName} 
+                                      onChange={(e) => setEditForm({...editForm, lastName: e.target.value})}
+                                      placeholder="Ex: Dupont"
+                                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white font-medium"
+                                  />
+                              </div>
                           </div>
-                          <div>
-                              <label className="block text-sm font-semibold text-gray-700 mb-1">Classe</label>
-                              <input 
-                                  type="text" 
-                                  value={editForm.className} 
-                                  onChange={(e) => setEditForm({...editForm, className: e.target.value})}
-                                  className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all font-medium"
-                              />
-                          </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                          <div>
-                              <label className="block text-sm font-semibold text-gray-700 mb-1">Date de Naissance</label>
-                              <input 
-                                  type="text" 
-                                  value={editForm.dob} 
-                                  onChange={(e) => setEditForm({...editForm, dob: e.target.value})}
-                                  className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all font-medium"
-                              />
-                          </div>
-                          <div>
-                              <label className="block text-sm font-semibold text-gray-700 mb-1">Lieu de Naissance</label>
-                              <input 
-                                  type="text" 
-                                  value={editForm.birthPlace} 
-                                  onChange={(e) => setEditForm({...editForm, birthPlace: e.target.value})}
-                                  className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all font-medium"
-                              />
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              <div>
+                                  <label className="block text-xs font-semibold text-gray-700 mb-1">Sexe</label>
+                                  <select
+                                      value={editForm.gender}
+                                      onChange={(e) => setEditForm({...editForm, gender: e.target.value as 'M' | 'F'})}
+                                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white font-semibold"
+                                  >
+                                      <option value="M">Masculin (M)</option>
+                                      <option value="F">Féminin (F)</option>
+                                  </select>
+                              </div>
+                              <div>
+                                  <label className="block text-xs font-semibold text-gray-700 mb-1">Matricule</label>
+                                  <input 
+                                      type="text" 
+                                      value={editForm.matricule} 
+                                      onChange={(e) => setEditForm({...editForm, matricule: e.target.value})}
+                                      placeholder="Ex: 2024-2854"
+                                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white font-mono font-semibold"
+                                  />
+                              </div>
                           </div>
                       </div>
-                      <div>
-                          <label className="block text-sm font-semibold text-gray-700 mb-1">Téléphone Parent</label>
-                          <input 
-                              type="text" 
-                              value={editForm.phone} 
-                              onChange={(e) => setEditForm({...editForm, phone: e.target.value})}
-                              className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all font-medium"
-                          />
+
+                      {/* Section 2: Naissance & Acte */}
+                      <div className="bg-slate-50/80 p-5 rounded-2xl border border-slate-100/80 space-y-4">
+                          <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                              <span className="w-1.5 h-1.5 bg-sky-500 rounded-full"></span>
+                              Naissance & Acte de Naissance
+                          </h4>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              <div>
+                                  <label className="block text-xs font-semibold text-gray-700 mb-1">Date de Naissance</label>
+                                  <input 
+                                      type="text" 
+                                      value={editForm.dob} 
+                                      onChange={(e) => setEditForm({...editForm, dob: e.target.value})}
+                                      placeholder="jj/mm/aaaa"
+                                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white font-medium"
+                                  />
+                              </div>
+                              <div>
+                                  <label className="block text-xs font-semibold text-gray-700 mb-1">Lieu de Naissance</label>
+                                  <input 
+                                      type="text" 
+                                      value={editForm.birthPlace} 
+                                      onChange={(e) => setEditForm({...editForm, birthPlace: e.target.value})}
+                                      placeholder="Ex: Abidjan, Cocody"
+                                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white font-medium"
+                                  />
+                              </div>
+                          </div>
+                          <div>
+                              <label className="block text-xs font-semibold text-gray-700 mb-1">Numéro et date de l'acte de naissance</label>
+                              <input 
+                                  type="text" 
+                                  value={editForm.birthCertificateNumber} 
+                                  onChange={(e) => setEditForm({...editForm, birthCertificateNumber: e.target.value})}
+                                  placeholder="Ex: 3913 DU 27/03/2006 ETABLI A ABOBO"
+                                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white font-medium uppercase"
+                              />
+                              <span className="text-[10px] text-gray-400 mt-1.5 block leading-normal">
+                                  <strong>Format recommandé :</strong> N° D'ACTE + DATE DE DÉLIVRANCE + LIEU D'ÉTABLISSEMENT (ex: 3913 DU 27/03/2006 ETABLI A ABOBO)
+                              </span>
+                          </div>
+                      </div>
+
+                      {/* Section 3: Scolarité & Origine */}
+                      <div className="bg-slate-50/80 p-5 rounded-2xl border border-slate-100/80 space-y-4">
+                          <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                              <span className="w-1.5 h-1.5 bg-sky-500 rounded-full"></span>
+                              Scolarité & Origine
+                          </h4>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              <div>
+                                  <label className="block text-xs font-semibold text-gray-700 mb-1">Classe assignée</label>
+                                  <select
+                                      value={editForm.className}
+                                      onChange={(e) => setEditForm({...editForm, className: e.target.value})}
+                                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white font-medium"
+                                  >
+                                      <option value="">Choisir une classe...</option>
+                                      {mockClasses.map((c) => (
+                                          <option key={c.id} value={c.name}>{c.name} ({c.section})</option>
+                                      ))}
+                                  </select>
+                              </div>
+                              <div>
+                                  <label className="block text-xs font-semibold text-gray-700 mb-1">Statut d'affectation</label>
+                                  <select
+                                      value={editForm.assignedStatus}
+                                      onChange={(e) => setEditForm({...editForm, assignedStatus: e.target.value as 'affecte' | 'non_affecte'})}
+                                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white font-medium"
+                                  >
+                                      <option value="affecte">Affecté par l'État</option>
+                                      <option value="non_affecte">Non affecté</option>
+                                  </select>
+                              </div>
+                          </div>
+                          <div>
+                              <label className="block text-xs font-semibold text-gray-700 mb-1">Pays & Nationalité</label>
+                              <select
+                                  value={editForm.country}
+                                  onChange={(e) => {
+                                      const cKey = e.target.value;
+                                      const cData = COUNTRIES_DATA[cKey];
+                                      setEditForm({
+                                          ...editForm,
+                                          country: cKey,
+                                          nationality: cData ? cData.nationality : 'Ivoirienne'
+                                      });
+                                  }}
+                                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white font-medium"
+                              >
+                                  {Object.keys(COUNTRIES_DATA).map((cKey) => (
+                                      <option key={cKey} value={cKey}>
+                                          {COUNTRIES_DATA[cKey].flagEmoji} {cKey} ({COUNTRIES_DATA[cKey].nationality})
+                                      </option>
+                                  ))}
+                              </select>
+                          </div>
+                      </div>
+
+                      {/* Section 4: Parents & Contacts */}
+                      <div className="bg-slate-50/80 p-5 rounded-2xl border border-slate-100/80 space-y-4">
+                          <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                              <span className="w-1.5 h-1.5 bg-sky-500 rounded-full"></span>
+                              Parents & Contacts d'urgence
+                          </h4>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              <div>
+                                  <label className="block text-xs font-semibold text-gray-700 mb-1">Téléphone du Père</label>
+                                  <input 
+                                      type="text" 
+                                      value={editForm.fatherPhone} 
+                                      onChange={(e) => setEditForm({...editForm, fatherPhone: e.target.value})}
+                                      placeholder="+225 07 01 02 03 04"
+                                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white font-semibold"
+                                  />
+                              </div>
+                              <div>
+                                  <label className="block text-xs font-semibold text-gray-700 mb-1">Téléphone de la Mère</label>
+                                  <input 
+                                      type="text" 
+                                      value={editForm.motherPhone} 
+                                      onChange={(e) => setEditForm({...editForm, motherPhone: e.target.value})}
+                                      placeholder="+225 05 01 02 03 04"
+                                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white font-semibold"
+                                  />
+                              </div>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              <div>
+                                  <label className="block text-xs font-semibold text-gray-700 mb-1">Email du Père <span className="text-[10px] text-gray-400 font-normal">(Optionnel)</span></label>
+                                  <input 
+                                      type="email" 
+                                      value={editForm.fatherEmail} 
+                                      onChange={(e) => setEditForm({...editForm, fatherEmail: e.target.value})}
+                                      placeholder="pere@example.com"
+                                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white font-medium"
+                                  />
+                              </div>
+                              <div>
+                                  <label className="block text-xs font-semibold text-gray-700 mb-1">Email de la Mère <span className="text-[10px] text-gray-400 font-normal">(Optionnel)</span></label>
+                                  <input 
+                                      type="email" 
+                                      value={editForm.motherEmail} 
+                                      onChange={(e) => setEditForm({...editForm, motherEmail: e.target.value})}
+                                      placeholder="mere@example.com"
+                                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white font-medium"
+                                  />
+                              </div>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              <div>
+                                  <label className="block text-xs font-semibold text-gray-700 mb-1">Téléphone Élève <span className="text-[10px] text-gray-400 font-normal">(Optionnel)</span></label>
+                                  <input 
+                                      type="text" 
+                                      value={editForm.studentPhone} 
+                                      onChange={(e) => setEditForm({...editForm, studentPhone: e.target.value})}
+                                      placeholder="+225 01 64 23 89 10"
+                                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white font-medium"
+                                  />
+                              </div>
+                              <div>
+                                  <label className="block text-xs font-semibold text-gray-700 mb-1">Téléphone Tuteur <span className="text-[10px] text-gray-400 font-normal">(Optionnel)</span></label>
+                                  <input 
+                                      type="text" 
+                                      value={editForm.tutorPhone} 
+                                      onChange={(e) => setEditForm({...editForm, tutorPhone: e.target.value})}
+                                      placeholder="+225 ..."
+                                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white font-medium"
+                                  />
+                              </div>
+                          </div>
                       </div>
                   </div>
                   
-                  <button 
-                      onClick={handleSaveEdit} 
-                      className="mt-2 w-full py-3.5 bg-[#0ea5e9] hover:bg-sky-600 text-white rounded-xl font-bold transition-colors shadow-lg shadow-sky-200 shrink-0 flex items-center justify-center gap-2"
-                  >
-                      <Save size={18} />
-                      Enregistrer
-                  </button>
+                  <div className="pt-3 border-t border-gray-100 flex items-center justify-end gap-3 shrink-0">
+                      <button 
+                          onClick={() => setShowEditModal(false)}
+                          className="px-5 py-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold transition-all text-sm"
+                      >
+                          Annuler
+                      </button>
+                      <button 
+                          onClick={handleSaveEdit} 
+                          className="px-6 py-3 bg-[#0ea5e9] hover:bg-sky-600 text-white rounded-xl font-bold transition-colors shadow-lg shadow-sky-200 flex items-center justify-center gap-2 text-sm cursor-pointer"
+                      >
+                          <Save size={16} />
+                          Enregistrer
+                      </button>
+                  </div>
               </motion.div>
           </div>
       )}
@@ -2158,6 +2477,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ preSelectedStudent, allStu
       teachers={teachers}
       currentUser={currentUser}
     />
+
+    {/* BILAN FIN D'ANNÉE / CLÔTURE ANNUELLE MODAL */}
+    {isBilanModalOpen && (
+      <BilanFinAnnee
+        students={allStudents}
+        onUpdateAllStudents={(updatedStudents) => {
+          if (onUpdateAllStudents) {
+            onUpdateAllStudents(updatedStudents);
+          }
+        }}
+        onClose={() => setIsBilanModalOpen(false)}
+      />
+    )}
     </>
   );
 };

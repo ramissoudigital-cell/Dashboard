@@ -875,22 +875,22 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
         </div>
 
         {canManage && (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             {activeTab === 'duty_schedule' ? (
               <button
                 onClick={handleOpenAddDuty}
-                className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-2xl font-bold shadow-lg hover:shadow-xl transition-all transform active:scale-95"
+                className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-2xl font-bold shadow-lg hover:shadow-xl transition-all transform active:scale-95 whitespace-nowrap shrink-0"
               >
-                <Plus size={20} />
-                <span>Programmer un Devoir</span>
+                <Plus size={20} className="shrink-0" />
+                <span className="whitespace-nowrap">Programmer un Devoir</span>
               </button>
             ) : (
               <button
                 onClick={handleOpenAdd}
-                className="flex items-center gap-2 bg-white text-sky-700 hover:bg-sky-50 px-5 py-2.5 rounded-2xl font-bold shadow-lg hover:shadow-xl transition-all transform active:scale-95"
+                className="flex items-center gap-2 bg-white text-sky-700 hover:bg-sky-50 px-5 py-2.5 rounded-2xl font-bold shadow-lg hover:shadow-xl transition-all transform active:scale-95 whitespace-nowrap shrink-0"
               >
-                <Plus size={20} />
-                <span>Publier une Annonce</span>
+                <Plus size={20} className="shrink-0" />
+                <span className="whitespace-nowrap">Publier une Annonce</span>
               </button>
             )}
           </div>

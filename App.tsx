@@ -64,7 +64,23 @@ const App: React.FC = () => {
   }, []);
   
   // --- REAL DATA PERSISTENCE & TRIMESTER AVERAGES ---
-  const [selectedTrimester, setSelectedTrimester] = useState<string>('1er trim');
+  const [selectedTrimester, setSelectedTrimester] = useState<string>(() => {
+      try {
+          const saved = localStorage.getItem('school_db_selected_trimester');
+          if (saved) return saved;
+      } catch (e) {
+          console.error(e);
+      }
+      return '1er trim';
+  });
+
+  useEffect(() => {
+      try {
+          localStorage.setItem('school_db_selected_trimester', selectedTrimester);
+      } catch (e) {
+          console.error(e);
+      }
+  }, [selectedTrimester]);
   
   const [trimesterAverages, setTrimesterAverages] = useState<Record<string, Record<string, number>>>(() => {
       const saved = localStorage.getItem('school_db_trimester_averages');
@@ -466,6 +482,31 @@ const App: React.FC = () => {
     });
   };
 
+  const handleUpdateAllStudents = (updatedStudents: Student[]) => {
+      setStudents(updatedStudents);
+      localStorage.setItem('school_db_students', JSON.stringify(updatedStudents));
+      
+      setTrimesterAverages(prev => {
+          const nextTrims = { ...prev };
+          updatedStudents.forEach(stud => {
+              const studentTrims: Record<string, number> = {};
+              if (stud.trimesters) {
+                  Object.entries(stud.trimesters || {}).forEach(([trimKey, trimVal]) => {
+                      if (typeof trimVal?.average === 'number') {
+                          studentTrims[trimKey] = trimVal.average;
+                      }
+                  });
+              }
+              nextTrims[stud.id] = studentTrims;
+          });
+          return nextTrims;
+      });
+
+      updatedStudents.forEach(stud => {
+          saveRealtimeDocument('students', String(stud.id), stud).catch(console.error);
+      });
+  };
+
   const handleUpdateStudent = (updatedStudent: Student) => {
       if (updatedStudent.trimesters) {
           setTrimesterAverages(prev => {
@@ -485,13 +526,13 @@ const App: React.FC = () => {
 
       setStudents(prevStudents => {
           return prevStudents.map(student => 
-              student.id === updatedStudent.id ? updatedStudent : student
+              String(student.id) === String(updatedStudent.id) ? updatedStudent : student
           );
       });
       // Save update to Firestore
       saveRealtimeDocument('students', String(updatedStudent.id), updatedStudent).catch(console.error);
 
-      if (selectedStudentToAnalyze?.id === updatedStudent.id) {
+      if (selectedStudentToAnalyze && String(selectedStudentToAnalyze.id) === String(updatedStudent.id)) {
           setSelectedStudentToAnalyze(updatedStudent);
       }
   };
@@ -608,37 +649,6 @@ const App: React.FC = () => {
       }
   };
 
-  if (!currentUser) {
-      return (
-        <AnimatePresence mode="wait">
-          <motion.div 
-            key="login-page"
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.98 }}
-            transition={{ duration: 0.25, ease: 'easeOut' }}
-            className="min-h-screen w-full"
-          >
-            <LoginPage onLogin={handleLogin} />
-          </motion.div>
-        </AnimatePresence>
-      );
-  }
-
-  const isAllowed = getPagePermission(activePage, currentUser.accessLevel, currentUser.role, currentUser.section);
-
-  const getPreSelectedStudent = () => {
-      if (currentUser?.role === 'student' || currentUser?.role === 'parent') {
-          // Find student by matricule or name
-          let student = students.find(s => s.studentId === currentUser.matricule);
-          if (!student) {
-              student = students.find(s => s.name.toLowerCase() === currentUser.name.toLowerCase());
-          }
-          return student || null;
-      }
-      return selectedStudentToAnalyze;
-  };
-
   useEffect(() => {
     const updateStatusBar = async () => {
       let bgColor = '#BFDBFE';
@@ -671,6 +681,37 @@ const App: React.FC = () => {
     updateStatusBar();
   }, [currentUser, activePage]);
 
+  if (!currentUser) {
+      return (
+        <AnimatePresence mode="wait">
+          <motion.div 
+            key="login-page"
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.98 }}
+            transition={{ duration: 0.25, ease: 'easeOut' }}
+            className="min-h-screen w-full"
+          >
+            <LoginPage onLogin={handleLogin} />
+          </motion.div>
+        </AnimatePresence>
+      );
+  }
+
+  const isAllowed = getPagePermission(activePage, currentUser.accessLevel, currentUser.role, currentUser.section);
+
+  const getPreSelectedStudent = () => {
+      if (currentUser?.role === 'student' || currentUser?.role === 'parent') {
+          // Find student by matricule or name
+          let student = students.find(s => s.studentId === currentUser.matricule);
+          if (!student) {
+              student = students.find(s => s.name.toLowerCase() === currentUser.name.toLowerCase());
+          }
+          return student || null;
+      }
+      return selectedStudentToAnalyze;
+  };
+
   const getStudentClass = () => {
     if (currentUser?.assignedClass) return currentUser.assignedClass;
     if (currentUser?.role === 'student' || currentUser?.role === 'parent' || currentUser?.accessLevel === 1) {
@@ -692,7 +733,7 @@ const App: React.FC = () => {
     <div className="flex h-screen bg-[#BFDBFE] font-sans overflow-hidden print:h-auto print:overflow-visible print:block">
       <Sidebar activePage={activePage} onNavigate={handleNavigate} userRole={currentUser.role} userLevel={currentUser.accessLevel} userSection={currentUser.section} currentUser={currentUser} />
       
-      <main className="flex-1 flex flex-col relative h-full overflow-hidden w-full print:h-auto print:overflow-visible print:block bg-white md:rounded-tl-[2.5rem] shadow-[-10px_0_20px_-10px_rgba(0,0,0,0.1)]">
+      <main className="flex-1 flex flex-col relative h-full overflow-hidden w-full print:h-auto print:overflow-visible print:block bg-white shadow-[-10px_0_20px_-10px_rgba(0,0,0,0.1)]">
         <AnimatePresence mode="wait" initial={false}>
           {isAllowed ? (
               <motion.div 
@@ -708,6 +749,7 @@ const App: React.FC = () => {
                           preSelectedStudent={getPreSelectedStudent()} 
                           allStudents={students}
                           onUpdateStudent={handleUpdateStudent}
+                          onUpdateAllStudents={handleUpdateAllStudents}
                           onDeleteStudent={handleDeleteStudent}
                           readOnly={isReadOnly}
                           onNavigate={handleNavigate}
@@ -748,7 +790,7 @@ const App: React.FC = () => {
                   {activePage === 'fiche_identification' && <FicheIdentificationPage allStudents={students} teachers={teachers} currentUser={currentUser} onUpdateStudent={handleUpdateStudent} />}
                   {activePage === 'schedule' && <SchedulePage allStudents={students} readOnly={isReadOnly} restrictedClass={restrictedClass} currentUser={currentUser} onNavigate={handleNavigate} teachers={teachers} />}
                   {activePage === 'announcements' && <AnnouncementsPage currentUser={currentUser} onNavigate={handleNavigate} />}
-                  {activePage === 'settings' && <SettingsPage onLogout={handleLogout} currentUser={currentUser} onUpdateUser={handleUpdateUser} />}
+                  {activePage === 'settings' && <SettingsPage onLogout={handleLogout} currentUser={currentUser} onUpdateUser={handleUpdateUser} allStudents={students} onUpdateAllStudents={handleUpdateAllStudents} />}
                   {activePage === 'registration' && <RegistrationPage onAddStudent={handleAddStudent} onAddTeacher={handleAddTeacher} currentUserLevel={currentUser.accessLevel} onNavigate={handleNavigate} currentUser={currentUser} />}
                   {activePage === 'insights' && <InsightsPage currentUser={currentUser} allStudents={students} />}
                   {activePage === 'communication' && <CommunicationPage students={students} currentUser={currentUser} />}

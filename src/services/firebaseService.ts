@@ -528,6 +528,7 @@ export const registerUserAccount = async (params: {
   photo?: string;
   childrenCount?: number;
   children?: Array<{ matricule: string; assignedClass: string; studentId?: string; name?: string }>;
+  directorType?: 'Directeur des Études' | 'Directeur Exécutif' | string;
 }): Promise<User> => {
   const role = params.role || 'student';
   const isAdminRole = role === 'director' || role === 'educator' || role === 'cashier';
@@ -693,7 +694,8 @@ export const registerUserAccount = async (params: {
     subject: params.subject || preProfile?.subject || '',
     section: params.section || preProfile?.section || 'Secondaire',
     childrenCount: childrenCountToUse,
-    children: childrenToUse
+    children: childrenToUse,
+    directorType: params.directorType || preProfile?.directorType
   };
 
   await setDoc(doc(db, 'users', authUid), {
@@ -1160,8 +1162,9 @@ export const subscribeToRealtimeCollection = <T>(
 // 8. Real-time Firestore sync helpers
 export const saveRealtimeDocument = async (collectionName: string, docId: string, data: any): Promise<void> => {
   try {
+    const cleanData = JSON.parse(JSON.stringify(data || {}));
     await setDoc(doc(db, collectionName, docId), {
-      ...data,
+      ...cleanData,
       updatedAt: serverTimestamp()
     }, { merge: true });
   } catch (error) {

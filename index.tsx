@@ -1,6 +1,17 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import { Capacitor } from '@capacitor/core';
+import { StatusBar } from '@capacitor/status-bar';
+
+if (Capacitor.isNativePlatform()) {
+  try {
+    StatusBar.setOverlaysWebView({ overlay: true }).catch(console.error);
+    StatusBar.hide().catch(console.error);
+  } catch (err) {
+    console.error(err);
+  }
+}
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

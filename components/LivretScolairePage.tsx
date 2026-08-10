@@ -317,7 +317,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
       setDirectorSignature(selectedStudentForLivret.directorSignature || 'T. Kassim');
       setStampMode(selectedStudentForLivret.stampMode || 'blank');
 
-      const studsInClass = allStudents ? allStudents.filter(s => s.class === (selectedStudentForLivret.class || currentClass)) : [];
+      const studsInClass = allStudents ? allStudents.filter(s => s.class === (selectedStudentForLivret.class || currentClass) || (s.class && typeof (selectedStudentForLivret.class || currentClass) === "string" && (selectedStudentForLivret.class || currentClass).includes(s.class))) : [];
       if (studsInClass.length > 0) {
         const calculateClassRank = (calcFn: (st: Student) => number | null) => {
           const scores = studsInClass.map(st => ({ id: st.id, score: calcFn(st) }))
@@ -1440,7 +1440,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
 
                         const moyAnn = calculateAnnualAverage(moy1, moy2, moy3, isTech);
 
-                        const studsInClass = allStudents ? allStudents.filter(s => s.class === (selectedStudentForLivret?.class || studentClass)) : [];
+                        const studsInClass = allStudents ? allStudents.filter(s => s.class === (selectedStudentForLivret?.class || studentClass) || (s.class && typeof (selectedStudentForLivret?.class || studentClass) === "string" && (selectedStudentForLivret?.class || studentClass).includes(s.class))) : [];
                         const studId = selectedStudentForLivret?.id || '';
                         const rank1 = moy1 !== null ? getSubjectRankInClass(studsInClass, studId, '1er trim', item.name) : '';
                         const rank2 = moy2 !== null ? getSubjectRankInClass(studsInClass, studId, '2ème trim', item.name) : '';
@@ -1503,7 +1503,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
 
                         const moyAnn = calculateAnnualAverage(moy1, moy2, moy3, isTech);
 
-                        const studsInClass = allStudents ? allStudents.filter(s => s.class === (selectedStudentForLivret?.class || studentClass)) : [];
+                        const studsInClass = allStudents ? allStudents.filter(s => s.class === (selectedStudentForLivret?.class || studentClass) || (s.class && typeof (selectedStudentForLivret?.class || studentClass) === "string" && (selectedStudentForLivret?.class || studentClass).includes(s.class))) : [];
                         const studId = selectedStudentForLivret?.id || '';
                         const rank1 = moy1 !== null ? getSubjectRankInClass(studsInClass, studId, '1er trim', item.name) : '';
                         const rank2 = moy2 !== null ? getSubjectRankInClass(studsInClass, studId, '2ème trim', item.name) : '';
@@ -1566,7 +1566,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
 
                         const moyAnn = calculateAnnualAverage(moy1, moy2, moy3, isTech);
 
-                        const studsInClass = allStudents ? allStudents.filter(s => s.class === (selectedStudentForLivret?.class || studentClass)) : [];
+                        const studsInClass = allStudents ? allStudents.filter(s => s.class === (selectedStudentForLivret?.class || studentClass) || (s.class && typeof (selectedStudentForLivret?.class || studentClass) === "string" && (selectedStudentForLivret?.class || studentClass).includes(s.class))) : [];
                         const studId = selectedStudentForLivret?.id || '';
                         const rank1 = moy1 !== null ? getSubjectRankInClass(studsInClass, studId, '1er trim', item.name) : '';
                         const rank2 = moy2 !== null ? getSubjectRankInClass(studsInClass, studId, '2ème trim', item.name) : '';

@@ -5,14 +5,16 @@ import { SpendsChart } from './SpendsChart';
 import { AppreciationCard } from './AppreciationCard';
 import { MentionCard } from './MentionCard';
 import { ClassResultsCard } from './ClassResultsCard';
+import { BilanFinAnneeCard } from './BilanFinAnneeCard';
 import { StudentCardSlider } from './StudentCardSlider';
 import { StudentSuppliesModal } from './StudentSuppliesModal';
 import { PrintableBulletin } from './PrintableBulletin';
 import { Student } from '../types';
 import { checkIsPrincipalForClass, getClassPrincipalTeacherSignature } from '../src/utils/teacherUtils';
+import { isTechnicalClass, formatPeriodLabel, getPeriodOptions, calculateAnnualAverage } from '../src/utils/academicUtils';
 import { getSubjectCoef } from './TransactionList';
 import { COUNTRIES_DATA } from '../data/countries';
-import { isTechnicalClass, formatPeriodLabel, getPeriodOptions } from '../src/utils/academicUtils';
+import { mockClasses } from '../data/mockData';
 
 interface WalletDashboardProps {
   readOnly?: boolean;
@@ -58,6 +60,8 @@ interface WalletDashboardProps {
   onResetAppreciationToAuto?: () => void;
   isCustomMentions?: boolean;
   onResetMentionsToAuto?: () => void;
+  annualDecision?: string;
+  onAnnualDecisionChange?: (val: string) => void;
 }
 
 export default function WalletDashboard({ 
@@ -103,7 +107,9 @@ export default function WalletDashboard({
   isCustomAppreciation,
   onResetAppreciationToAuto,
   isCustomMentions,
-  onResetMentionsToAuto
+  onResetMentionsToAuto,
+  annualDecision = '',
+  onAnnualDecisionChange,
 }: WalletDashboardProps) {
   const [showAbsenceModal, setShowAbsenceModal] = useState(false);
   const [showEditStudentModal, setShowEditStudentModal] = useState(false);
@@ -156,17 +162,38 @@ export default function WalletDashboard({
     setShowTrimDropdown(false);
   };
 
-   const [studentInfo, setStudentInfo] = useState({
-      name: student?.name || "Alice Martin",
+  const getNameParts = (fullName: string) => {
+    const trimmed = (fullName || '').trim();
+    const parts = trimmed.split(/\s+/);
+    if (parts.length <= 1) {
+      return { firstName: trimmed, lastName: '' };
+    }
+    const lastName = parts[parts.length - 1];
+    const firstName = parts.slice(0, -1).join(' ');
+    return { firstName, lastName };
+  };
+
+  const initialNameParts = getNameParts(student?.name || "Alice Martin");
+
+  const [studentInfo, setStudentInfo] = useState({
+      firstName: initialNameParts.firstName,
+      lastName: initialNameParts.lastName,
+      gender: student?.gender || 'F',
       matricule: student?.studentId || "2023-MAT-0012",
       dob: student?.birthDate || "14 Mai 2008",
+      birthCertificateNumber: student?.birthCertificateNumber || "3913 DU 27/03/2006 ETABLI A ABOBO",
       birthPlace: student?.birthPlace || "Abidjan",
       className: student?.class || "Seconde C1",
       school: "Collège Faoummaba",
       country: student?.country || "Côte d'Ivoire",
       nationality: student?.nationality || "Ivoirienne",
-      parentPhone: student?.parentPhone || "+225 07 08 09 10 11",
-      studentPhone: student?.studentPhone || "+225 05 64 23 89 10",
+      assignedStatus: student?.assignedStatus || 'affecte',
+      fatherPhone: student?.fatherPhone || "",
+      motherPhone: student?.motherPhone || "",
+      fatherEmail: student?.fatherEmail || "",
+      motherEmail: student?.motherEmail || "",
+      studentPhone: student?.studentPhone || "",
+      tutorPhone: student?.tutorPhone || "",
       photoUrl: student?.photoUrl || "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=256&h=256&q=80"
   });
 
@@ -174,17 +201,26 @@ export default function WalletDashboard({
 
   useEffect(() => {
     if (student) {
+        const nameParts = getNameParts(student.name);
         const info = {
-            name: student.name,
+            firstName: nameParts.firstName,
+            lastName: nameParts.lastName,
+            gender: student.gender || 'F',
             matricule: student.studentId,
             dob: student.birthDate,
+            birthCertificateNumber: student.birthCertificateNumber || "3913 DU 27/03/2006 ETABLI A ABOBO",
             birthPlace: student.birthPlace || "Abidjan",
             className: student.class,
             school: "Collège Faoummaba",
             country: student.country || "Côte d'Ivoire",
             nationality: student.nationality || "Ivoirienne",
-            parentPhone: student.parentPhone || "+225 07 08 09 10 11",
-            studentPhone: student.studentPhone || "+225 05 64 23 89 10",
+            assignedStatus: student.assignedStatus || 'affecte',
+            fatherPhone: student.fatherPhone || "",
+            motherPhone: student.motherPhone || "",
+            fatherEmail: student.fatherEmail || "",
+            motherEmail: student.motherEmail || "",
+            studentPhone: student.studentPhone || "",
+            tutorPhone: student.tutorPhone || "",
             photoUrl: student.photoUrl || "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=256&h=256&q=80"
         };
         setStudentInfo(info);
@@ -881,6 +917,22 @@ export default function WalletDashboard({
   const canEditAppreciation = isAdminOrDirector || isPrincipalForClass;
   const canEditDirectorSection = currentUser?.accessLevel === 5 || currentUser?.role === 'director';
 
+  const t1Avg = student?.trimesters?.['1er trim']?.average ?? null;
+  const t2Avg = student?.trimesters?.['2ème trim']?.average ?? null;
+  const t3Avg = student?.trimesters?.['3ème trim']?.average ?? null;
+
+  const t1Rank = student?.trimesters?.['1er trim']?.rank || '-';
+  const t2Rank = student?.trimesters?.['2ème trim']?.rank || '-';
+  const t3Rank = student?.trimesters?.['3ème trim']?.rank || '-';
+
+  const isTech = isTechnicalClass(student?.class || '');
+  const t1Coef = isTech ? 1 : 1;
+  const t2Coef = isTech ? 1 : 2;
+  const t3Coef = isTech ? 1 : 2;
+
+  const annualAvg = calculateAnnualAverage(t1Avg, t2Avg, t3Avg, isTech);
+  const annualRank = student?.annualRank || (studentRank ? `${studentRank}e` : '-');
+
   return (
     <div className="flex flex-col h-full w-full relative z-10 pt-12 overflow-hidden bg-[#BFDBFE]">
       {/* Header */}
@@ -991,6 +1043,8 @@ export default function WalletDashboard({
                 </div>
              </div>
           </div>
+
+
       )}
 
       {/* Main Container Card */}
@@ -1000,28 +1054,42 @@ export default function WalletDashboard({
             <StudentCardSlider 
               student={student ? {
                 ...student,
-                name: studentInfo.name,
+                name: `${studentInfo.firstName} ${studentInfo.lastName}`.trim(),
                 class: studentInfo.className,
                 studentId: studentInfo.matricule,
                 birthDate: studentInfo.dob,
                 birthPlace: studentInfo.birthPlace,
+                birthCertificateNumber: studentInfo.birthCertificateNumber,
+                gender: studentInfo.gender,
                 country: studentInfo.country,
                 nationality: studentInfo.nationality,
-                parentPhone: studentInfo.parentPhone,
+                assignedStatus: studentInfo.assignedStatus,
+                fatherPhone: studentInfo.fatherPhone,
+                motherPhone: studentInfo.motherPhone,
+                fatherEmail: studentInfo.fatherEmail,
+                motherEmail: studentInfo.motherEmail,
                 studentPhone: studentInfo.studentPhone,
+                tutorPhone: studentInfo.tutorPhone,
                 photoUrl: studentInfo.photoUrl || student.photoUrl
               } : { 
                 id: '1', 
-                name: studentInfo.name, 
+                name: `${studentInfo.firstName} ${studentInfo.lastName}`.trim(), 
                 class: studentInfo.className, 
                 photoUrl: studentInfo.photoUrl || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=256&h=256&q=80', 
                 studentId: studentInfo.matricule, 
                 birthDate: studentInfo.dob, 
                 birthPlace: studentInfo.birthPlace, 
+                birthCertificateNumber: studentInfo.birthCertificateNumber,
+                gender: studentInfo.gender,
                 country: studentInfo.country,
                 nationality: studentInfo.nationality,
-                parentPhone: studentInfo.parentPhone,
+                assignedStatus: studentInfo.assignedStatus,
+                fatherPhone: studentInfo.fatherPhone,
+                motherPhone: studentInfo.motherPhone,
+                fatherEmail: studentInfo.fatherEmail,
+                motherEmail: studentInfo.motherEmail,
                 studentPhone: studentInfo.studentPhone,
+                tutorPhone: studentInfo.tutorPhone,
                 absences: 0, 
                 attendanceHistory: [], 
                 performance: [], 
@@ -1032,6 +1100,29 @@ export default function WalletDashboard({
                 setEditStudentForm(studentInfo);
                 setShowEditStudentModal(true);
               } : undefined} 
+              onPhotoChange={(newPhotoUrl) => {
+                const updatedInfo = { ...studentInfo, photoUrl: newPhotoUrl };
+                setStudentInfo(updatedInfo);
+                setEditStudentForm(updatedInfo);
+                if (student && onUpdateStudent) {
+                  onUpdateStudent({
+                    ...student,
+                    photoUrl: newPhotoUrl
+                  });
+                }
+                const currentUserJson = localStorage.getItem('school_user_session') || localStorage.getItem('school_user');
+                if (currentUserJson) {
+                  try {
+                    const user = JSON.parse(currentUserJson);
+                    if (user) {
+                      user.photo = newPhotoUrl;
+                      user.photoUrl = newPhotoUrl;
+                      localStorage.setItem('school_user_session', JSON.stringify(user));
+                      localStorage.setItem('school_user', JSON.stringify(user));
+                    }
+                  } catch (e) {}
+                }
+              }}
               onDelete={isStaffWhoCanManageStudents && onDelete ? () => setShowDeleteStudentConfirm(true) : undefined} 
               readOnly={readOnly} 
               schoolName={studentInfo.school} 
@@ -1262,7 +1353,27 @@ export default function WalletDashboard({
             </div>
          </div>
 
-         {/* Bottom Cards: Appreciation, Mention, and Class Results */}
+         {/* Class Results Card right under Matières & Résultats */}
+         <div className="mt-8">
+            <ClassResultsCard
+               minAverage={minAverage}
+               maxAverage={maxAverage}
+               classAverage={classAverage}
+               canEditDirectorSection={canEditDirectorSection}
+               faitA={faitA}
+               onFaitAChange={onFaitAChange}
+               faitLe={faitLe}
+               onFaitLeChange={onFaitLeChange}
+               directorName={directorName}
+               onDirectorNameChange={onDirectorNameChange}
+               signatureText={signatureText}
+               onSignatureTextChange={onSignatureTextChange}
+               stampImage={stampImage}
+               onStampImageChange={onStampImageChange}
+            />
+         </div>
+
+         {/* Bottom Cards: Appreciation, Mention */}
          <div className="mt-8 space-y-6">
             <AppreciationCard 
                rank={studentRank} 
@@ -1292,27 +1403,49 @@ export default function WalletDashboard({
                isCustomMentions={isCustomMentions}
                onResetMentionsToAuto={onResetMentionsToAuto}
             />
-            <ClassResultsCard 
-               minAverage={minAverage} 
-               maxAverage={maxAverage} 
-               classAverage={classAverage} 
-               canEditDirectorSection={canEditDirectorSection} 
-               faitA={faitA}
-               onFaitAChange={onFaitAChange}
-               faitLe={faitLe}
-               onFaitLeChange={onFaitLeChange}
-               directorName={directorName}
-               onDirectorNameChange={onDirectorNameChange}
-               signatureText={signatureText}
-               onSignatureTextChange={onSignatureTextChange}
-               stampImage={stampImage}
-               onStampImageChange={onStampImageChange}
-            />
+
          </div>
+
+         {(selectedTrim === '3ème trim' || selectedTrim === '3ème Trimestre') && (
+            <div className="mt-8">
+               <BilanFinAnneeCard 
+                  t1Avg={t1Avg}
+                  t2Avg={t2Avg}
+                  t3Avg={t3Avg}
+                  t1Coef={t1Coef}
+                  t2Coef={t2Coef}
+                  t3Coef={t3Coef}
+                  t1Rank={t1Rank}
+                  t2Rank={t2Rank}
+                  t3Rank={t3Rank}
+                  annualAvg={annualAvg}
+                  annualRank={annualRank}
+                  decision={annualDecision}
+                  onDecisionChange={onAnnualDecisionChange || (() => {})}
+                  teacherName={teacherName || ''}
+                  onTeacherNameChange={onTeacherNameChange || (() => {})}
+                  isTeacherSigned={isTeacherSigned || false}
+                  onToggleTeacherSigned={() => onToggleSigned && onToggleSigned(!isTeacherSigned)}
+                  teacherSignature={teacherSignature || student?.teacherSignature || null}
+                  faitA={faitA || ''}
+                  onFaitAChange={onFaitAChange || (() => {})}
+                  faitLe={faitLe || ''}
+                  onFaitLeChange={onFaitLeChange || (() => {})}
+                  directorName={directorName || ''}
+                  onDirectorNameChange={onDirectorNameChange || (() => {})}
+                  signatureText={signatureText || ''}
+                  onSignatureTextChange={onSignatureTextChange || (() => {})}
+                  stampImage={stampImage || null}
+                  onStampImageChange={onStampImageChange || (() => {})}
+                  canEditAppreciation={canEditAppreciation}
+                  canEditDirectorSection={canEditDirectorSection}
+               />
+            </div>
+         )}
 
          {/* School Slogan */}
          <div className="mt-12 mb-6 text-center border-t border-slate-100 pt-8">
-            <p className="text-xs uppercase tracking-[0.2em] font-bold text-slate-400">Dashboard</p>
+            <p className="text-xs uppercase tracking-[0.2em] font-bold text-slate-400">fatoumaba</p>
             <p className="text-base font-extrabold text-slate-700 mt-1.5 italic">« Discipline • Travail • Réussite »</p>
             <p className="text-[11px] font-medium text-slate-400 mt-1">L'excellence au service de l'avenir de nos enfants</p>
          </div>
@@ -1795,132 +1928,259 @@ export default function WalletDashboard({
                           </div>
                       </div>
 
-                      <div>
-                          <label className="block text-sm font-semibold text-gray-700 mb-1">Nom Complet</label>
-                          <input 
-                              type="text" 
-                              value={editStudentForm.name} 
-                              onChange={(e) => setEditStudentForm({...editStudentForm, name: e.target.value})}
-                              className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all"
-                          />
-                      </div>
-                      <div>
-                          <label className="block text-sm font-semibold text-gray-700 mb-1">École</label>
-                          <input 
-                              type="text" 
-                              value={editStudentForm.school} 
-                              onChange={(e) => setEditStudentForm({...editStudentForm, school: e.target.value})}
-                              className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all"
-                          />
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                          <div>
-                              <label className="block text-sm font-semibold text-gray-700 mb-1">Matricule</label>
-                              <input 
-                                  type="text" 
-                                  value={editStudentForm.matricule} 
-                                  onChange={(e) => setEditStudentForm({...editStudentForm, matricule: e.target.value})}
-                                  className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all"
-                              />
+                      <div className="flex-1 overflow-y-auto max-h-[55vh] pr-1 space-y-4">
+                          {/* Section 1: État Civil */}
+                          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 space-y-4">
+                              <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">État Civil / Identité</h4>
+                              <div className="grid grid-cols-2 gap-3">
+                                  <div>
+                                      <label className="block text-xs font-semibold text-gray-700 mb-1">Prénom</label>
+                                      <input 
+                                          type="text" 
+                                          value={editStudentForm.firstName} 
+                                          onChange={(e) => setEditStudentForm({...editStudentForm, firstName: e.target.value})}
+                                          placeholder="Ex: Jean"
+                                          className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white"
+                                      />
+                                  </div>
+                                  <div>
+                                      <label className="block text-xs font-semibold text-gray-700 mb-1">Nom</label>
+                                      <input 
+                                          type="text" 
+                                          value={editStudentForm.lastName} 
+                                          onChange={(e) => setEditStudentForm({...editStudentForm, lastName: e.target.value})}
+                                          placeholder="Ex: Dupont"
+                                          className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white"
+                                      />
+                                  </div>
+                              </div>
+                              <div className="grid grid-cols-2 gap-3">
+                                  <div>
+                                      <label className="block text-xs font-semibold text-gray-700 mb-1">Sexe</label>
+                                      <select
+                                          value={editStudentForm.gender}
+                                          onChange={(e) => setEditStudentForm({...editStudentForm, gender: e.target.value as 'M' | 'F'})}
+                                          className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white"
+                                      >
+                                          <option value="M">Masculin (M)</option>
+                                          <option value="F">Féminin (F)</option>
+                                      </select>
+                                  </div>
+                                  <div>
+                                      <label className="block text-xs font-semibold text-gray-700 mb-1">Matricule</label>
+                                      <input 
+                                          type="text" 
+                                          value={editStudentForm.matricule} 
+                                          onChange={(e) => setEditStudentForm({...editStudentForm, matricule: e.target.value})}
+                                          placeholder="Ex: 2024-2854"
+                                          className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white"
+                                      />
+                                  </div>
+                              </div>
                           </div>
-                          <div>
-                              <label className="block text-sm font-semibold text-gray-700 mb-1">Classe</label>
-                              <input 
-                                  type="text" 
-                                  value={editStudentForm.className} 
-                                  onChange={(e) => setEditStudentForm({...editStudentForm, className: e.target.value})}
-                                  className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all"
-                              />
+
+                          {/* Section 2: Naissance & Acte */}
+                          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 space-y-4">
+                              <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Naissance & Acte</h4>
+                              <div className="grid grid-cols-2 gap-3">
+                                  <div>
+                                      <label className="block text-xs font-semibold text-gray-700 mb-1">Date de Naissance</label>
+                                      <input 
+                                          type="text" 
+                                          value={editStudentForm.dob} 
+                                          onChange={(e) => setEditStudentForm({...editStudentForm, dob: e.target.value})}
+                                          placeholder="jj/mm/aaaa"
+                                          className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white"
+                                      />
+                                  </div>
+                                  <div>
+                                      <label className="block text-xs font-semibold text-gray-700 mb-1">Lieu de Naissance</label>
+                                      <input 
+                                          type="text" 
+                                          value={editStudentForm.birthPlace} 
+                                          onChange={(e) => setEditStudentForm({...editStudentForm, birthPlace: e.target.value})}
+                                          placeholder="Ex: Abidjan, Cocody"
+                                          className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white"
+                                      />
+                                  </div>
+                              </div>
+                              <div>
+                                  <label className="block text-xs font-semibold text-gray-700 mb-1">Numéro et date de l'acte de naissance</label>
+                                  <input 
+                                      type="text" 
+                                      value={editStudentForm.birthCertificateNumber} 
+                                      onChange={(e) => setEditStudentForm({...editStudentForm, birthCertificateNumber: e.target.value})}
+                                      placeholder="Ex: 3913 DU 27/03/2006 ETABLI A ABOBO"
+                                      className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white"
+                                  />
+                                  <span className="text-[10px] text-gray-400 mt-1 block">Format recommandé : N° D'ACTE + DATE DE DÉLIVRANCE + LIEU D'ÉTABLISSEMENT</span>
+                              </div>
                           </div>
-                      </div>
-                      <div>
-                          <label className="block text-sm font-semibold text-gray-700 mb-1">Date de Naissance</label>
-                          <input 
-                              type="text" 
-                              value={editStudentForm.dob} 
-                              onChange={(e) => setEditStudentForm({...editStudentForm, dob: e.target.value})}
-                              className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all"
-                          />
-                      </div>
-                      <div>
-                          <label className="block text-sm font-semibold text-gray-700 mb-1">Lieu de Naissance</label>
-                          <input 
-                              type="text" 
-                              value={editStudentForm.birthPlace} 
-                              onChange={(e) => setEditStudentForm({...editStudentForm, birthPlace: e.target.value})}
-                              className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all"
-                          />
-                      </div>
-                      <div>
-                          <label className="block text-sm font-semibold text-gray-700 mb-1">Nationalité / Pays</label>
-                          <select
-                              value={editStudentForm.country}
-                              onChange={(e) => {
-                                  const cKey = e.target.value;
-                                  const cData = COUNTRIES_DATA[cKey];
-                                  setEditStudentForm({
-                                      ...editStudentForm,
-                                      country: cKey,
-                                      nationality: cData ? cData.nationality : 'Ivoirienne'
-                                  });
-                              }}
-                              className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white"
-                          >
-                              {Object.keys(COUNTRIES_DATA).map((cKey) => (
-                                  <option key={cKey} value={cKey}>
-                                      {COUNTRIES_DATA[cKey].flagEmoji} {cKey} ({COUNTRIES_DATA[cKey].nationality})
-                                  </option>
-                              ))}
-                          </select>
-                      </div>
-                      <div>
-                          <label className="block text-sm font-semibold text-gray-700 mb-1">Numéro des Parents / Tuteur</label>
-                          <input 
-                              type="text" 
-                              value={editStudentForm.parentPhone || ''} 
-                              onChange={(e) => setEditStudentForm({...editStudentForm, parentPhone: e.target.value})}
-                              placeholder="+225 07 08 09 10 11"
-                              className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all"
-                          />
-                      </div>
-                      <div>
-                          <label className="block text-sm font-semibold text-gray-700 mb-1">Numéro de l'Élève</label>
-                          <input 
-                              type="text" 
-                              value={editStudentForm.studentPhone || ''} 
-                              onChange={(e) => setEditStudentForm({...editStudentForm, studentPhone: e.target.value})}
-                              placeholder="+225 05 64 23 89 10"
-                              className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all"
-                          />
+
+                          {/* Section 3: Scolarité & Origine */}
+                          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 space-y-4">
+                              <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Scolarité & Origine</h4>
+                              <div className="grid grid-cols-2 gap-3">
+                                  <div>
+                                      <label className="block text-xs font-semibold text-gray-700 mb-1">Classe assignée</label>
+                                      <select
+                                          value={editStudentForm.className}
+                                          onChange={(e) => setEditStudentForm({...editStudentForm, className: e.target.value})}
+                                          className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white"
+                                      >
+                                          <option value="">Choisir une classe...</option>
+                                          {mockClasses.map((c) => (
+                                              <option key={c.id} value={c.name}>{c.name} ({c.section})</option>
+                                          ))}
+                                      </select>
+                                  </div>
+                                  <div>
+                                      <label className="block text-xs font-semibold text-gray-700 mb-1">Statut d'affectation</label>
+                                      <select
+                                          value={editStudentForm.assignedStatus}
+                                          onChange={(e) => setEditStudentForm({...editStudentForm, assignedStatus: e.target.value as 'affecte' | 'non_affecte'})}
+                                          className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white"
+                                      >
+                                          <option value="affecte">Affecté par l'État</option>
+                                          <option value="non_affecte">Non affecté</option>
+                                      </select>
+                                  </div>
+                              </div>
+                              <div>
+                                  <label className="block text-xs font-semibold text-gray-700 mb-1">Pays & Nationalité</label>
+                                  <select
+                                      value={editStudentForm.country}
+                                      onChange={(e) => {
+                                          const cKey = e.target.value;
+                                          const cData = COUNTRIES_DATA[cKey];
+                                          setEditStudentForm({
+                                              ...editStudentForm,
+                                              country: cKey,
+                                              nationality: cData ? cData.nationality : 'Ivoirienne'
+                                          });
+                                      }}
+                                      className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white"
+                                  >
+                                      {Object.keys(COUNTRIES_DATA).map((cKey) => (
+                                          <option key={cKey} value={cKey}>
+                                              {COUNTRIES_DATA[cKey].flagEmoji} {cKey} ({COUNTRIES_DATA[cKey].nationality})
+                                          </option>
+                                      ))}
+                                  </select>
+                              </div>
+                          </div>
+
+                          {/* Section 4: Parents & Tuteurs */}
+                          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 space-y-4">
+                              <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Parents & Contacts d'urgence</h4>
+                              <div className="grid grid-cols-2 gap-3">
+                                  <div>
+                                      <label className="block text-xs font-semibold text-gray-700 mb-1">Téléphone du Père</label>
+                                      <input 
+                                          type="text" 
+                                          value={editStudentForm.fatherPhone} 
+                                          onChange={(e) => setEditStudentForm({...editStudentForm, fatherPhone: e.target.value})}
+                                          placeholder="+225 07 01 02 03 04"
+                                          className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white"
+                                      />
+                                  </div>
+                                  <div>
+                                      <label className="block text-xs font-semibold text-gray-700 mb-1">Téléphone de la Mère</label>
+                                      <input 
+                                          type="text" 
+                                          value={editStudentForm.motherPhone} 
+                                          onChange={(e) => setEditStudentForm({...editStudentForm, motherPhone: e.target.value})}
+                                          placeholder="+225 05 01 02 03 04"
+                                          className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white"
+                                      />
+                                  </div>
+                              </div>
+                              <div className="grid grid-cols-2 gap-3">
+                                  <div>
+                                      <label className="block text-xs font-semibold text-gray-700 mb-1 font-sans">Email du Père <span className="text-[10px] text-gray-400 font-normal">(Optionnel)</span></label>
+                                      <input 
+                                          type="email" 
+                                          value={editStudentForm.fatherEmail} 
+                                          onChange={(e) => setEditStudentForm({...editStudentForm, fatherEmail: e.target.value})}
+                                          placeholder="pere@example.com"
+                                          className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white"
+                                      />
+                                  </div>
+                                  <div>
+                                      <label className="block text-xs font-semibold text-gray-700 mb-1 font-sans">Email de la Mère <span className="text-[10px] text-gray-400 font-normal">(Optionnel)</span></label>
+                                      <input 
+                                          type="email" 
+                                          value={editStudentForm.motherEmail} 
+                                          onChange={(e) => setEditStudentForm({...editStudentForm, motherEmail: e.target.value})}
+                                          placeholder="mere@example.com"
+                                          className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white"
+                                      />
+                                  </div>
+                              </div>
+                              <div className="grid grid-cols-2 gap-3">
+                                  <div>
+                                      <label className="block text-xs font-semibold text-gray-700 mb-1 font-sans">Téléphone Élève <span className="text-[10px] text-gray-400 font-normal">(Optionnel)</span></label>
+                                      <input 
+                                          type="text" 
+                                          value={editStudentForm.studentPhone} 
+                                          onChange={(e) => setEditStudentForm({...editStudentForm, studentPhone: e.target.value})}
+                                          placeholder="+225 01 64 23 89 10"
+                                          className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white"
+                                      />
+                                  </div>
+                                  <div>
+                                      <label className="block text-xs font-semibold text-gray-700 mb-1 font-sans">Téléphone Tuteur <span className="text-[10px] text-gray-400 font-normal">(Optionnel)</span></label>
+                                      <input 
+                                          type="text" 
+                                          value={editStudentForm.tutorPhone} 
+                                          onChange={(e) => setEditStudentForm({...editStudentForm, tutorPhone: e.target.value})}
+                                          placeholder="+225..."
+                                          className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-200 focus:border-[#0ea5e9] focus:ring-2 focus:ring-[#0ea5e9]/20 outline-none transition-all bg-white"
+                                      />
+                                  </div>
+                              </div>
+                          </div>
                       </div>
                   </div>
-                  
-                  <button 
-                      onClick={() => {
-                          setStudentInfo(editStudentForm);
-                          if (student && onUpdateStudent) {
-                              onUpdateStudent({
-                                  ...student,
-                                  name: editStudentForm.name,
-                                  studentId: editStudentForm.matricule,
-                                  class: editStudentForm.className,
-                                  birthDate: editStudentForm.dob,
-                                  birthPlace: editStudentForm.birthPlace,
-                                  country: editStudentForm.country,
-                                  nationality: editStudentForm.nationality,
-                                  parentPhone: editStudentForm.parentPhone,
-                                  studentPhone: editStudentForm.studentPhone,
-                                  photoUrl: editStudentForm.photoUrl
-                              });
-                          }
-                          setShowEditStudentModal(false);
-                      }} 
-                      className="mt-2 w-full py-3.5 bg-[#0ea5e9] hover:bg-sky-600 text-white rounded-xl font-bold transition-colors shadow-lg shadow-sky-200 shrink-0 flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                      <Save size={18} />
-                      Enregistrer
-                  </button>
-              </motion.div>
+                      
+                      <button 
+                          onClick={() => {
+                              const fullName = `${editStudentForm.firstName} ${editStudentForm.lastName}`.trim();
+                              const updatedInfo = {
+                                  ...editStudentForm,
+                                  name: fullName
+                              };
+                              setStudentInfo(updatedInfo);
+                              if (student && onUpdateStudent) {
+                                  onUpdateStudent({
+                                      ...student,
+                                      name: fullName,
+                                      studentId: editStudentForm.matricule,
+                                      class: editStudentForm.className,
+                                      birthDate: editStudentForm.dob,
+                                      birthPlace: editStudentForm.birthPlace,
+                                      birthCertificateNumber: editStudentForm.birthCertificateNumber,
+                                      gender: editStudentForm.gender as 'M' | 'F',
+                                      country: editStudentForm.country,
+                                      nationality: editStudentForm.nationality,
+                                      assignedStatus: editStudentForm.assignedStatus as 'affecte' | 'non_affecte',
+                                      fatherPhone: editStudentForm.fatherPhone,
+                                      motherPhone: editStudentForm.motherPhone,
+                                      fatherEmail: editStudentForm.fatherEmail,
+                                      motherEmail: editStudentForm.motherEmail,
+                                      studentPhone: editStudentForm.studentPhone,
+                                      tutorPhone: editStudentForm.tutorPhone,
+                                      photoUrl: editStudentForm.photoUrl
+                                  });
+                              }
+                              setShowEditStudentModal(false);
+                          }} 
+                          className="mt-2 w-full py-3.5 bg-[#0ea5e9] hover:bg-sky-600 text-white rounded-xl font-bold transition-colors shadow-lg shadow-sky-200 shrink-0 flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                          <Save size={18} />
+                          Enregistrer
+                      </button>
+               </motion.div>
           </div>
       )}
       </AnimatePresence>
@@ -1947,7 +2207,7 @@ export default function WalletDashboard({
               </div>
               <h3 className="text-xl font-bold text-gray-800 mb-2">Supprimer l'élève ?</h3>
               <p className="text-gray-500 mb-8 font-medium">
-                  Êtes-vous sûr de vouloir supprimer <span className="font-bold text-gray-700">{studentInfo.name}</span> ? Cette action est irréversible.
+                  Êtes-vous sûr de vouloir supprimer <span className="font-bold text-gray-700">{`${studentInfo.firstName} ${studentInfo.lastName}`.trim()}</span> ? Cette action est irréversible.
               </p>
               <div className="flex w-full gap-3">
                 <button
