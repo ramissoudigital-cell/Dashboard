@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { Student, User } from '../types';
 import { mockClasses } from '../data/mockData';
+import { isSameClass } from '../src/utils/parentUtils';
 
 interface CommunicationPageProps {
   students?: Student[];
@@ -98,13 +99,32 @@ export const CommunicationPage: React.FC<CommunicationPageProps> = ({ students =
 
   // Combine mockClasses + students' classes so ALL available classes in the school are selectable
   const allAvailableClasses = useMemo(() => {
-    const fromMock = mockClasses.map(c => c.name);
-    const fromStudents = (students || []).map(s => s.class);
-    const set = new Set([...fromMock, ...fromStudents]);
+    const classSet = new Set<string>();
+
+    mockClasses.forEach(c => classSet.add(c.name));
+
+    (students || []).forEach(s => {
+      if (!s.class) return;
+      const matched = mockClasses.find(c => isSameClass(s.class, c.name) || isSameClass(s.class, c.code));
+      if (matched) {
+        classSet.add(matched.name);
+      } else {
+        let foundExisting = false;
+        for (const existing of classSet) {
+          if (isSameClass(s.class, existing)) {
+            foundExisting = true;
+            break;
+          }
+        }
+        if (!foundExisting) {
+          classSet.add(s.class);
+        }
+      }
+    });
 
     // Section sort priority
     const getSortPriority = (name: string) => {
-      const mc = mockClasses.find(c => c.name === name);
+      const mc = mockClasses.find(c => c.name === name || c.code === name || isSameClass(c.name, name) || isSameClass(c.code, name));
       if (mc) {
         if (mc.section === 'Primaire') return 1;
         if (mc.section === 'Général') {
@@ -118,7 +138,7 @@ export const CommunicationPage: React.FC<CommunicationPageProps> = ({ students =
       return 3;
     };
 
-    let arr = Array.from(set).sort((a, b) => {
+    let arr = Array.from(classSet).sort((a, b) => {
       const prioA = getSortPriority(a);
       const prioB = getSortPriority(b);
       if (prioA !== prioB) return prioA - prioB;
@@ -133,11 +153,11 @@ export const CommunicationPage: React.FC<CommunicationPageProps> = ({ students =
 
   // Helper to categorize class sections for badges and filters
   const getClassSection = (className: string): 'Collège' | 'Lycée Général' | 'Lycée Technique' | 'Primaire' => {
-    const mc = mockClasses.find(c => c.name === className);
+    const mc = mockClasses.find(c => c.name === className || c.code === className || isSameClass(c.name, className) || isSameClass(c.code, className));
     if (mc) {
       if (mc.section === 'Primaire') return 'Primaire';
       if (mc.section === 'Technique') return 'Lycée Technique';
-      if (className.includes('6ème') || className.includes('5ème') || className.includes('4ème') || className.includes('3ème')) {
+      if (mc.name.includes('6ème') || mc.name.includes('5ème') || mc.name.includes('4ème') || mc.name.includes('3ème')) {
         return 'Collège';
       }
       return 'Lycée Général';
@@ -150,7 +170,13 @@ export const CommunicationPage: React.FC<CommunicationPageProps> = ({ students =
 
   // Function to get real students for any selected class
   const getStudentsForClass = (className: string): Student[] => {
-    return (students || []).filter(s => s.class === className);
+    const mc = mockClasses.find(c => c.name === className || c.code === className || isSameClass(c.name, className) || isSameClass(c.code, className));
+    return (students || []).filter(s => {
+      if (!s.class) return false;
+      if (s.class === className || isSameClass(s.class, className)) return true;
+      if (mc && (s.class === mc.code || s.class === mc.name || isSameClass(s.class, mc.code) || isSameClass(s.class, mc.name))) return true;
+      return false;
+    });
   };
 
   // Default select first available class

@@ -163,11 +163,11 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
     !lettresSubjects.includes(s) && !sciencesSubjects.includes(s)
   );
 
-  // Compute category averages
   const calcCatBilan = (subs: typeof augmentedSubjects) => {
     let pts = 0;
     let cfs = 0;
     subs.forEach(s => {
+      if (s.inactive) return;
       const coef = getSubjectCoef(student.class, s.name);
       pts += (s.average || 0) * coef;
       cfs += coef;
@@ -179,6 +179,7 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
   let lettresTotalCoef = 0;
   let lettresTotalPoints = 0;
   lettresSubjects.forEach(s => {
+    if (s.inactive) return;
     const coef = getSubjectCoef(student.class, s.name);
     lettresTotalCoef += coef;
     lettresTotalPoints += (s.average || 0) * coef;
@@ -188,6 +189,7 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
   let sciencesTotalCoef = 0;
   let sciencesTotalPoints = 0;
   sciencesSubjects.forEach(s => {
+    if (s.inactive) return;
     const coef = getSubjectCoef(student.class, s.name);
     sciencesTotalCoef += coef;
     sciencesTotalPoints += (s.average || 0) * coef;
@@ -203,13 +205,18 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
     return 'TRAVAIL INSUFFISANT - EFFORTS REQUIS';
   };
 
-  // 3rd Trimester & Annual Bilan calculations
-  const is3rdTrimester = selectedTrimester.includes('3') || 
-    selectedTrimester.toLowerCase().includes('trois') || 
-    selectedTrimester.toLowerCase().includes('3e') ||
-    selectedTrimester.toLowerCase().includes('3ème');
-
+  // 3rd Trimester / 2nd Semester & Annual Bilan calculations
   const isTech = isTechnicalClass(student?.class);
+  const is3rdTrimester = isTech
+    ? (selectedTrimester.includes('2') || 
+       selectedTrimester.toLowerCase().includes('deux') || 
+       selectedTrimester.toLowerCase().includes('2e') ||
+       selectedTrimester.toLowerCase().includes('2ème') ||
+       selectedTrimester.toLowerCase().includes('semestre 2'))
+    : (selectedTrimester.includes('3') || 
+       selectedTrimester.toLowerCase().includes('trois') || 
+       selectedTrimester.toLowerCase().includes('3e') ||
+       selectedTrimester.toLowerCase().includes('3ème'));
   const c1 = 1;
   const c2 = isTech ? 1 : 2;
   const c3 = isTech ? 1 : 2;
@@ -258,9 +265,83 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
     }
   };
 
-  const cellPad = is3rdTrimester ? 'p-0.5' : 'p-1';
+  const isCompact = isTech || is3rdTrimester;
+  const cellPad = isCompact ? 'p-0.5' : 'p-1';
 
   const handlePrint = () => {
+    const printElement = document.getElementById('printable-bulletin');
+    
+    try {
+      const win = window.open('', '_blank');
+      if (win && printElement) {
+        win.document.write(`
+          <!DOCTYPE html>
+          <html lang="fr">
+            <head>
+              <meta charset="utf-8">
+              <base href="${window.location.origin}/">
+              <title>Bulletin Scolaire - ${student.name}</title>
+              <script src="https://cdn.tailwindcss.com"></script>
+              <style>
+                @media print {
+                  @page { size: A4 portrait; margin: 3mm; zoom: 0.95; }
+                  .no-print { display: none !important; }
+                  body { margin: 0 !important; padding: 0 !important; background: white !important; }
+                  #printable-bulletin {
+                    width: 100% !important;
+                    max-width: 100% !important;
+                    min-height: 0 !important;
+                    height: auto !important;
+                    margin: 0 auto !important;
+                    padding: 0 !important;
+                    box-shadow: none !important;
+                    border: none !important;
+                    page-break-inside: avoid !important;
+                    break-inside: avoid !important;
+                  }
+                }
+                body { 
+                  background-color: #f8fafc !important; 
+                  color: black !important; 
+                  font-family: system-ui, -apple-system, sans-serif; 
+                  padding: 16px; 
+                  margin: 0;
+                }
+              </style>
+            </head>
+            <body>
+              <div class="no-print" style="margin-bottom: 16px; padding: 12px 16px; background-color: #0f172a; color: white; display: flex; justify-content: space-between; align-items: center; border-radius: 12px; font-family: sans-serif; max-width: 210mm; margin-left: auto; margin-right: auto;">
+                <div>
+                  <strong style="font-size: 14px;">Impression du Bulletin Scolaire</strong>
+                  <p style="font-size: 12px; margin: 2px 0 0 0; color: #38bdf8;">${student.name} - Classe: ${student.class} (${getTrimesterTitle(selectedTrimester)})</p>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                  <button onclick="window.print()" style="padding: 8px 16px; background-color: #0284c7; color: white; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; font-size: 13px;">
+                    Imprimer ce document
+                  </button>
+                  <button onclick="window.close()" style="padding: 8px 12px; background-color: #334155; color: white; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; font-size: 13px;">
+                    Fermer
+                  </button>
+                </div>
+              </div>
+              <div style="display: flex; justify-content: center;">
+                ${printElement.outerHTML}
+              </div>
+              <script>
+                setTimeout(function() {
+                  window.print();
+                }, 500);
+              </script>
+            </body>
+          </html>
+        `);
+        win.document.close();
+        return;
+      }
+    } catch (e) {
+      console.warn("window.open print failed, falling back to direct window.print()", e);
+    }
+
     try {
       window.print();
     } catch (err) {
@@ -309,19 +390,19 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
       {/* A4 PRINTABLE BULLETIN CONTAINER */}
       <div 
         id="printable-bulletin" 
-        className="w-full max-w-[210mm] min-h-[297mm] flex flex-col bg-white text-black font-sans shadow-2xl rounded-sm overflow-hidden print:shadow-none print:max-w-full print:p-0 print:m-0 print:rounded-none"
+        className="w-full max-w-[210mm] min-h-[297mm] print:min-h-0 print:h-auto flex flex-col bg-white text-black font-sans shadow-2xl rounded-sm overflow-hidden print:shadow-none print:max-w-full print:p-0 print:m-0 print:rounded-none"
       >
         <div className="flex-1 bg-white p-4 sm:p-6 print:p-0 flex flex-col justify-between items-center">
-          <div id="printable-bulletin-content" className={`border-2 border-black ${is3rdTrimester ? 'p-1 space-y-1' : 'p-1.5 space-y-1.5'} shrink-0 w-full my-auto`}>
+          <div id="printable-bulletin-content" className={`border-2 border-black ${isCompact ? 'p-1 space-y-1' : 'p-1.5 space-y-1.5'} shrink-0 w-full my-auto`}>
           
           {/* HEADER TOP ROW */}
-          <div className={`flex justify-between items-start border-b-2 border-black ${is3rdTrimester ? 'pb-1' : 'pb-2'}`}>
+          <div className={`flex justify-between items-start border-b-2 border-black ${isCompact ? 'pb-1' : 'pb-2'}`}>
             {/* Left Block */}
             <div className="w-1/3 space-y-1">
               <p className="font-bold text-[9.5px] uppercase tracking-tighter">Ministère de l'Éducation Nationale</p>
               <div className="flex items-center gap-2 pt-1">
-                <div className={`${is3rdTrimester ? 'w-10 h-10' : 'w-12 h-12'} flex items-center justify-center shrink-0`}>
-                  <img src="icone.png" alt="Logo" className={`${is3rdTrimester ? 'w-10 h-10' : 'w-12 h-12'} object-contain`} />
+                <div className={`${isCompact ? 'w-10 h-10' : 'w-12 h-12'} flex items-center justify-center shrink-0`}>
+                  <img src="icone.png" alt="Logo" className={`${isCompact ? 'w-10 h-10' : 'w-12 h-12'} object-contain`} />
                 </div>
                 <div className="text-[9px] font-bold leading-snug">
                   <p className="text-[10.5px] font-extrabold uppercase">COLLÈGE FAOUMMABA</p>
@@ -345,7 +426,7 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
               <p className="text-[8px] italic font-semibold">Union - Discipline - Travail</p>
               
               {/* Student Photo */}
-              <div className={`mt-1 ${is3rdTrimester ? 'w-16 h-20' : 'w-20 h-24'} border-2 border-black bg-slate-100 overflow-hidden flex items-center justify-center`}>
+              <div className={`mt-1 ${isCompact ? 'w-16 h-20' : 'w-20 h-24'} border-2 border-black bg-slate-100 overflow-hidden flex items-center justify-center`}>
                 {student.photoUrl ? (
                   <img src={student.photoUrl} alt={student.name} className="w-full h-full object-cover" />
                 ) : (
@@ -356,14 +437,14 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
           </div>
 
           {/* STUDENT INFO BOX */}
-          <div className={`border border-black ${is3rdTrimester ? 'text-[9px]' : 'text-[10px]'} grid grid-cols-12 divide-x divide-y divide-black bg-slate-50/50`}>
+          <div className={`border border-black ${isCompact ? 'text-[9px]' : 'text-[10px]'} grid grid-cols-12 divide-x divide-y divide-black bg-slate-50/50`}>
             <div className={`col-span-4 ${cellPad} flex gap-1`}>
               <span className="font-bold">Année Scolaire :</span>
               <span>2025-2026</span>
             </div>
             <div className={`col-span-4 ${cellPad} flex gap-1`}>
               <span className="font-bold">Classe :</span>
-              <span className={`font-black ${is3rdTrimester ? 'text-xs' : 'text-sm'}`}>{student.class}</span>
+              <span className={`font-black ${isCompact ? 'text-xs' : 'text-sm'}`}>{student.class}</span>
             </div>
             <div className={`col-span-4 ${cellPad} flex justify-between items-center`}>
               <div>
@@ -375,7 +456,7 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
 
             <div className={`col-span-12 ${cellPad} flex gap-2 border-t border-black`}>
               <span className="font-bold">Nom et Prénoms :</span>
-              <span className={`font-black ${is3rdTrimester ? 'text-xs' : 'text-sm'} uppercase`}>{student.name}</span>
+              <span className={`font-black ${isCompact ? 'text-xs' : 'text-sm'} uppercase`}>{student.name}</span>
             </div>
 
             <div className={`col-span-6 ${cellPad} flex gap-1 border-t border-black`}>
@@ -404,7 +485,7 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
           </div>
 
           {/* GRADES TABLE */}
-          <table className={`w-full border-collapse border border-black ${is3rdTrimester ? 'text-[8.5px]' : 'text-[9.5px]'}`}>
+          <table className={`w-full border-collapse border border-black ${isCompact ? 'text-[8.5px] [&_td]:!p-[2px]' : 'text-[9.5px] [&_td]:!p-1'}`}>
             <thead>
               <tr className="bg-slate-200 border-b border-black text-center font-bold">
                 <th rowSpan={2} className={`border border-black ${cellPad} text-left w-[24%]`}>DISCIPLINES</th>
@@ -478,7 +559,7 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
                 }
 
                 return (
-                  <tr key={sub.name} className="border-b border-black">
+                  <tr key={sub.name} className={`border-b border-black ${sub.inactive ? "opacity-40 grayscale" : ""}`}>
                     <td className="border border-black p-1 font-bold">{sub.name}</td>
                     <td className="border border-black p-1 text-center font-bold">{fmtNum(sub.average || 0)}</td>
                     <td className="border border-black p-1 text-center">{coef}</td>
@@ -507,7 +588,7 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
                 const moyCoef = (sub.average || 0) * coef;
                 const subRang = Math.max(1, Math.min(totalClassSize, Math.round(studentRank + (idx % 2))));
                 return (
-                  <tr key={sub.name} className="border-b border-black">
+                  <tr key={sub.name} className={`border-b border-black ${sub.inactive ? "opacity-40 grayscale" : ""}`}>
                     <td className="border border-black p-1 font-bold">{sub.name}</td>
                     <td className="border border-black p-1 text-center font-bold">{fmtNum(sub.average || 0)}</td>
                     <td className="border border-black p-1 text-center">{coef}</td>
@@ -535,7 +616,7 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
                 const coef = getSubjectCoef(student.class, sub.name);
                 const moyCoef = (sub.average || 0) * coef;
                 return (
-                  <tr key={sub.name} className="border-b border-black">
+                  <tr key={sub.name} className={`border-b border-black ${sub.inactive ? "opacity-40 grayscale" : ""}`}>
                     <td className="border border-black p-1 font-bold">{sub.name}</td>
                     <td className="border border-black p-1 text-center font-bold">{fmtNum(sub.average || 0)}</td>
                     <td className="border border-black p-1 text-center">{coef > 0 ? coef : ''}</td>
@@ -748,27 +829,48 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-black">
-                        <tr>
-                          <td className="p-0.5 border-r border-black font-semibold text-left pl-1">1e Trim</td>
-                          <td className="p-0.5 border-r border-black font-bold">{fmtNumPad(t1Val)}</td>
-                          <td className="p-0.5 border-r border-black">{c1}</td>
-                          <td className="p-0.5 border-r border-black font-semibold">{fmtNumPad(t1MoyXC)}</td>
-                          <td className="p-0.5">{t1Rank}</td>
-                        </tr>
-                        <tr>
-                          <td className="p-0.5 border-r border-black font-semibold text-left pl-1">2e Trim</td>
-                          <td className="p-0.5 border-r border-black font-bold">{fmtNumPad(t2Val)}</td>
-                          <td className="p-0.5 border-r border-black">{c2}</td>
-                          <td className="p-0.5 border-r border-black font-semibold">{fmtNumPad(t2MoyXC)}</td>
-                          <td className="p-0.5">{t2Rank}</td>
-                        </tr>
-                        <tr>
-                          <td className="p-0.5 border-r border-black font-semibold text-left pl-1">3e Trim</td>
-                          <td className="p-0.5 border-r border-black font-bold">{fmtNumPad(t3Val)}</td>
-                          <td className="p-0.5 border-r border-black">{c3}</td>
-                          <td className="p-0.5 border-r border-black font-semibold">{fmtNumPad(t3MoyXC)}</td>
-                          <td className="p-0.5">{t3Rank}</td>
-                        </tr>
+                        {isTech ? (
+                          <>
+                            <tr>
+                              <td className="p-0.5 border-r border-black font-semibold text-left pl-1">1er Sem</td>
+                              <td className="p-0.5 border-r border-black font-bold">{fmtNumPad(t1Val)}</td>
+                              <td className="p-0.5 border-r border-black">{c1}</td>
+                              <td className="p-0.5 border-r border-black font-semibold">{fmtNumPad(t1MoyXC)}</td>
+                              <td className="p-0.5">{t1Rank}</td>
+                            </tr>
+                            <tr>
+                              <td className="p-0.5 border-r border-black font-semibold text-left pl-1">2ème Sem</td>
+                              <td className="p-0.5 border-r border-black font-bold">{fmtNumPad(t2Val)}</td>
+                              <td className="p-0.5 border-r border-black">{c2}</td>
+                              <td className="p-0.5 border-r border-black font-semibold">{fmtNumPad(t2MoyXC)}</td>
+                              <td className="p-0.5">{t2Rank}</td>
+                            </tr>
+                          </>
+                        ) : (
+                          <>
+                            <tr>
+                              <td className="p-0.5 border-r border-black font-semibold text-left pl-1">1e Trim</td>
+                              <td className="p-0.5 border-r border-black font-bold">{fmtNumPad(t1Val)}</td>
+                              <td className="p-0.5 border-r border-black">{c1}</td>
+                              <td className="p-0.5 border-r border-black font-semibold">{fmtNumPad(t1MoyXC)}</td>
+                              <td className="p-0.5">{t1Rank}</td>
+                            </tr>
+                            <tr>
+                              <td className="p-0.5 border-r border-black font-semibold text-left pl-1">2e Trim</td>
+                              <td className="p-0.5 border-r border-black font-bold">{fmtNumPad(t2Val)}</td>
+                              <td className="p-0.5 border-r border-black">{c2}</td>
+                              <td className="p-0.5 border-r border-black font-semibold">{fmtNumPad(t2MoyXC)}</td>
+                              <td className="p-0.5">{t2Rank}</td>
+                            </tr>
+                            <tr>
+                              <td className="p-0.5 border-r border-black font-semibold text-left pl-1">3e Trim</td>
+                              <td className="p-0.5 border-r border-black font-bold">{fmtNumPad(t3Val)}</td>
+                              <td className="p-0.5 border-r border-black">{c3}</td>
+                              <td className="p-0.5 border-r border-black font-semibold">{fmtNumPad(t3MoyXC)}</td>
+                              <td className="p-0.5">{t3Rank}</td>
+                            </tr>
+                          </>
+                        )}
                       </tbody>
                     </table>
 
@@ -1016,13 +1118,6 @@ export const PrintableBulletin: React.FC<PrintableBulletinProps> = ({
 
 
         </div>
-          
-          <div className={`w-full shrink-0 print:flex print:visible ${is3rdTrimester ? 'pb-1 pt-1' : 'pb-4 pt-4'}`}>
-            <div className="w-full text-center border-t-[1.5px] border-black pt-1 max-w-[95%] mx-auto">
-              <p className={`uppercase tracking-widest font-black text-slate-800 ${is3rdTrimester ? 'text-[8.5px]' : 'text-[10px]'}`}>AVEC COLLÈGE FAOUMMABA, VOLEZ VERS LE SUCCÈS !</p>
-              <p className={`italic font-normal text-slate-600 ${is3rdTrimester ? 'text-[7.5px]' : 'text-[8.5px]'} mt-0.5`}>Bulletin Informatisé. Aucun duplicata ne sera délivré.</p>
-            </div>
-          </div>
         </div>
       </div>
     </div>

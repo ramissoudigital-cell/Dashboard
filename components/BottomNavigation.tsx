@@ -5,17 +5,19 @@ import { motion, AnimatePresence } from 'framer-motion';
 interface BottomNavigationProps {
   activePage: string;
   onNavigate: (page: string) => void;
+  userRole?: string;
+  userLevel?: number;
 }
 
-export const BottomNavigation: React.FC<BottomNavigationProps> = ({ activePage, onNavigate }) => {
-  const [isHidden, setIsHidden] = useState(false);
+export const BottomNavigation: React.FC<BottomNavigationProps> = ({ activePage, onNavigate, userRole, userLevel }) => {
+  const [isEventHidden, setIsEventHidden] = useState(false);
 
   useEffect(() => {
     const handleModalState = (e: any) => {
-      setIsHidden(e.detail.isOpen);
+      setIsEventHidden(e.detail.isOpen);
     };
     const handleNavVisibility = (e: any) => {
-      setIsHidden(e.detail.isHidden);
+      setIsEventHidden(e.detail.isHidden);
     };
     
     window.addEventListener('modal-state-change', handleModalState);
@@ -27,13 +29,28 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({ activePage, 
     };
   }, []);
 
+  // Role normalization
+  const normalizedRole = userRole?.toLowerCase() || '';
+  const isStudent = normalizedRole === 'student' || normalizedRole === 'eleve' || normalizedRole === 'élève';
+  const isParent = normalizedRole === 'parent';
+  const isCashier = normalizedRole === 'cashier' || normalizedRole === 'caissier';
+  const isTeacher = normalizedRole === 'teacher' || normalizedRole === 'professeur';
+
+  // Dynamic Navigation Tabs config (matches Sidebar permissions)
   const navItems = [
     { id: 'dashboard', label: 'Accueil', icon: <LayoutDashboard size={20} /> },
-    { id: 'teachers', label: 'Professeurs', icon: <GraduationCap size={20} /> },
-    { id: 'students', label: 'Présences', icon: <ClipboardCheck size={20} /> },
-    { id: 'classes', label: 'Classes', icon: <BookOpen size={20} /> },
+    ...(userLevel && userLevel >= 1 ? [{ id: 'teachers', label: 'Professeurs', icon: <GraduationCap size={20} /> }] : []),
+    ...(userLevel && userLevel >= 2 && !isCashier ? [{ id: 'students', label: 'Présences', icon: <ClipboardCheck size={20} /> }] : []),
+    ...(userLevel && userLevel >= 1 ? [{ id: 'classes', label: 'Classes', icon: <BookOpen size={20} /> }] : []),
     { id: 'schedule', label: 'Planning', icon: <Calendar size={20} /> },
   ];
+
+  // Allowed tab IDs for this user
+  const allowedTabs = navItems.map(item => item.id);
+
+  // If the active page is not one of our primary bottom tabs, or if an event (modal/detail view) requires hiding, we hide it.
+  const isAlwaysHiddenPage = !allowedTabs.includes(activePage);
+  const isHidden = isAlwaysHiddenPage || isEventHidden;
 
   return (
     <div className="md:hidden print:hidden">
@@ -73,7 +90,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({ activePage, 
                 <motion.button 
                   layout
                   onClick={() => onNavigate(item.id)}
-                  className={`flex items-center justify-center hover:opacity-80 rounded-full h-[48px] transition-all duration-300 relative ${isActive ? "bg-[#0ea5e9] px-5 shadow-[0_8px_20px_rgba(14,165,233,0.7)] z-20 -translate-y-5" : "bg-white/90 backdrop-blur-2xl border border-white/20 px-0 w-[48px] z-10 shadow-[0_8px_16px_-4px_rgba(0,0,0,0.1)]"}`}
+                  className={`flex items-center justify-center hover:opacity-80 rounded-full h-[48px] transition-all duration-300 relative ${isActive ? "bg-[#BFDBFE] px-5 shadow-[0_8px_20px_rgba(191,219,254,0.7)] z-20 -translate-y-5" : "bg-white/90 backdrop-blur-2xl border border-white/20 px-0 w-[48px] z-10 shadow-[0_8px_16px_-4px_rgba(0,0,0,0.1)]"}`}
                   style={{ borderRadius: 24 }}
                 >
                   <motion.div layout className={`flex-shrink-0 relative z-10 ${isActive ? 'text-white' : 'text-gray-400'}`}>

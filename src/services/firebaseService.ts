@@ -23,6 +23,22 @@ import { db, auth } from '../lib/firebase';
 import { User, UserRole, Student, ClassItem, MediaDocument, Transaction } from '../../types';
 import { isSameClass } from '../utils/parentUtils';
 
+export function sanitizeForFirestore<T extends Record<string, any>>(data: T): T {
+  if (data === null || typeof data !== 'object') return data;
+  const cleanObj: Record<string, any> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (value === undefined) continue;
+    if (value !== null && typeof value === 'object' && !Array.isArray(value) && value.constructor?.name === 'Object') {
+      cleanObj[key] = sanitizeForFirestore(value);
+    } else if (Array.isArray(value)) {
+      cleanObj[key] = value.map(item => (typeof item === 'object' && item !== null && item.constructor?.name === 'Object' ? sanitizeForFirestore(item) : item));
+    } else {
+      cleanObj[key] = value;
+    }
+  }
+  return cleanObj as T;
+}
+
 export interface PreRegisteredUser {
   id: string;
   matricule?: string;
@@ -323,7 +339,7 @@ export const findPreRegisteredProfile = async (
           accessLevel: 3,
           subject: data.subject,
           assignedClasses: data.assignedClasses || [],
-          isAccountCreated: data.accountCreated || !!data.uid || data.status === 'Actif' || !!data.authUid
+          isAccountCreated: data.accountCreated === true || !!data.authUid || !!data.uid
         };
 
         if (isCandidateProfileMatch(queryKey, candidate)) {
@@ -386,7 +402,7 @@ export const findPreRegisteredProfile = async (
           accessLevel: 3,
           subject: t.subject,
           assignedClasses: t.assignedClasses || [],
-          isAccountCreated: !!t.authUid || t.accountCreated
+          isAccountCreated: t.accountCreated === true || !!t.authUid || !!t.uid
         };
 
         if (isCandidateProfileMatch(queryKey, candidate)) {
@@ -439,10 +455,10 @@ export const preRegisterUserByAdmin = async (preUserData: Omit<PreRegisteredUser
     isAccountCreated: false
   };
 
-  await setDoc(doc(db, 'preRegisteredUsers', docId), {
+  await setDoc(doc(db, 'preRegisteredUsers', docId), sanitizeForFirestore({
     ...fullPreUser,
     createdAt: serverTimestamp()
-  });
+  }));
 
   return fullPreUser;
 };
@@ -676,7 +692,7 @@ export const registerUserAccount = async (params: {
   const childrenToUse = preProfile?.children || params.children || (params.matricule ? [{ matricule: params.matricule, assignedClass: params.assignedClass || '6ème 1' }] : []);
   const childrenCountToUse = childrenToUse.length || params.childrenCount || 1;
 
-  const newUserProfile: User = {
+  const rawProfile: any = {
     id: authUid,
     name: name,
     role: role,
@@ -694,14 +710,19 @@ export const registerUserAccount = async (params: {
     subject: params.subject || preProfile?.subject || '',
     section: params.section || preProfile?.section || 'Secondaire',
     childrenCount: childrenCountToUse,
-    children: childrenToUse,
-    directorType: params.directorType || preProfile?.directorType
+    children: childrenToUse
   };
 
-  await setDoc(doc(db, 'users', authUid), {
+  if (params.directorType || preProfile?.directorType) {
+    rawProfile.directorType = params.directorType || preProfile?.directorType;
+  }
+
+  const newUserProfile: User = rawProfile as User;
+
+  await setDoc(doc(db, 'users', authUid), sanitizeForFirestore({
     ...newUserProfile,
     updatedAt: serverTimestamp()
-  });
+  }));
 
   // Step 5: Sync teacher profile to `teachers` collection & mark preRegisteredUsers doc as created
   if (role === 'teacher') {
@@ -724,7 +745,7 @@ export const registerUserAccount = async (params: {
       photo: params.photo || preProfile?.photo || `https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200`,
       createdAt: new Date().toISOString()
     };
-    await setDoc(doc(db, 'teachers', teacherId), teacherDoc, { merge: true }).catch(() => {});
+    await setDoc(doc(db, 'teachers', teacherId), sanitizeForFirestore(teacherDoc), { merge: true }).catch(() => {});
   }
 
   // Save to localStorage backup immediately for offline/instant availability
@@ -761,6 +782,24 @@ export const registerUserAccount = async (params: {
     if (inMem) {
       inMem.isAccountCreated = true;
       inMem.authUid = authUid;
+    }
+    
+    // 4. Mark local teachers DB if teacher
+    if (role === 'teacher' || role === 'educator') {
+      try {
+        const localTeachers = JSON.parse(localStorage.getItem('school_db_teachers') || '[]');
+        let updated = false;
+        const newLocalTeachers = localTeachers.map((t: any) => {
+          if (t.id === preProfile.id || (t.matricule && t.matricule === params.matricule) || (t.email && t.email === params.email)) {
+            updated = true;
+            return { ...t, accountCreated: true, uid: authUid, authUid: authUid, status: 'Actif' };
+          }
+          return t;
+        });
+        if (updated) {
+          localStorage.setItem('school_db_teachers', JSON.stringify(newLocalTeachers));
+        }
+      } catch (e) {}
     }
   }
 
@@ -982,10 +1021,10 @@ export const syncTeacherDataToUser = async (user: User): Promise<User> => {
 
       // Persist to users collection doc in Firestore so it remains saved
       if (user.id) {
-        setDoc(doc(db, 'users', user.id), {
+        setDoc(doc(db, 'users', user.id), sanitizeForFirestore({
           ...updatedUser,
           updatedAt: serverTimestamp()
-        }, { merge: true }).catch(() => {});
+        }), { merge: true }).catch(() => {});
       }
 
       const sessionStr = localStorage.getItem('school_user_session');
@@ -1129,6 +1168,19 @@ export const loginUserAccount = async (
   // Case: User account does NOT exist in Firebase Auth or Firestore
   const code = lastAuthErr?.code || '';
   if (code === 'auth/user-not-found' || code === 'auth/invalid-credential' || !accountCheck.exists) {
+    // Check if they are pre-registered
+    const preRegistered = await findPreRegisteredProfile({
+      matricule: identifier,
+      email: identifier,
+      phone: identifier,
+    });
+    
+    if (preRegistered && !preRegistered.isAccountCreated) {
+      const customErr = new Error("Votre profil a été enregistré par votre établissement, mais vous n'avez pas encore créé votre compte. Veuillez utiliser l'onglet Inscription pour créer votre compte.");
+      (customErr as any).code = "ACCOUNT_NOT_CREATED";
+      throw customErr;
+    }
+    
     const customErr = new Error("Aucun compte n'a été trouvé avec ces informations. Veuillez d'abord vous inscrire avant de vous connecter.");
     (customErr as any).code = "ACCOUNT_NOT_FOUND";
     throw customErr;

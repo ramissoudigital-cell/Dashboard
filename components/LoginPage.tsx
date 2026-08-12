@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Mail, Lock, EyeOff, ArrowRight, User, Users, Shield, GraduationCap, Coins, Crown, BookOpen, Hash, Calendar, FileCheck, Phone, ChevronDown, Camera, AlertCircle, Loader2, Trash2, Check } from 'lucide-react';
+import { Mail, Lock, EyeOff, ArrowRight, ArrowLeft, User, Users, Shield, GraduationCap, Coins, Crown, BookOpen, Hash, Calendar, FileCheck, Phone, ChevronDown, Camera, AlertCircle, Loader2, Trash2, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { User as UserType, UserRole } from '../types';
 import { registerUserAccount, loginUserAccount } from '../src/services/firebaseService';
@@ -412,7 +412,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                 return;
               }
             }
-          } else if (role === 'teacher') {
+          } else if (role === 'teacher' || role === 'educator') {
             if (!formData.phoneTeacher || !formData.email) {
               setAuthError("Le numéro de téléphone et l'adresse email sont obligatoires.");
               setIsLoading(false);
@@ -540,9 +540,21 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
           </div>
 
           <div className="max-w-[420px] mx-auto w-full flex-1 flex flex-col justify-center mt-6 md:mt-0">
-            <h1 className="text-[32px] md:text-[50px] font-medium tracking-tight leading-tight text-black mb-2.5 transition-all">
-              {isLogin ? "Bon retour" : "Créer un compte"}
-            </h1>
+            <div className="flex items-center gap-3 mb-2.5">
+              {!isLogin && (
+                <button
+                  type="button"
+                  onClick={() => { setIsLogin(true); setAuthError(""); setAuthErrorCode(null); }}
+                  className="w-10 h-10 rounded-full bg-black/5 hover:bg-black/10 flex items-center justify-center text-black/70 active:scale-95 transition-all shrink-0"
+                  title="Retour à la connexion"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+              )}
+              <h1 className="text-[32px] md:text-[50px] font-medium tracking-tight leading-tight text-black transition-all">
+                {isLogin ? "Bon retour" : "Créer un compte"}
+              </h1>
+            </div>
             <p className="text-[14px] md:text-[15px] text-black/60 leading-relaxed mb-6 transition-all">
               {isLogin ? (
                 <>Connectez-vous pour accéder à votre <br className="hidden md:block" /> espace numérique</>
@@ -1011,6 +1023,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                       <div className="relative">
                         <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Mail className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
                         <input required type="email" value={formData.email} onChange={e=>updateForm('email', e.target.value)} placeholder="Email Professionnel" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
+                      </div>
+
+                      <div className="relative">
+                        <div className="absolute left-[18px] top-1/2 -translate-y-1/2 text-black/40"><Phone className="w-[16px] h-[16px]" strokeWidth={1.5} /></div>
+                        <input required type="tel" value={formData.phoneTeacher} onChange={e=>updateForm('phoneTeacher', e.target.value)} placeholder="Téléphone Mobile (ex: +225 01 02 03 04 05)" className="w-full bg-transparent border border-black/10 rounded-[20px] py-[17px] pl-[46px] pr-4 text-[14px] text-black placeholder:text-black/50 focus:outline-none focus:border-black/30 transition-colors" />
                       </div>
 
                       <div className="relative">

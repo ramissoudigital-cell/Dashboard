@@ -368,7 +368,11 @@ const App: React.FC = () => {
             (currentUser.matricule && updatedTeacher.matricule && currentUser.matricule.toLowerCase() === updatedTeacher.matricule.toLowerCase()) ||
             (currentUser.email && updatedTeacher.email && currentUser.email.toLowerCase() === updatedTeacher.email.toLowerCase()) ||
             (currentUser.name && updatedTeacher.name && currentUser.name.toLowerCase() === updatedTeacher.name.toLowerCase()) ||
-            String(currentUser.id) === String(updatedTeacher.id);
+            String(currentUser.id) === String(updatedTeacher.id) ||
+            (currentUser.uid && updatedTeacher.uid && String(currentUser.uid) === String(updatedTeacher.uid)) ||
+            (currentUser.uid && updatedTeacher.authUid && String(currentUser.uid) === String(updatedTeacher.authUid)) ||
+            (currentUser.id && updatedTeacher.authUid && String(currentUser.id) === String(updatedTeacher.authUid)) ||
+            (currentUser.id && updatedTeacher.uid && String(currentUser.id) === String(updatedTeacher.uid));
 
           if (isSameUser) {
               const updatedUser: User = {
@@ -617,9 +621,12 @@ const App: React.FC = () => {
           }
       }
 
-      const isStudent = role === 'student';
-      const isParent = role === 'parent';
+      const normalizedRole = role?.toLowerCase() || '';
+      const isStudent = normalizedRole === 'student' || normalizedRole === 'eleve' || normalizedRole === 'élève';
+      const isParent = normalizedRole === 'parent';
       const isStudentOrParent = isStudent || isParent;
+      const isCashier = normalizedRole === 'cashier' || normalizedRole === 'caissier';
+      const isTeacher = normalizedRole === 'teacher' || normalizedRole === 'professeur';
 
       // Parents cannot access Conseil d'enseignement (CE), Responsables UP, or Chefs de classe
       if (isParent && ['conseil', 'responsables_up', 'chefs_de_classe'].includes(page)) {
@@ -631,7 +638,7 @@ const App: React.FC = () => {
       switch(page) {
           case 'dashboard': return level >= 1;
           case 'announcements': return level >= 1; // Available for all levels (Students, Parents, Teachers, Admin)
-          case 'students': return level >= 2; // Educator +
+          case 'students': return level >= 2 && !isCashier; // Educator + (but not cashier)
           case 'teachers': return level >= 1; // Level 1 (Élève/Parent) + Educator/Director
           case 'conseil': return level >= 1 && !isStudentOrParent; // Conseil d'enseignement (CE) not for students/parents
           case 'responsables_up': return level >= 1 && !isStudentOrParent; // Responsables UP de la zone not for students/parents
@@ -640,8 +647,8 @@ const App: React.FC = () => {
           case 'bureau_parents': return level >= 1; // Accessible à tous (élèves et parents inclus)
           case 'classes': return level >= 1; // Level 1 (Élève/Parent) + Educator/Director
           case 'schedule': return level >= 1; // Everyone (Students see theirs)
-          case 'communication': return level >= 2 && role !== 'teacher'; // Not for teacher
-          case 'registration': return level >= 2 && role !== 'teacher'; // Not for teacher
+          case 'communication': return level >= 2 && !isTeacher; // Not for teacher
+          case 'registration': return level >= 2 && !isTeacher; // Not for teacher
           case 'insights': return level >= 1; // Croissance / Situation scolarité for all
           case 'fiche_identification': return level >= 1;
           case 'settings': return true;
@@ -818,7 +825,7 @@ const App: React.FC = () => {
           )}
         </AnimatePresence>
 
-        <BottomNavigation activePage={activePage} onNavigate={handleNavigate} />
+        <BottomNavigation activePage={activePage} onNavigate={handleNavigate} userRole={currentUser.role} userLevel={currentUser.accessLevel} />
       </main>
     </div>
   );

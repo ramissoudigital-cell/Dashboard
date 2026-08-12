@@ -311,8 +311,16 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
     decisions: ''
   });
 
+  // User role check
+  const isTeacherUser = currentUser?.role === 'teacher' || currentUser?.role === 'professeur' || currentUser?.accessLevel === 3;
+  const isCashier = currentUser?.role === 'cashier';
+
   // Can user edit or add
-  const canEdit = !currentUser || currentUser?.role === 'director' || currentUser?.role === 'teacher' || (currentUser?.accessLevel ?? 0) >= 1;
+  const canEdit = (!currentUser || currentUser?.role === 'director' || currentUser?.role === 'admin' || currentUser?.role === 'educator' || currentUser?.role === 'teacher' || (currentUser?.accessLevel ?? 0) >= 1) && !isCashier;
+
+  // Permissions for managing subjects and appointing coordinators (restricted for teachers)
+  const canManageSubjects = canEdit && !isTeacherUser;
+  const canManageCoordonnateurs = canEdit && !isTeacherUser;
 
   // Orientations for current subject
   const currentOrientations = useMemo(() => {
@@ -451,7 +459,7 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3 self-stretch sm:self-auto overflow-x-auto no-scrollbar pb-0.5">
-          {canEdit && (
+          {canManageSubjects && (
             <button
               onClick={() => setShowAddSubjectModal(true)}
               className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-xs sm:text-sm transition-all shadow-md shadow-emerald-900/20 shrink-0 cursor-pointer"
@@ -540,7 +548,7 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
               );
             })}
 
-            {canEdit && (
+            {canManageSubjects && (
               <button
                 onClick={() => setShowAddSubjectModal(true)}
                 className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl font-extrabold text-xs sm:text-sm flex items-center gap-1.5 border border-dashed border-emerald-400 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-700 transition-all whitespace-nowrap shrink-0 active:scale-95 shadow-2xs cursor-pointer"
@@ -686,7 +694,7 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
               );
             })}
 
-            {canEdit && (
+            {canManageSubjects && (
               <div
                 onClick={() => setShowAddSubjectModal(true)}
                 className="bg-slate-50 border-2 border-dashed border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 rounded-3xl p-6 transition-all cursor-pointer group flex flex-col items-center justify-center text-center min-h-[220px] active:scale-[0.99]"
@@ -758,7 +766,7 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
                         <span className="text-[9px] sm:text-[10px] font-extrabold text-sky-600 uppercase tracking-wider">
                           Coordonnateur CE
                         </span>
-                        {canEdit && (
+                        {canManageCoordonnateurs && (
                           <button 
                             onClick={() => setShowCoordModal(true)}
                             className="text-[11px] font-bold text-slate-500 hover:text-sky-600 underline shrink-0"
@@ -778,7 +786,7 @@ export const ConseilEnseignementPage: React.FC<ConseilEnseignementPageProps> = (
                 ) : (
                   <div className="flex flex-col gap-2 w-full">
                     <span className="text-xs font-bold text-slate-500">Aucun coordonnateur désigné</span>
-                    {canEdit && (
+                    {canManageCoordonnateurs && (
                       <button 
                         onClick={() => setShowCoordModal(true)}
                         className="px-3 py-2 bg-sky-600 text-white rounded-xl font-bold text-xs hover:bg-sky-700 transition-colors w-fit active:scale-95"

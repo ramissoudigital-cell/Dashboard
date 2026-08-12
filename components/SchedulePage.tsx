@@ -239,9 +239,35 @@ export const saveClassSchedule = (classId: number | string, events: ScheduleEven
 };
 
 export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnly, restrictedClass, currentUser, onNavigate, teachers, onClose }) => {
+  const isTeacherUser = currentUser?.role === 'teacher' || currentUser?.role === 'professeur' || currentUser?.accessLevel === 3;
+  const isReadOnly = Boolean(readOnly || isTeacherUser || currentUser?.role === 'student' || currentUser?.role === 'parent' || currentUser?.accessLevel === 1);
   const allTeachers = (teachers && teachers.length > 0) ? teachers : mockTeachers;
   const displayedClasses = React.useMemo(() => {
       let classes = mockClasses;
+
+      if (currentUser?.role === 'student') {
+        const studentClassName = restrictedClass || currentUser.assignedClass || (allStudents?.find(s => s.studentId === currentUser.matricule || s.name?.toLowerCase() === currentUser.name?.toLowerCase())?.class);
+        if (studentClassName) {
+          const matched = classes.filter(c => isSameClass(studentClassName, c.name) || isSameClass(studentClassName, c.code));
+          if (matched.length > 0) return matched;
+
+          let sec: 'Primaire' | 'Général' | 'Technique' = 'Général';
+          const lower = studentClassName.toLowerCase();
+          if (lower.startsWith('cp') || lower.startsWith('ce') || lower.startsWith('cm')) sec = 'Primaire';
+          else if (lower.includes('g') || lower.includes('ab')) sec = 'Technique';
+
+          return [{
+            id: 7600,
+            name: studentClassName,
+            code: studentClassName,
+            students: 1,
+            time: '07:30 - 13:30',
+            color: 'bg-sky-100 text-sky-600',
+            section: sec
+          }];
+        }
+      }
+
       const isTeacher = currentUser?.role === 'teacher' || currentUser?.accessLevel === 3;
       if (isTeacher) {
           const assigned: string[] = [];
@@ -325,7 +351,7 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
           return classes.filter(c => c.section === 'Primaire');
       }
       return classes;
-  }, [currentUser]);
+  }, [currentUser, allStudents, restrictedClass]);
 
   const [selectedClass, setSelectedClass] = useState<ClassItem | null>(() => {
       if (restrictedClass) {
@@ -339,9 +365,13 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
           const found = displayedClasses.find(c => c.name === restrictedClass || String(c.id) === String(restrictedClass));
           if (found) {
               setSelectedClass(found);
+          } else if (displayedClasses.length > 0) {
+              setSelectedClass(displayedClasses[0]);
           }
+      } else if (currentUser?.role === 'student' && displayedClasses.length > 0) {
+          setSelectedClass(displayedClasses[0]);
       }
-  }, [restrictedClass, displayedClasses]);
+  }, [restrictedClass, displayedClasses, currentUser?.role]);
   const [timeSlots, setTimeSlots] = useState<string[]>(() => getStoredTimeSlots(selectedClass?.id, selectedClass?.name));
 
   useEffect(() => {
@@ -480,8 +510,9 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
 
   // Handlers
   const handleCellClick = (dayIndex: number, timeIndex: number) => {
+      if (isReadOnly) return;
       if (timeIndex === 3 || timeIndex === 7) return; // Cannot click on breaks
-      
+
       // Check if clicked on empty space (not occupied by existing event)
       const isOccupied = events.some(e => e.day === dayIndex && timeIndex >= e.start && timeIndex < e.start + e.duration);
       if (isOccupied) return; // Let the event click handler take over
@@ -501,6 +532,7 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
   };
 
   const handleEventClick = (e: React.MouseEvent, event: ScheduleEvent) => {
+      if (isReadOnly) return;
       e.stopPropagation();
 
       setEditingEventId(event.id);
@@ -1095,7 +1127,7 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
                 }}
                 events={events}
                 onEventClick={(evt) => {
-                     if (readOnly) return;
+                     if (isReadOnly) return;
                      setEditingEventId(evt.id);
                      setFormData({
                          day: evt.day,
@@ -1109,12 +1141,13 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
                      setIsModalOpen(true);
                 }}
                 onEmptySlotClick={(day, start) => {
+                    if (isReadOnly) return;
                     setEditingEventId(null);
                     const defaultSub = getSubjectsForClass(selectedClass ? selectedClass.name : ROOMS[0])[0];
                     setFormData({ day, start, duration: 1, title: defaultSub, room: selectedClass ? selectedClass.name : ROOMS[0], color: getSubjectColor(defaultSub) });
                     setIsModalOpen(true);
                 }}
-                readOnly={readOnly}
+                readOnly={isReadOnly}
                 classNameTitle={abbreviateClassName(selectedClass.name)}
                 currentUser={currentUser}
                 isEmbedded={false}
@@ -1160,7 +1193,7 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
                  <div>
                     <h1 className="text-xl md:text-2xl font-bold text-slate-900 md:text-gray-800">{abbreviateClassName(selectedClass.name)}</h1>
                     <p className="text-slate-600 md:text-gray-400 text-xs md:text-sm font-medium">
-                        {readOnly ? "Lecture Seule" : "Consultez ou modifiez le planning"}
+                        {isReadOnly ? "Lecture Seule" : "Consultez ou modifiez le planning"}
                     </p>
                  </div>
             </div>
@@ -1200,30 +1233,34 @@ export const SchedulePage: React.FC<SchedulePageProps> = ({ allStudents, readOnl
                   </button>
                 )}
 
-                <button 
-                    onClick={() => {
-                        setTempTimeSlots([...timeSlots]);
-                        setIsTimeSlotsModalOpen(true);
-                    }}
-                    title="Modifier les créneaux horaires manuellement"
-                    className="flex items-center gap-1.5 px-3 py-2 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-xl font-bold border border-sky-200 transition-all text-xs shrink-0 cursor-pointer active:scale-95 shadow-xs"
-                >
-                    <Clock size={14} className="text-sky-600" />
-                    <span>Créneaux Horaires</span>
-                </button>
+                {!isReadOnly && (
+                  <>
+                    <button 
+                        onClick={() => {
+                            setTempTimeSlots([...timeSlots]);
+                            setIsTimeSlotsModalOpen(true);
+                        }}
+                        title="Modifier les créneaux horaires manuellement"
+                        className="flex items-center gap-1.5 px-3 py-2 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-xl font-bold border border-sky-200 transition-all text-xs shrink-0 cursor-pointer active:scale-95 shadow-xs"
+                    >
+                        <Clock size={14} className="text-sky-600" />
+                        <span>Créneaux Horaires</span>
+                    </button>
 
-                <button 
-                    onClick={() => {
-                    setEditingEventId(null);
-                    const defaultSub = getSubjectsForClass(ROOMS[0])[0];
-                    setFormData({ day: 0, start: 0, duration: 1, title: defaultSub, room: ROOMS[0], color: getSubjectColor(defaultSub), customTime: '' });
-                        setIsModalOpen(true);
-                    }}
-                    className="flex items-center gap-2 bg-sky-600 text-white px-4 py-2 rounded-full font-bold hover:bg-sky-700 transition-colors shadow-md shadow-sky-100 text-sm shrink-0 active:scale-95 cursor-pointer"
-                >
-                    <Plus size={18} />
-                    <span>Ajouter Cours</span>
-                </button>
+                    <button 
+                        onClick={() => {
+                        setEditingEventId(null);
+                        const defaultSub = getSubjectsForClass(ROOMS[0])[0];
+                        setFormData({ day: 0, start: 0, duration: 1, title: defaultSub, room: ROOMS[0], color: getSubjectColor(defaultSub), customTime: '' });
+                            setIsModalOpen(true);
+                        }}
+                        className="flex items-center gap-2 bg-sky-600 text-white px-4 py-2 rounded-full font-bold hover:bg-sky-700 transition-colors shadow-md shadow-sky-100 text-sm shrink-0 active:scale-95 cursor-pointer"
+                    >
+                        <Plus size={18} />
+                        <span>Ajouter Cours</span>
+                    </button>
+                  </>
+                )}
             </div>
         </div>
       </div>

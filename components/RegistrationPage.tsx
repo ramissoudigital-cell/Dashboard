@@ -73,6 +73,20 @@ export const CLASSES_OPTIONS = [
             { label: "Terminale A2", value: "Terminale A2" },
             { label: "Terminale C", value: "Terminale C" }
         ]
+    },
+    {
+        label: "Technique (Professionnel)",
+        options: [
+            { label: "Seconde G1", value: "Seconde G1" },
+            { label: "Seconde G2", value: "Seconde G2" },
+            { label: "Seconde AB", value: "Seconde AB" },
+            { label: "Première G1", value: "Première G1" },
+            { label: "Première G2", value: "Première G2" },
+            { label: "Première AB", value: "Première AB" },
+            { label: "Terminale G1", value: "Terminale G1" },
+            { label: "Terminale G2", value: "Terminale G2" },
+            { label: "Terminale AB", value: "Terminale AB" }
+        ]
     }
 ];
 
@@ -108,7 +122,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
   const filteredClassesOptions = useMemo(() => {
     if (currentUser?.section === 'Primaire') {
       return CLASSES_OPTIONS.filter(group => group.label === 'Primaire');
-    } else if (currentUser?.section === 'Secondaire') {
+    } else if (currentUser?.section === 'Secondaire' || currentUser?.section === 'Technique') {
       return CLASSES_OPTIONS.filter(group => group.label !== 'Primaire');
     }
     return CLASSES_OPTIONS;
@@ -238,8 +252,10 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: true } }));
+    window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: true } }));
     return () => {
       window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: false } }));
+      window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: false } }));
     };
   }, []);
 
@@ -476,9 +492,18 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
 
       {/* Desktop Header */}
       <div className="hidden md:flex justify-between items-center mt-5 mb-8 px-8 shrink-0">
-        <div>
-           <h1 className="text-white text-[28px] font-bold tracking-tight">Inscriptions</h1>
-           <p className="text-white/70 text-sm mt-1">Ajouter de nouveaux membres à l'établissement</p>
+        <div className="flex items-center gap-4">
+          <button 
+            onClick={() => onNavigate ? onNavigate('dashboard') : window.history.back()}
+            className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-white hover:bg-white/30 active:scale-95 transition-all shadow-sm group"
+            title="Retour au tableau de bord"
+          >
+            <ArrowLeft size={22} className="group-hover:-translate-x-0.5 transition-transform" />
+          </button>
+          <div>
+            <h1 className="text-white text-[28px] font-bold tracking-tight">Inscriptions</h1>
+            <p className="text-white/70 text-sm mt-1">Ajouter de nouveaux membres à l'établissement</p>
+          </div>
         </div>
         
         {/* Toggle Switch */}
@@ -936,7 +961,13 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
                 </div>
 
                 <div className="pt-4 flex justify-end gap-4">
-                     <button type="button" className="px-6 py-3 rounded-xl font-bold text-gray-500 hover:bg-gray-100 transition-colors">Annuler</button>
+                     <button 
+                       type="button" 
+                       onClick={() => onNavigate ? onNavigate('dashboard') : window.history.back()}
+                       className="px-6 py-3 rounded-xl font-bold text-gray-500 hover:bg-gray-100 transition-colors"
+                     >
+                       Annuler
+                     </button>
                      <button type="submit" className="px-8 py-3 rounded-xl font-bold text-white bg-sky-600 shadow-lg shadow-sky-200 hover:bg-sky-700 transition-all flex items-center gap-2">
                         <CheckCircle size={18} />
                         Enregistrer {activeTab === 'student' ? "l'élève" : 'le professeur'}
@@ -949,8 +980,13 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({ onAddStudent
         {/* Preview Column */}
         <div className="col-span-12 lg:col-span-4 flex flex-col gap-6">
             <div 
-                className="bg-gradient-to-br from-sky-600 to-orange-500 rounded-[2.5rem] p-8 text-white shadow-xl relative overflow-hidden"
-                style={{ marginTop: '0px', marginLeft: '-8px', marginRight: '21px' }}
+                className="rounded-[2.5rem] p-8 text-white shadow-xl relative overflow-hidden"
+                style={{ 
+                    marginTop: '0px', 
+                    marginLeft: '-8px', 
+                    marginRight: '21px',
+                    background: 'linear-gradient(to bottom right, #0284c7, #f97316)'
+                }}
             >
                 <div className="absolute top-0 right-0 w-32 h-32 bg-white opacity-10 rounded-full -mr-16 -mt-16 blur-xl"></div>
                 <div className="absolute bottom-0 left-0 w-24 h-24 bg-purple-500 opacity-20 rounded-full -ml-12 -mb-12 blur-xl"></div>

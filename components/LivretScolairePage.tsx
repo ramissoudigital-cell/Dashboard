@@ -28,6 +28,7 @@ interface DisciplineItem {
   teacher: string;
   appreciation: string;
   isBilan?: boolean;
+  inactive?: boolean;
 }
 
 export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
@@ -38,26 +39,27 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
   // Master classes list (combining mockClasses with any custom class in allStudents)
   const allClassesList = useMemo(() => {
     const list: ClassItem[] = [...mockClasses];
-    const existingNames = new Set(list.map(c => c.name));
 
     allStudents.forEach(s => {
-      if (s.class && !existingNames.has(s.class)) {
-        existingNames.add(s.class);
-        let sec: 'Primaire' | 'Général' | 'Technique' = 'Général';
-        if (s.class.startsWith('CP') || s.class.startsWith('CE') || s.class.startsWith('CM')) {
-          sec = 'Primaire';
-        } else if (s.class.includes('G') || s.class.includes('AB')) {
-          sec = 'Technique';
+      if (s.class) {
+        const matchesExisting = list.some(c => isSameClass(s.class, c.name) || isSameClass(s.class, c.code));
+        if (!matchesExisting) {
+          let sec: 'Primaire' | 'Général' | 'Technique' = 'Général';
+          if (s.class.startsWith('CP') || s.class.startsWith('CE') || s.class.startsWith('CM')) {
+            sec = 'Primaire';
+          } else if (s.class.includes('G') || s.class.includes('AB')) {
+            sec = 'Technique';
+          }
+          list.push({
+            id: Date.now() + Math.random(),
+            name: s.class,
+            code: s.class,
+            students: 0,
+            time: '07:30 - 13:30',
+            color: 'bg-blue-100 text-blue-600',
+            section: sec
+          });
         }
-        list.push({
-          id: Date.now() + Math.random(),
-          name: s.class,
-          code: s.class,
-          students: 0,
-          time: '07:30 - 13:30',
-          color: 'bg-blue-100 text-blue-600',
-          section: sec
-        });
       }
     });
 
@@ -274,7 +276,26 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
   const [stampMode, setStampMode] = useState<'blank' | 'digital'>('blank');
 
   // Initial Default Disciplines Data - Empty for admin input
-  const defaultDisciplines: DisciplineItem[] = [
+  const defaultDisciplines: DisciplineItem[] = isTech ? [
+    { id: '1', category: 'LETTRES', name: 'Français', coef: 4, t1: null, t2: null, t3: null, teacher: '', appreciation: '' },
+    { id: '2', category: 'LETTRES', name: 'Anglais', coef: 2, t1: null, t2: null, t3: null, teacher: '', appreciation: '' },
+    { id: '3', category: 'LETTRES', name: 'Allemand', coef: 2, t1: null, t2: null, t3: null, teacher: '', appreciation: '' },
+    { id: '4', category: 'LETTRES', name: 'Espagnol', coef: 1, t1: null, t2: null, t3: null, teacher: '', appreciation: '' },
+    { id: '5', category: 'LETTRES', name: 'Histoire-Géographie', coef: 2, t1: null, t2: null, t3: null, teacher: '', appreciation: '' },
+    { id: '6', category: 'LETTRES', name: 'Expression Professionnelle', coef: 1, t1: null, t2: null, t3: null, teacher: '', appreciation: '' },
+
+    { id: '7', category: 'SCIENCES', name: 'Mathématiques', coef: 2, t1: null, t2: null, t3: null, teacher: '', appreciation: '' },
+    { id: '8', category: 'SCIENCES', name: 'Sciences de la Vie et de la Terre', coef: 2, t1: null, t2: null, t3: null, teacher: '', appreciation: '' },
+
+    { id: '9', category: 'AUTRES', name: 'Droit', coef: 2, t1: null, t2: null, t3: null, teacher: '', appreciation: '' },
+    { id: '10', category: 'AUTRES', name: 'Économie Générale', coef: 1, t1: null, t2: null, t3: null, teacher: '', appreciation: '' },
+    { id: '11', category: 'AUTRES', name: 'Technique Administrative et Commerciale', coef: 2, t1: null, t2: null, t3: null, teacher: '', appreciation: '' },
+    { id: '12', category: 'AUTRES', name: 'Outils de communication', coef: 2, t1: null, t2: null, t3: null, teacher: '', appreciation: '' },
+    { id: '13', category: 'AUTRES', name: 'Sténographie', coef: 2, t1: null, t2: null, t3: null, teacher: '', appreciation: '' },
+    { id: '14', category: 'AUTRES', name: 'Informatique', coef: 2, t1: null, t2: null, t3: null, teacher: '', appreciation: '' },
+    { id: '15', category: 'AUTRES', name: 'Éducation Physique et Sportive', coef: 1, t1: null, t2: null, t3: null, teacher: '', appreciation: '' },
+    { id: '16', category: 'AUTRES', name: 'Conduite', coef: 1, t1: null, t2: null, t3: null, teacher: '', appreciation: '' },
+  ] : [
     { id: '1', category: 'LETTRES', name: 'Composition Française', coef: 3, t1: null, t2: null, t3: null, teacher: '', appreciation: '' },
     { id: '2', category: 'LETTRES', name: 'Orthographe-Grammaire', coef: 3, t1: null, t2: null, t3: null, teacher: '', appreciation: '' },
     { id: '3', category: 'LETTRES', name: 'Expression Orale', coef: 1, t1: null, t2: null, t3: null, teacher: '', appreciation: '' },
@@ -396,11 +417,40 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
     return val.toFixed(2).replace('.', ',');
   };
 
+  const activeDisciplines = useMemo(() => {
+    let list = [...disciplines];
+    if (isTech) {
+      const allemand = list.find(d => d.name.toLowerCase().includes("allemand"));
+      const espagnol = list.find(d => d.name.toLowerCase().includes("espagnol"));
+      if (allemand && espagnol) {
+        const hasAllemand = (allemand.t1 !== null && allemand.t1 !== undefined && !isNaN(allemand.t1)) ||
+                            (allemand.t2 !== null && allemand.t2 !== undefined && !isNaN(allemand.t2)) ||
+                            (allemand.t3 !== null && allemand.t3 !== undefined && !isNaN(allemand.t3));
+        const hasEspagnol = (espagnol.t1 !== null && espagnol.t1 !== undefined && !isNaN(espagnol.t1)) ||
+                            (espagnol.t2 !== null && espagnol.t2 !== undefined && !isNaN(espagnol.t2)) ||
+                            (espagnol.t3 !== null && espagnol.t3 !== undefined && !isNaN(espagnol.t3));
+        
+        list = list.map(d => {
+          if (hasAllemand && !hasEspagnol && d.name.toLowerCase().includes("espagnol")) {
+            return { ...d, inactive: true };
+          } else if (hasEspagnol && !hasAllemand && d.name.toLowerCase().includes("allemand")) {
+            return { ...d, inactive: true };
+          } else if (hasAllemand && hasEspagnol && d.name.toLowerCase().includes("allemand")) {
+            return { ...d, inactive: true };
+          }
+          return d;
+        });
+      }
+    }
+    return list;
+  }, [disciplines, isTech]);
+
   // Calculate Trimester Averages
   const calculateTrimAverage = (trimKey: 't1' | 't2' | 't3') => {
     let totalScore = 0;
     let totalCoef = 0;
-    disciplines.forEach(d => {
+    activeDisciplines.forEach(d => {
+      if (d.inactive) return;
       const mark = d[trimKey];
       if (mark !== null && mark !== undefined && !isNaN(mark)) {
         totalScore += mark * d.coef;
@@ -418,7 +468,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
       }
     }
     return calculateTrimAverage('t1');
-  }, [selectedStudentForLivret, disciplines, isDisciplinesEdited]);
+  }, [selectedStudentForLivret, activeDisciplines, isDisciplinesEdited]);
 
   const trim2Avg = useMemo(() => {
     if (!isDisciplinesEdited && selectedStudentForLivret) {
@@ -428,7 +478,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
       }
     }
     return calculateTrimAverage('t2');
-  }, [selectedStudentForLivret, disciplines, isDisciplinesEdited]);
+  }, [selectedStudentForLivret, activeDisciplines, isDisciplinesEdited]);
 
   const trim3Avg = useMemo(() => {
     if (!isDisciplinesEdited && selectedStudentForLivret) {
@@ -438,7 +488,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
       }
     }
     return calculateTrimAverage('t3');
-  }, [selectedStudentForLivret, disciplines, isDisciplinesEdited]);
+  }, [selectedStudentForLivret, activeDisciplines, isDisciplinesEdited]);
 
   const annualAvg = useMemo(() => {
     return calculateAnnualAverage(
@@ -449,12 +499,12 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
     ) || 0;
   }, [trim1Avg, trim2Avg, trim3Avg, isTech]);
 
-  // Category Bilans
   const getCategoryBilan = (cat: 'LETTRES' | 'SCIENCES') => {
-    const items = disciplines.filter(d => d.category === cat);
+    const items = activeDisciplines.filter(d => d.category === cat);
     const getBilanTrim = (trimKey: 't1' | 't2' | 't3') => {
       let score = 0, coef = 0;
       items.forEach(d => {
+        if (d.inactive) return;
         const val = d[trimKey];
         if (val !== null && val !== undefined && !isNaN(val)) {
           score += val * d.coef;
@@ -470,8 +520,8 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
     };
   };
 
-  const lettresBilan = useMemo(() => getCategoryBilan('LETTRES'), [disciplines]);
-  const sciencesBilan = useMemo(() => getCategoryBilan('SCIENCES'), [disciplines]);
+  const lettresBilan = useMemo(() => getCategoryBilan('LETTRES'), [activeDisciplines]);
+  const sciencesBilan = useMemo(() => getCategoryBilan('SCIENCES'), [activeDisciplines]);
 
   // View state inside Livret document: 'preview' vs 'edit'
   const [activeView, setActiveView] = useState<'preview' | 'edit'>('preview');
@@ -957,7 +1007,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
 
               {/* Action buttons strictly on the same line */}
               <div className="flex items-center gap-3 shrink-0 flex-nowrap">
-                {!(currentUser?.role === 'student' || currentUser?.accessLevel === 1) && (
+                {!(currentUser?.role === 'student' || currentUser?.role === 'parent' || currentUser?.role === 'teacher' || currentUser?.role === 'professeur' || currentUser?.accessLevel === 1 || currentUser?.accessLevel === 3) && (
                   <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
                     <button
                       onClick={() => setActiveView('preview')}
@@ -998,7 +1048,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
           </div>
 
           {/* EDITING FORM PANEL (Shown when activeView === 'edit') */}
-          {activeView === 'edit' && (
+          {activeView === 'edit' && !(currentUser?.role === 'student' || currentUser?.role === 'parent' || currentUser?.role === 'teacher' || currentUser?.role === 'professeur' || currentUser?.accessLevel === 1 || currentUser?.accessLevel === 3) && (
             <div className="no-print bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
               <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                 <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
@@ -1145,8 +1195,8 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
-                      {disciplines.map(item => (
-                        <tr key={item.id} className="hover:bg-slate-50">
+                      {activeDisciplines.map(item => (
+                        <tr key={item.id} className={`hover:bg-slate-50 ${item.inactive ? "opacity-40 grayscale bg-slate-100 pointer-events-none select-none" : ""}`}>
                           <td className="p-2 border-r border-slate-200 font-semibold">{item.name}</td>
                           <td className="p-2 border-r border-slate-200 text-center">
                             <input
@@ -1428,7 +1478,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                     </thead>
                     <tbody className="divide-y divide-slate-800">
                       {/* LETTRES Category */}
-                      {disciplines.filter(d => d.category === 'LETTRES').map((item) => {
+                      {activeDisciplines.filter(d => d.category === 'LETTRES').map((item) => {
                         const coef = item.coef || 1;
                         const moy1 = item.t1;
                         const moy2 = item.t2;
@@ -1448,7 +1498,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                         const rankAnn = moyAnn !== null ? getSubjectRankInClass(studsInClass, studId, 'annuel', item.name) : '';
 
                         return (
-                          <tr key={item.id} className="hover:bg-slate-50 text-[9px]">
+                          <tr key={item.id} className={`hover:bg-slate-50 text-[9px] ${item.inactive ? "opacity-40 grayscale pointer-events-none" : ""}`}>
                             <td className="border border-slate-900 px-2 py-0.5 text-left font-semibold text-slate-900">{item.name}</td>
                             <td className="border border-slate-900 px-1 py-0.5 font-bold">{fmt(moy1)}</td>
                             <td className="border border-slate-900 px-1 py-0.5 text-slate-600 font-mono">{moy1 !== null ? coef : ''}</td>
@@ -1491,7 +1541,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                       </tr>
 
                       {/* SCIENCES Category */}
-                      {disciplines.filter(d => d.category === 'SCIENCES').map((item) => {
+                      {activeDisciplines.filter(d => d.category === 'SCIENCES').map((item) => {
                         const coef = item.coef || 1;
                         const moy1 = item.t1;
                         const moy2 = item.t2;
@@ -1511,7 +1561,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                         const rankAnn = moyAnn !== null ? getSubjectRankInClass(studsInClass, studId, 'annuel', item.name) : '';
 
                         return (
-                          <tr key={item.id} className="hover:bg-slate-50 text-[9px]">
+                          <tr key={item.id} className={`hover:bg-slate-50 text-[9px] ${item.inactive ? "opacity-40 grayscale pointer-events-none" : ""}`}>
                             <td className="border border-slate-900 px-2 py-0.5 text-left font-semibold text-slate-900">{item.name}</td>
                             <td className="border border-slate-900 px-1 py-0.5 font-bold">{fmt(moy1)}</td>
                             <td className="border border-slate-900 px-1 py-0.5 text-slate-600 font-mono">{moy1 !== null ? coef : ''}</td>
@@ -1554,7 +1604,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                       </tr>
 
                       {/* AUTRES Category */}
-                      {disciplines.filter(d => d.category === 'AUTRES').map((item) => {
+                      {activeDisciplines.filter(d => d.category === 'AUTRES').map((item) => {
                         const coef = item.coef || 1;
                         const moy1 = item.t1;
                         const moy2 = item.t2;
@@ -1574,7 +1624,7 @@ export const LivretScolairePage: React.FC<LivretScolairePageProps> = ({
                         const rankAnn = moyAnn !== null ? getSubjectRankInClass(studsInClass, studId, 'annuel', item.name) : '';
 
                         return (
-                          <tr key={item.id} className="hover:bg-slate-50 text-[9px]">
+                          <tr key={item.id} className={`hover:bg-slate-50 text-[9px] ${item.inactive ? "opacity-40 grayscale pointer-events-none" : ""}`}>
                             <td className="border border-slate-900 px-2 py-0.5 text-left font-semibold text-slate-900">{item.name}</td>
                             <td className="border border-slate-900 px-1 py-0.5 font-bold">{fmt(moy1)}</td>
                             <td className="border border-slate-900 px-1 py-0.5 text-slate-600 font-mono">{moy1 !== null ? coef : ''}</td>

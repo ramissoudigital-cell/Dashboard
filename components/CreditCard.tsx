@@ -9,9 +9,20 @@ interface CreditCardProps {
   onPhotoChange?: (newPhotoUrl: string) => void;
   readOnly?: boolean;
   onNavigate?: (page: string) => void;
+  currentUser?: any;
+  hideTuitionCard?: boolean;
 }
 
-export const CreditCard: React.FC<CreditCardProps> = ({ student, onEdit, onDelete, onPhotoChange, readOnly = false, onNavigate }) => {
+export const CreditCard: React.FC<CreditCardProps> = ({ 
+  student, 
+  onEdit, 
+  onDelete, 
+  onPhotoChange, 
+  readOnly = false, 
+  onNavigate,
+  currentUser,
+  hideTuitionCard
+}) => {
   return (
     <StudentCardSlider
       student={student}
@@ -20,6 +31,8 @@ export const CreditCard: React.FC<CreditCardProps> = ({ student, onEdit, onDelet
       onPhotoChange={onPhotoChange}
       readOnly={readOnly}
       onNavigate={onNavigate}
+      currentUser={currentUser}
+      hideTuitionCard={hideTuitionCard}
     />
   );
 };

@@ -62,6 +62,8 @@ export interface Announcement {
   isUrgent?: boolean;
   isPinned?: boolean;
   author: string;
+  authorId?: string;
+  authorEmail?: string;
   createdAt: string;
   notes?: string;
   likesCount?: number;
@@ -526,6 +528,24 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
     currentUser.role === 'admin'
   ) : true;
 
+  const isTeacherRole = currentUser?.role === 'teacher' || currentUser?.role === 'professeur' || currentUser?.accessLevel === 3;
+
+  const isAnnouncementAuthor = (ann: Announcement) => {
+    if (!currentUser) return false;
+    if (ann.authorId && String(ann.authorId) === String(currentUser.id)) return true;
+    if (ann.authorEmail && currentUser.email && ann.authorEmail.toLowerCase() === currentUser.email.toLowerCase()) return true;
+    if (ann.author && currentUser.name && ann.author.trim().toLowerCase() === currentUser.name.trim().toLowerCase()) return true;
+    return false;
+  };
+
+  const canEditOrDeleteAnnouncement = (ann: Announcement) => {
+    if (!canManage) return false;
+    if (isTeacherRole) {
+      return isAnnouncementAuthor(ann);
+    }
+    return true;
+  };
+
   const toggleBookmark = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     setBookmarkedIds(prev => 
@@ -564,6 +584,10 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
 
   const handleOpenEdit = (ann: Announcement, e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!canEditOrDeleteAnnouncement(ann)) {
+      alert("Accès refusé : Vous ne pouvez modifier que les publications dont vous êtes l'auteur.");
+      return;
+    }
     setEditingAnnouncement(ann);
     setFormData({
       title: ann.title,
@@ -582,6 +606,10 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
 
   const handleDelete = (ann: Announcement, e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!canEditOrDeleteAnnouncement(ann)) {
+      alert("Accès refusé : Vous ne pouvez supprimer que les publications dont vous êtes l'auteur.");
+      return;
+    }
     setAnnouncementToDelete(ann);
   };
 
@@ -630,6 +658,8 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
         isUrgent: formData.isUrgent,
         isPinned: formData.isPinned,
         author: currentUser?.name || 'Administration',
+        authorId: currentUser?.id ? String(currentUser.id) : undefined,
+        authorEmail: currentUser?.email ? String(currentUser.email) : undefined,
         createdAt: new Date().toISOString().split('T')[0],
         likesCount: 0
       };
@@ -1091,7 +1121,7 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
                               <Bookmark size={18} className={isBookmarked ? 'fill-amber-500' : ''} />
                             </button>
 
-                            {canManage && (
+                            {canEditOrDeleteAnnouncement(ann) && (
                               <>
                                 <button
                                   onClick={(e) => handleOpenEdit(ann, e)}
@@ -1207,16 +1237,16 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
           <div className="space-y-6">
 
             {/* Banner info */}
-            <div className="bg-gradient-to-r from-emerald-600 to-teal-700 text-white rounded-3xl p-5 md:p-6 shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-              <div>
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-white/20 text-white font-extrabold text-xs mb-2 backdrop-blur-sm">
-                  <Sparkles size={14} />
+            <div className="bg-[#048567] text-white rounded-[28px] p-6 md:p-8 shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden">
+              <div className="relative z-10">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 text-white font-bold text-xs mb-3 backdrop-blur-md border border-white/20">
+                  <Sparkles size={14} className="text-white" />
                   <span>Jours de Devoirs & Évaluations Officiels</span>
                 </div>
-                <h2 className="text-xl md:text-2xl font-black tracking-tight">
+                <h2 className="text-2xl md:text-3xl font-black tracking-tight text-white">
                   Organisation des Devoirs par Filière & Période
                 </h2>
-                <p className="text-white/90 text-xs md:text-sm mt-1 max-w-2xl">
+                <p className="text-white/95 text-xs md:text-sm mt-2 max-w-3xl leading-relaxed">
                   Les classes de l'<strong>Enseignement Général</strong> sont organisées en <strong>3 Trimestres (T1, T2, T3)</strong>. 
                   Les classes de l'<strong>Enseignement Technique & Professionnel</strong> sont organisées en <strong>2 Semestres (S1, S2)</strong>.
                 </p>
@@ -1225,9 +1255,9 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
               {canManage && (
                 <button
                   onClick={handleOpenAddDuty}
-                  className="shrink-0 flex items-center gap-2 bg-white text-emerald-800 hover:bg-emerald-50 px-4 py-2.5 rounded-xl font-bold text-xs md:text-sm shadow-md transition-all"
+                  className="relative z-10 shrink-0 flex items-center gap-2 bg-white text-[#048567] hover:bg-emerald-50 px-5 py-3 rounded-2xl font-extrabold text-xs md:text-sm shadow-md transition-all active:scale-95 cursor-pointer"
                 >
-                  <Plus size={18} />
+                  <Plus size={18} strokeWidth={2.5} />
                   <span>Ajouter un Devoir</span>
                 </button>
               )}

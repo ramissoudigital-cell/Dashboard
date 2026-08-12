@@ -92,6 +92,76 @@ export const PrintableLivret: React.FC<PrintableLivretProps> = ({
   if (!isOpen || !student) return null;
 
   const handlePrint = () => {
+    const printElement = document.getElementById('printable-livret-area');
+    
+    try {
+      const win = window.open('', '_blank');
+      if (win && printElement) {
+        win.document.write(`
+          <!DOCTYPE html>
+          <html lang="fr">
+            <head>
+              <meta charset="utf-8">
+              <base href="${window.location.origin}/">
+              <title>Livret Scolaire - ${student.name}</title>
+              <script src="https://cdn.tailwindcss.com"></script>
+              <style>
+                @media print {
+                  @page { size: A4 landscape; margin: 4mm; }
+                  .no-print { display: none !important; }
+                  body { margin: 0 !important; padding: 0 !important; background: white !important; }
+                  #printable-livret-area {
+                    width: 100% !important;
+                    max-width: 100% !important;
+                    margin: 0 auto !important;
+                    padding: 2mm 3mm !important;
+                    box-sizing: border-box !important;
+                    zoom: 0.94 !important;
+                    font-size: 9.5px !important;
+                  }
+                }
+                body { 
+                  background-color: #f8fafc !important; 
+                  color: black !important; 
+                  font-family: system-ui, -apple-system, sans-serif; 
+                  padding: 16px; 
+                  margin: 0;
+                }
+              </style>
+            </head>
+            <body>
+              <div class="no-print" style="margin-bottom: 16px; padding: 12px 16px; background-color: #1e40af; color: white; display: flex; justify-content: space-between; align-items: center; border-radius: 12px; font-family: sans-serif;">
+                <div>
+                  <strong style="font-size: 14px;">Impression Livret Scolaire</strong>
+                  <p style="font-size: 12px; margin: 2px 0 0 0; color: #93c5fd;">${student.name} - Classe: ${student.class}</p>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                  <button onclick="window.print()" style="padding: 8px 16px; background-color: #2563eb; color: white; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; font-size: 13px;">
+                    Imprimer ce document
+                  </button>
+                  <button onclick="window.close()" style="padding: 8px 12px; background-color: #1e3a8a; color: white; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; font-size: 13px;">
+                    Fermer
+                  </button>
+                </div>
+              </div>
+              <div style="display: flex; justify-content: center;">
+                ${printElement.outerHTML}
+              </div>
+              <script>
+                setTimeout(function() {
+                  window.print();
+                }, 500);
+              </script>
+            </body>
+          </html>
+        `);
+        win.document.close();
+        return;
+      }
+    } catch (e) {
+      console.warn("window.open print failed, falling back to direct window.print()", e);
+    }
+
     try {
       window.print();
     } catch (err) {

@@ -174,9 +174,54 @@ const coefsTD: Record<string, number> = {
   'Informatique': 0
 };
 
+const coefsTech: Record<string, number> = {
+  'Application Bureautique': 4,
+  'Droit': 2,
+  'Économie Générale': 1,
+  'Economie Générale': 1,
+  'Technique Administrative et Commerciale': 2,
+  'Outils de communication': 2,
+  'Expression Professionnelle': 1,
+  'Sténographie': 2,
+  'Informatique': 2,
+  'Français': 4,
+  'Anglais': 2,
+  'Histoire-Géographie': 2,
+  'Histoire-Geo': 2,
+  'Allemand': 2,
+  'Espagnol': 1,
+  'Mathématiques': 2,
+  'Physique-Chimie': 2,
+  'SVT': 2,
+  'Sciences de la Vie et de la Terre': 2,
+  'Éducation Physique et Sportive': 1,
+  'EPS': 1,
+  'E.P.S.': 1,
+  'Conduite': 1
+};
+
 export const getSubjectCoef = (studentClass: string | undefined, subjectName: string) => {
       if (!subjectName) return 1;
       const sName = subjectName.toLowerCase();
+
+      if (sName.includes('bilan')) return 0;
+
+      const isTechClass = Boolean(studentClass && (
+        studentClass.match(/(G1|G2|G3|AB|F1|F2|F3|F4|F7|STT|STI|BEP|CAP|BT|BP|Technique|Professionnel|Tertiaire|Industriel)/i)
+      ));
+
+      if (isTechClass) {
+        if (coefsTech[subjectName] !== undefined) return coefsTech[subjectName];
+        if (sName.includes('droit')) return 2;
+        if (sName.includes('écono') || sName.includes('econo')) return 1;
+        if (sName.includes('technique admin') || sName.includes('tac')) return 2;
+        if (sName.includes('outils')) return 2;
+        if (sName.includes('expression pro')) return 1;
+        if (sName.includes('sténo') || sName.includes('steno')) return 2;
+        if (sName.includes('informatique')) return 2;
+        return 2;
+      }
+
       if (sName.includes('informatique')) return 0;
       
       if (!studentClass) {
@@ -203,9 +248,30 @@ export const isSubjectMatch = (tSub?: string, sSub?: string) => {
     if (!tSub || !sSub) return true;
     const t = tSub.toLowerCase().trim();
     const s = sSub.toLowerCase().trim();
+    
+    // Prevent "Physique-Chimie" from matching "Education Physique et Sportive"
+    const isT_EPS = t.includes('éducation physique') || t.includes('education physique') || t === 'eps';
+    const isS_EPS = s.includes('éducation physique') || s.includes('education physique') || s === 'eps';
+    const isT_PC = t.includes('physique-chimie') || t === 'pc' || t === 'physique' || t === 'chimie';
+    const isS_PC = s.includes('physique-chimie') || s === 'pc' || s === 'physique' || s === 'chimie';
+
+    if ((isT_EPS && isS_PC) || (isT_PC && isS_EPS)) {
+      return false;
+    }
+
+    const isT_All = t.includes('allemand');
+    const isS_All = s.includes('allemand');
+    const isT_Esp = t.includes('espagnol');
+    const isS_Esp = s.includes('espagnol');
+
+    if ((isT_All && isS_Esp) || (isT_Esp && isS_All)) {
+      return false;
+    }
+
     if (t === s || t.includes(s) || s.includes(t)) return true;
     if (t.includes('math') && s.includes('math')) return true;
-    if (t.includes('physique') && s.includes('physique')) return true;
+    if (isT_PC && isS_PC) return true;
+    
     const parts = t.split(',').map(p => p.trim());
     return parts.some(p => p && (p === s || p.includes(s) || s.includes(p)));
   };
@@ -227,23 +293,29 @@ export const TransactionList: React.FC<TransactionListProps> = ({ subjects, onSe
         <div className="flex flex-col gap-3 pr-2">
             {safeSubjects.map((subject, index) => {
                 const isRestricted = isTeacher && teacherSubject && !isSubjectMatch(teacherSubject, subject.name);
+                const isInactive = Boolean(subject.inactive);
+                const isDisabled = isRestricted || isInactive;
                 const subjCoef = getSubjectCoef(studentClass, subject.name);
                 return (
                 <div 
                     key={index} 
-                    onClick={() => !isRestricted && onSelectSubject(subject)}
-                    className={`flex items-center justify-between p-3 rounded-2xl transition-all ${isRestricted ? 'opacity-50 cursor-not-allowed bg-gray-50' : 'cursor-pointer group hover:bg-white bg-gray-50/50 border border-transparent hover:border-sky-100 hover:shadow-sm'}`}
+                    onClick={() => !isDisabled && onSelectSubject(subject)}
+                    className={`flex items-center justify-between p-3 rounded-2xl transition-all ${isDisabled ? 'opacity-50 cursor-not-allowed bg-gray-100/70 border border-slate-200' : 'cursor-pointer group hover:bg-white bg-gray-50/50 border border-transparent hover:border-sky-100 hover:shadow-sm'}`}
                 >
                     <div className="flex items-center gap-4">
                     <div 
-                        className={`w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-sm transition-transform ${isRestricted ? '' : 'group-hover:scale-110'}`}
-                        style={{ background: isRestricted ? '#e5e7eb' : (subject.name.includes('L.V.2') ? 'linear-gradient(135deg, #f59e0b, #10b981)' : (subject.fill || '#ccc')) }}
+                        className={`w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-sm transition-transform ${isDisabled ? '' : 'group-hover:scale-110'}`}
+                        style={{ background: isDisabled ? '#9ca3af' : (subject.name.includes('L.V.2') ? 'linear-gradient(135deg, #f59e0b, #10b981)' : (subject.fill || '#ccc')) }}
                     >
-                        {isRestricted ? <Lock size={20} className="text-gray-400" /> : <BookOpen size={20} />}
+                        {isDisabled ? <Lock size={20} className="text-white" /> : <BookOpen size={20} />}
                     </div>
                     <div className="flex flex-col">
-                        <span className="font-bold text-gray-800 text-sm">{subject.name}</span>
-                        {subjCoef === 0 ? (
+                        <span className={`font-bold text-sm ${isInactive ? 'line-through text-slate-500' : 'text-gray-800'}`}>{subject.name}</span>
+                        {isInactive ? (
+                          <span className="inline-flex items-center w-fit px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-600 border border-slate-300 mt-0.5">
+                            Non suivie (LV2)
+                          </span>
+                        ) : subjCoef === 0 ? (
                           <span className="inline-flex items-center w-fit px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 border border-blue-200 mt-0.5">
                             Bonus
                           </span>
@@ -255,10 +327,10 @@ export const TransactionList: React.FC<TransactionListProps> = ({ subjects, onSe
                     
                     <div className="flex items-center gap-4">
                         <div className="flex flex-col items-end">
-                            <span className={`font-bold text-lg ${isRestricted ? 'text-gray-400' : 'text-gray-800'}`}>{Number(subject.average || 0).toFixed(2)}</span>
-                            <span className="text-[10px] text-gray-400 font-medium">/ 20</span>
+                            <span className={`font-bold text-lg ${isDisabled ? 'text-gray-400' : 'text-gray-800'}`}>{isInactive ? '-' : Number(subject.average || 0).toFixed(2)}</span>
+                            {!isInactive && <span className="text-[10px] text-gray-400 font-medium">/ 20</span>}
                         </div>
-                        {!isRestricted && <ChevronRight size={18} className="text-gray-300 group-hover:text-sky-500 transition-colors" />}
+                        {!isDisabled && <ChevronRight size={18} className="text-gray-300 group-hover:text-sky-500 transition-colors" />}
                     </div>
                 </div>
                 );

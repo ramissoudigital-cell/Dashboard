@@ -14,6 +14,7 @@ interface StudentCardSliderProps {
   schoolName?: string;
   onNavigate?: (page: string) => void;
   hideTuitionCard?: boolean;
+  currentUser?: any;
 }
 
 export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
@@ -24,7 +25,8 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
   readOnly = false,
   schoolName = 'Collège Faoummaba',
   onNavigate,
-  hideTuitionCard = false
+  hideTuitionCard = false,
+  currentUser
 }) => {
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
@@ -155,7 +157,30 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
     }
   };
 
-  const totalCards = hideTuitionCard ? 3 : 4;
+  const userRole = currentUser?.role || (() => {
+    try {
+      const u = JSON.parse(localStorage.getItem('school_user') || localStorage.getItem('school_user_session') || '{}');
+      return u?.role;
+    } catch(e) { return null; }
+  })();
+
+  const userAccessLevel = currentUser?.accessLevel ?? (() => {
+    try {
+      const u = JSON.parse(localStorage.getItem('school_user') || localStorage.getItem('school_user_session') || '{}');
+      return u?.accessLevel;
+    } catch(e) { return null; }
+  })();
+
+  const isTeacher = userRole === 'teacher' || userRole === 'professeur' || userAccessLevel === 3;
+  const shouldHideTuition = Boolean(hideTuitionCard || isTeacher);
+
+  const totalCards = shouldHideTuition ? 3 : 4;
+
+  React.useEffect(() => {
+    if (shouldHideTuition && activeIndex >= 3) {
+      setActiveIndex(0);
+    }
+  }, [shouldHideTuition, activeIndex]);
 
   const countryConfig = getCountryConfig(student.country || student.nationality || "Côte d'Ivoire");
   const nationalityLabel = student.nationality || countryConfig.nationality;
@@ -336,7 +361,7 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
             {getCardTitle()}
           </h2>
           <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700">
-            {activeIndex + 1} / 4
+            {activeIndex + 1} / {totalCards}
           </span>
         </div>
 
@@ -859,7 +884,7 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
               </motion.div>
             )}
 
-            {activeIndex === 3 && !hideTuitionCard && (
+            {activeIndex === 3 && !shouldHideTuition && (
               /* CARD 4: SITUATION SCOLARITÉ / FRAIS D'ÉTUDES */
               <motion.div
                 key="card-tuition"
@@ -1031,7 +1056,7 @@ export const StudentCardSlider: React.FC<StudentCardSliderProps> = ({
           }`}
           title="Carte d'Urgence"
         />
-        {!hideTuitionCard && (
+        {!shouldHideTuition && (
           <button
             onClick={() => setActiveIndex(3)}
             className={`h-2 rounded-full transition-all duration-300 ${

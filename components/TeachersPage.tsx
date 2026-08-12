@@ -49,7 +49,7 @@ const getTeacherSchedule = (teacher: Teacher) => {
     const slots = currentSlots;
     
     // Deterministic random based on name length to keep it consistent
-    const seed = teacher.name.length;
+    const seed = (teacher.name || teacher.id || '').length;
     
     return days.map((day, dayIndex) => {
         return {
@@ -318,18 +318,8 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
   }, []);
 
   const handleOpenSchedule = (teacher: Teacher) => {
-      // LOGIC: Si c'est un professeur, il ne peut voir QUE son propre emploi du temps.
-      // Si c'est un admin, il voit tout.
-      const isTeacher = currentUser?.role === 'teacher';
-      const isMe = String(teacher.id) === String(currentUser?.id);
-
-      if (isTeacher && !isMe) {
-          alert("Accès refusé : Cet emploi du temps ne vous correspond pas.");
-          return;
-      }
-
       setSelectedTeacher(teacher);
-      setScheduleData(getTeacherSchedule(teacher)); // Initialize editable state
+      setScheduleData(getTeacherSchedule(teacher)); // Initialize schedule state
       setMobileDayIndex(0); 
   };
 
@@ -788,7 +778,6 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
                         </tr>
                       ) : (
                         filteredTeachers.map((teacher, idx) => {
-                      const isTeacherRole = currentUser?.role === 'teacher' || currentUser?.accessLevel === 3;
                       const isMe = Boolean(
                         currentUser && (
                           String(teacher.id) === String(currentUser.id) ||
@@ -799,8 +788,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
                           (currentUser.name && teacher.name?.toLowerCase() === currentUser.name.toLowerCase())
                         )
                       );
-                      const isOtherTeacher = isTeacherRole && !isMe;
-                      const showScheduleBtn = !isLevel1 && !isOtherTeacher;
+                      const showScheduleBtn = !isLevel1;
 
                       return (
                           <tr key={teacher.id || idx} className="hover:bg-slate-50/80 transition-colors group print:hover:bg-transparent">
@@ -933,7 +921,6 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
                     </div>
                   ) : (
                     filteredTeachers.map((teacher) => {
-                      const isTeacherRole = currentUser?.role === 'teacher' || currentUser?.accessLevel === 3;
                       const isMe = Boolean(
                         currentUser && (
                           String(teacher.id) === String(currentUser.id) ||
@@ -944,9 +931,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({ teachers = [], curre
                           (currentUser.name && teacher.name?.toLowerCase() === currentUser.name.toLowerCase())
                         )
                       );
-                      
-                      const isOtherTeacher = isTeacherRole && !isMe;
-                      const showScheduleBtn = !isLevel1 && !isOtherTeacher;
+                      const showScheduleBtn = !isLevel1;
 
                       return (
                       <div 

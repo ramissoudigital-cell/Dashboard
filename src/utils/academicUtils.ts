@@ -12,12 +12,26 @@ export const isTechnicalClass = (className?: string, section?: string): boolean 
     upper.includes(' PRO') || 
     upper.endsWith('PRO') || 
     upper.includes('TERTIAIRE') || 
-    upper.includes('INDUSTRIEL')
+    upper.includes('INDUSTRIEL') ||
+    upper.includes('G1') ||
+    upper.includes('G2') ||
+    upper.includes('G3') ||
+    upper.includes('AB') ||
+    upper.includes('STT') ||
+    upper.includes('STI') ||
+    upper.includes('BEP') ||
+    upper.includes('CAP') ||
+    upper.includes('BT') ||
+    upper.includes('BP') ||
+    upper.includes('F1') ||
+    upper.includes('F2') ||
+    upper.includes('F3') ||
+    upper.includes('F4') ||
+    upper.includes('F7')
   ) {
     return true;
   }
-  // Standard Francophone Technical streams: G1, G2, G3, F1, F2, F3, F4, F7, STT, STI, BEP, CAP, BT, BP
-  if (/\b(G1|G2|G3|F1|F2|F3|F4|F7|STT|STI|BEP|CAP|BT|BP)\b/i.test(c)) {
+  if (/(G1|G2|G3|AB|F1|F2|F3|F4|F7|STT|STI|BEP|CAP|BT|BP)/i.test(c)) {
     return true;
   }
   return false;
@@ -179,6 +193,15 @@ export const isSubjectNameMatch = (subName?: string, discName?: string): boolean
     return false;
   }
 
+  const isAllemandD = d.includes('allemand');
+  const isAllemandS = s.includes('allemand');
+  const isEspagnolD = d.includes('espagnol');
+  const isEspagnolS = s.includes('espagnol');
+
+  if ((isAllemandD && isEspagnolS) || (isEspagnolD && isAllemandS)) {
+    return false;
+  }
+
   if (s.includes(d) || d.includes(s)) return true;
 
   if (d.includes('math') && s.includes('math')) return true;
@@ -187,14 +210,22 @@ export const isSubjectNameMatch = (subName?: string, discName?: string): boolean
   if ((d.includes('franç') || d.includes('littérat')) && (s.includes('franç') || s.includes('littérat'))) return true;
   if (d.includes('philo') && s.includes('philo')) return true;
   if (d.includes('anglais') && s.includes('anglais')) return true;
-  if ((d.includes('allemand') || d.includes('espagnol') || d.includes('l.v.2') || d.includes('lv2')) &&
-      (s.includes('allemand') || s.includes('espagnol') || s.includes('l.v.2') || s.includes('lv2'))) return true;
+  if (isAllemandD && isAllemandS) return true;
+  if (isEspagnolD && isEspagnolS) return true;
+  if ((d.includes('l.v.2') || d.includes('lv2')) && (s.includes('l.v.2') || s.includes('lv2'))) return true;
   if ((d.includes('hist') || d.includes('géo')) && (s.includes('hist') || s.includes('géo'))) return true;
   if ((d.includes('art') || d.includes('musiq')) && (s.includes('art') || s.includes('musiq'))) return true;
   if ((d.includes('eps') || d.includes('sport')) && (s.includes('eps') || s.includes('sport'))) return true;
   if (d.includes('edhc') && s.includes('edhc')) return true;
   if (d.includes('info') && s.includes('info')) return true;
   if (d.includes('conduite') && s.includes('conduite')) return true;
+  if ((d.includes('application bureautique') || d.includes('bureautique')) && (s.includes('application bureautique') || s.includes('bureautique'))) return true;
+  if (d.includes('droit') && s.includes('droit')) return true;
+  if ((d.includes('écono') || d.includes('econo')) && (s.includes('écono') || s.includes('econo'))) return true;
+  if ((d.includes('technique admin') || d.includes('tac')) && (s.includes('technique admin') || s.includes('tac'))) return true;
+  if (d.includes('outils') && s.includes('outils')) return true;
+  if (d.includes('expression pro') && s.includes('expression pro')) return true;
+  if ((d.includes('sténo') || d.includes('steno')) && (s.includes('sténo') || s.includes('steno'))) return true;
 
   return false;
 };
@@ -240,11 +271,6 @@ export const getDisciplineMarkFromStudent = (
   const matchedSubject = trimSubjects.find(s => isSubjectNameMatch(s.name, disciplineName));
   if (!matchedSubject) return null;
 
-  // Compute average from matchedSubject
-  if (matchedSubject.average !== undefined && matchedSubject.average !== null && matchedSubject.average > 0) {
-    return matchedSubject.average;
-  }
-
   if (matchedSubject.grades && matchedSubject.grades.length > 0) {
     let totalScore = 0;
     let totalCoef = 0;
@@ -259,7 +285,11 @@ export const getDisciplineMarkFromStudent = (
     if (totalCoef > 0) return totalScore / totalCoef;
   }
 
-  if (typeof matchedSubject.average === 'number' && !isNaN(matchedSubject.average) && matchedSubject.average >= 0) {
+  if (matchedSubject.grades && Array.isArray(matchedSubject.grades) && matchedSubject.grades.length === 0) {
+    return null;
+  }
+
+  if (typeof matchedSubject.average === 'number' && !isNaN(matchedSubject.average) && matchedSubject.average > 0) {
     return matchedSubject.average;
   }
 

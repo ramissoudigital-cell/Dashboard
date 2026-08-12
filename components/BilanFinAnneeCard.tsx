@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { GraduationCap } from 'lucide-react';
 
 interface BilanFinAnneeCardProps {
+    isTech?: boolean;
     t1Avg: number | null;
     t2Avg: number | null;
     t3Avg: number | null;
@@ -38,9 +39,11 @@ interface BilanFinAnneeCardProps {
     canEditAppreciation: boolean;
     canEditDirectorSection: boolean;
     onLaunchCloture?: () => void;
+    currentUser?: any;
 }
 
 export const BilanFinAnneeCard: React.FC<BilanFinAnneeCardProps> = ({
+    isTech = false,
     t1Avg, t2Avg, t3Avg,
     t1Coef, t2Coef, t3Coef,
     t1Rank = '-', t2Rank = '-', t3Rank = '-',
@@ -54,8 +57,19 @@ export const BilanFinAnneeCard: React.FC<BilanFinAnneeCardProps> = ({
     signatureText, onSignatureTextChange,
     stampImage, onStampImageChange,
     canEditAppreciation, canEditDirectorSection,
-    onLaunchCloture
+    onLaunchCloture,
+    currentUser
 }) => {
+    const userLevel = Number(currentUser?.accessLevel || 0);
+    const isTeacherRole = currentUser?.role === 'teacher' || 
+                          currentUser?.role === 'professeur' || 
+                          currentUser?.role === 'prof' || 
+                          currentUser?.role === 'enseignant' || 
+                          Boolean(currentUser?.isTeacher);
+    const isLevel5 = userLevel === 5 || currentUser?.role === 'admin' || currentUser?.role === 'superadmin' || currentUser?.role === 'fondateur';
+    const isLevel1To4 = userLevel >= 1 && userLevel <= 4;
+
+    const canShowCloture = Boolean(onLaunchCloture) && isLevel5 && !isLevel1To4 && !isTeacherRole;
     const [isEditingDecision, setIsEditingDecision] = useState(false);
     const [isEditingSignature, setIsEditingSignature] = useState(false);
     
@@ -109,27 +123,48 @@ export const BilanFinAnneeCard: React.FC<BilanFinAnneeCardProps> = ({
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr className="border-b border-slate-200">
-                                    <td className="p-1.5 font-semibold text-slate-600 border-r border-slate-200">1e Trim</td>
-                                    <td className="p-1.5 font-bold text-slate-800 border-r border-slate-200">{formatNumber(t1Avg)}</td>
-                                    <td className="p-1.5 text-slate-700 border-r border-slate-200">{t1Coef}</td>
-                                    <td className="p-1.5 font-medium text-slate-600 border-r border-slate-200">{getMoyXC(t1Avg, t1Coef)}</td>
-                                    <td className="p-1.5 font-bold text-slate-800">{t1Rank}</td>
-                                </tr>
-                                <tr className="border-b border-slate-200">
-                                    <td className="p-1.5 font-semibold text-slate-600 border-r border-slate-200">2e Trim</td>
-                                    <td className="p-1.5 font-bold text-slate-800 border-r border-slate-200">{formatNumber(t2Avg)}</td>
-                                    <td className="p-1.5 text-slate-700 border-r border-slate-200">{t2Coef}</td>
-                                    <td className="p-1.5 font-medium text-slate-600 border-r border-slate-200">{getMoyXC(t2Avg, t2Coef)}</td>
-                                    <td className="p-1.5 font-bold text-slate-800">{t2Rank}</td>
-                                </tr>
-                                <tr>
-                                    <td className="p-1.5 font-semibold text-slate-600 border-r border-slate-200">3e Trim</td>
-                                    <td className="p-1.5 font-bold text-slate-800 border-r border-slate-200">{formatNumber(t3Avg)}</td>
-                                    <td className="p-1.5 text-slate-700 border-r border-slate-200">{t3Coef}</td>
-                                    <td className="p-1.5 font-medium text-slate-600 border-r border-slate-200">{getMoyXC(t3Avg, t3Coef)}</td>
-                                    <td className="p-1.5 font-bold text-slate-800">{t3Rank}</td>
-                                </tr>
+                                {isTech ? (
+                                    <>
+                                        <tr className="border-b border-slate-200">
+                                            <td className="p-1.5 font-semibold text-slate-600 border-r border-slate-200">1e Sem</td>
+                                            <td className="p-1.5 font-bold text-slate-800 border-r border-slate-200">{formatNumber(t1Avg)}</td>
+                                            <td className="p-1.5 text-slate-700 border-r border-slate-200">{t1Coef}</td>
+                                            <td className="p-1.5 font-medium text-slate-600 border-r border-slate-200">{getMoyXC(t1Avg, t1Coef)}</td>
+                                            <td className="p-1.5 font-bold text-slate-800">{t1Rank}</td>
+                                        </tr>
+                                        <tr>
+                                            <td className="p-1.5 font-semibold text-slate-600 border-r border-slate-200">2e Sem</td>
+                                            <td className="p-1.5 font-bold text-slate-800 border-r border-slate-200">{formatNumber(t2Avg)}</td>
+                                            <td className="p-1.5 text-slate-700 border-r border-slate-200">{t2Coef}</td>
+                                            <td className="p-1.5 font-medium text-slate-600 border-r border-slate-200">{getMoyXC(t2Avg, t2Coef)}</td>
+                                            <td className="p-1.5 font-bold text-slate-800">{t2Rank}</td>
+                                        </tr>
+                                    </>
+                                ) : (
+                                    <>
+                                        <tr className="border-b border-slate-200">
+                                            <td className="p-1.5 font-semibold text-slate-600 border-r border-slate-200">1e Trim</td>
+                                            <td className="p-1.5 font-bold text-slate-800 border-r border-slate-200">{formatNumber(t1Avg)}</td>
+                                            <td className="p-1.5 text-slate-700 border-r border-slate-200">{t1Coef}</td>
+                                            <td className="p-1.5 font-medium text-slate-600 border-r border-slate-200">{getMoyXC(t1Avg, t1Coef)}</td>
+                                            <td className="p-1.5 font-bold text-slate-800">{t1Rank}</td>
+                                        </tr>
+                                        <tr className="border-b border-slate-200">
+                                            <td className="p-1.5 font-semibold text-slate-600 border-r border-slate-200">2e Trim</td>
+                                            <td className="p-1.5 font-bold text-slate-800 border-r border-slate-200">{formatNumber(t2Avg)}</td>
+                                            <td className="p-1.5 text-slate-700 border-r border-slate-200">{t2Coef}</td>
+                                            <td className="p-1.5 font-medium text-slate-600 border-r border-slate-200">{getMoyXC(t2Avg, t2Coef)}</td>
+                                            <td className="p-1.5 font-bold text-slate-800">{t2Rank}</td>
+                                        </tr>
+                                        <tr>
+                                            <td className="p-1.5 font-semibold text-slate-600 border-r border-slate-200">3e Trim</td>
+                                            <td className="p-1.5 font-bold text-slate-800 border-r border-slate-200">{formatNumber(t3Avg)}</td>
+                                            <td className="p-1.5 text-slate-700 border-r border-slate-200">{t3Coef}</td>
+                                            <td className="p-1.5 font-medium text-slate-600 border-r border-slate-200">{getMoyXC(t3Avg, t3Coef)}</td>
+                                            <td className="p-1.5 font-bold text-slate-800">{t3Rank}</td>
+                                        </tr>
+                                    </>
+                                )}
                             </tbody>
                         </table>
                     </div>
@@ -322,14 +357,14 @@ export const BilanFinAnneeCard: React.FC<BilanFinAnneeCardProps> = ({
                 </div>
             </div>
 
-            {onLaunchCloture && (
+            {canShowCloture && (
                 <div className="w-full bg-slate-50/90 py-3.5 px-4 border-t border-slate-100 flex items-center justify-center">
                     <button
                         type="button"
                         onClick={onLaunchCloture}
-                        className="px-6 py-2.5 bg-gradient-to-r from-indigo-600 via-sky-600 to-indigo-700 hover:from-indigo-700 hover:to-sky-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md shadow-indigo-500/20 hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer transform hover:scale-[1.02] active:scale-95"
+                        className="px-6 py-2.5 bg-[#BFDBFE] hover:bg-[#93c5fd] text-blue-950 font-extrabold text-xs sm:text-sm rounded-xl shadow-md shadow-blue-300/30 hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer transform hover:scale-[1.02] active:scale-95 border border-blue-300/60"
                     >
-                        <GraduationCap size={18} className="text-amber-300 animate-bounce" />
+                        <GraduationCap size={18} className="text-amber-500 animate-bounce" />
                         <span>Lancer la Clôture de l'Année</span>
                     </button>
                 </div>

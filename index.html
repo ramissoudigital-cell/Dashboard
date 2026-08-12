@@ -40,8 +40,15 @@
     </script>
     <style>
       html, body, #root {
-        font-family: 'Poppins', sans-serif;
+        font-family: 'Poppins', system-ui, -apple-system, sans-serif;
         background-color: #BFDBFE;
+        margin: 0;
+        padding: 0;
+      }
+      /* Prevent massive image distortion/zooming when offline */
+      img, svg, video, canvas {
+        max-width: 100%;
+        height: auto;
       }
       /* Custom scrollbar for cleaner look */
       ::-webkit-scrollbar {
@@ -52,8 +59,8 @@
         scrollbar-width: none;  /* Firefox */
       }
     </style>
-<link rel="stylesheet" href="/index.css">
-</head>
+    <link rel="stylesheet" href="/src/index.css">
+  </head>
   <body>
     <div id="root"></div>
   <script type="module" src="/index.tsx"></script>

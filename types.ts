@@ -1,4 +1,3 @@
-
 export interface Transaction {
   id: string;
   name: string;
@@ -26,6 +25,7 @@ export interface GradeItem {
   type?: 'grade' | 'plus' | 'minus';
   points?: number;
   isBonus?: boolean;
+  appreciation?: string;
 }
 
 export interface AnalyticsData {
@@ -152,6 +152,7 @@ export interface User {
   accessLevel: number; // 1 à 5
   pinCode: string; 
   photo?: string;
+  bio?: string;
   faceIdEnabled?: boolean;
   subject?: string; 
   email?: string;
@@ -166,7 +167,7 @@ export interface User {
   parentPhone?: string;
   studentPhone?: string;
   phone?: string;
-  section?: 'Primaire' | 'Secondaire';
+  section?: 'Primaire' | 'Secondaire' | 'Technique';
   childrenCount?: number;
   children?: ParentChild[];
   directorType?: 'Directeur des Études' | 'Directeur Exécutif' | string;
@@ -236,9 +237,41 @@ export function getSubjectsForClass(className: string): string[] {
       'Éducation Musicale'
     ];
   }
+
+  // Check if it's a technical class
+  const isTech = name.includes('G1') || name.includes('G2') || name.includes('AB') || name.includes('G3') || name.includes('F1') || name.includes('F2') || name.includes('F3') || name.includes('BT') || name.includes('CAP') || name.includes('TECHNIQUE') || name.includes('PROFESSIONNEL');
+  if (isTech) {
+    return [
+      'Français',
+      'Anglais',
+      'Allemand',
+      'Espagnol',
+      'Histoire-Géographie',
+      'Mathématiques',
+      'Sciences de la Vie et de la Terre',
+      'Droit',
+      'Économie Générale',
+      'Technique Administrative et Commerciale',
+      'Outils de communication',
+      'Expression Professionnelle',
+      'Sténographie',
+      'Informatique',
+      'Éducation Physique et Sportive',
+      'Conduite'
+    ];
+  }
+
   return [
     'Mathématiques', 'Français', 'Anglais', 'Hist-Géo', 'SVT', 
     'Physique-Chimie', 'EPS', 'Philosophie', 'Informatique', 'Espagnol', 
     'Allemand', 'Arts Plastiques', 'Musique', 'Étude'
   ];
+}
+
+declare global {
+  interface Window {
+    electronAPI?: {
+      setTitleBarColor: (color: string, symbolColor?: string) => void;
+    };
+  }
 }

@@ -28,26 +28,27 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
   // Master classes list (combining mockClasses with any custom class in allStudents)
   const allClassesList = useMemo(() => {
     const list: ClassItem[] = [...mockClasses];
-    const existingNames = new Set(list.map(c => c.name));
 
     allStudents.forEach(s => {
-      if (s.class && !existingNames.has(s.class)) {
-        existingNames.add(s.class);
-        let sec: 'Primaire' | 'Général' | 'Technique' = 'Général';
-        if (s.class.startsWith('CP') || s.class.startsWith('CE') || s.class.startsWith('CM')) {
-          sec = 'Primaire';
-        } else if (s.class.includes('G') || s.class.includes('AB')) {
-          sec = 'Technique';
+      if (s.class) {
+        const matchesExisting = list.some(c => isSameClass(s.class, c.name) || isSameClass(s.class, c.code));
+        if (!matchesExisting) {
+          let sec: 'Primaire' | 'Général' | 'Technique' = 'Général';
+          if (s.class.startsWith('CP') || s.class.startsWith('CE') || s.class.startsWith('CM')) {
+            sec = 'Primaire';
+          } else if (s.class.includes('G') || s.class.includes('AB')) {
+            sec = 'Technique';
+          }
+          list.push({
+            id: Date.now() + Math.random(),
+            name: s.class,
+            code: s.class,
+            students: 0,
+            time: '07:30 - 13:30',
+            color: 'bg-emerald-100 text-emerald-600',
+            section: sec
+          });
         }
-        list.push({
-          id: Date.now() + Math.random(),
-          name: s.class,
-          code: s.class,
-          students: 0,
-          time: '07:30 - 13:30',
-          color: 'bg-emerald-100 text-emerald-600',
-          section: sec
-        });
       }
     });
 
@@ -884,7 +885,7 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
 
               {/* Action buttons strictly on the same line */}
               <div className="flex items-center gap-3 shrink-0 flex-nowrap">
-                {!(currentUser?.role === 'student' || currentUser?.role === 'parent' || currentUser?.accessLevel === 1) && (
+                {!(currentUser?.role === 'student' || currentUser?.role === 'parent' || currentUser?.role === 'teacher' || currentUser?.role === 'professeur' || currentUser?.accessLevel === 1 || currentUser?.accessLevel === 3) && (
                   <button
                     onClick={() => setIsEditing(!isEditing)}
                     className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap ${
@@ -912,7 +913,7 @@ export const FicheIdentificationPage: React.FC<FicheIdentificationPageProps> = (
           </div>
 
           {/* EDIT FORM DRAWER (IF IS EDITING) */}
-          {isEditing && (
+          {isEditing && !(currentUser?.role === 'student' || currentUser?.role === 'parent' || currentUser?.role === 'teacher' || currentUser?.role === 'professeur' || currentUser?.accessLevel === 1 || currentUser?.accessLevel === 3) && (
             <div className="no-print bg-white rounded-2xl shadow-md border-2 border-emerald-500 p-6 space-y-4 animate-in fade-in">
               <div className="flex items-center justify-between border-b pb-3 border-slate-200">
                 <h2 className="text-base font-black text-slate-900 flex items-center gap-2">

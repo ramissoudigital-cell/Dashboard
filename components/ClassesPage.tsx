@@ -157,22 +157,25 @@ const initialSchedule = [
 
 // Helper to generate fake filler students
 const generateFillerStudents = (count: number, classCode: string): Student[] => {
-    let subjectsList = ['Mathématiques', 'Français', 'Physique-Chimie', 'SVT', 'Anglais', 'Hist-Géo', 'E.D.H.C', 'EPS', 'Informatique', 'Conduite']; 
+    const isTech = classCode.match(/(G1|G2|G3|AB|F1|F2|F3|F4|F7|STT|STI|BEP|CAP|BT|BP|Technique|Professionnel|Tertiaire|Industriel)/i);
+    let subjectsList = isTech ? getSubjectsForClass(classCode) : ['Mathématiques', 'Français', 'Physique-Chimie', 'SVT', 'Anglais', 'Hist-Géo', 'E.D.H.C', 'EPS', 'Informatique', 'Conduite']; 
 
-    if (classCode.toLowerCase().includes('seconde') || classCode.includes('2nde')) {
-         subjectsList = ['Mathématiques', 'Français', 'Physique-Chimie', 'SVT', 'Anglais', 'Hist-Géo', 'EPS', 'Informatique', 'Conduite'];
-    } else if (classCode.toLowerCase().includes('première') || classCode.includes('1ère')) {
-         if (classCode.match(/(1ère D|1ere D|1°D|1D|Première D|Premiere D)/i)) {
-             subjectsList = ['Mathématiques', 'Français', 'Anglais', 'Histoire-Géographie', 'Philosophie', 'Physique-Chimie', 'SVT', 'EPS', 'Informatique', 'Conduite'];
-         } else {
-             subjectsList = ['Mathématiques', 'Français', 'Anglais', 'Histoire-Géographie', 'Philosophie', 'L.V.2 (Allemand / Espagnol)', 'Physique-Chimie', 'SVT', 'EPS', 'Informatique', 'Conduite'];
-         }
-    } else if (classCode.toLowerCase().includes('terminale') || classCode.toLowerCase().includes('tle') || classCode.includes('T°')) {
-         if (classCode.match(/(A1|A2)/i)) {
-             subjectsList = ['Mathématiques', 'Français', 'Anglais', 'Histoire-Géographie', 'Philosophie', 'L.V.2 (Allemand / Espagnol)', 'SVT', 'EPS', 'Informatique', 'Conduite'];
-         } else {
-             subjectsList = ['Mathématiques', 'Français', 'Anglais', 'Histoire-Géographie', 'Philosophie', 'Physique-Chimie', 'SVT', 'EPS', 'Informatique', 'Conduite'];
-         }
+    if (!isTech) {
+        if (classCode.toLowerCase().includes('seconde') || classCode.includes('2nde')) {
+             subjectsList = ['Mathématiques', 'Français', 'Physique-Chimie', 'SVT', 'Anglais', 'Hist-Géo', 'EPS', 'Informatique', 'Conduite'];
+        } else if (classCode.toLowerCase().includes('première') || classCode.includes('1ère')) {
+             if (classCode.match(/(1ère D|1ere D|1°D|1D|Première D|Premiere D)/i)) {
+                 subjectsList = ['Mathématiques', 'Français', 'Anglais', 'Histoire-Géographie', 'Philosophie', 'Physique-Chimie', 'SVT', 'EPS', 'Informatique', 'Conduite'];
+             } else {
+                 subjectsList = ['Mathématiques', 'Français', 'Anglais', 'Histoire-Géographie', 'Philosophie', 'L.V.2 (Allemand / Espagnol)', 'Physique-Chimie', 'SVT', 'EPS', 'Informatique', 'Conduite'];
+             }
+        } else if (classCode.toLowerCase().includes('terminale') || classCode.toLowerCase().includes('tle') || classCode.includes('T°')) {
+             if (classCode.match(/(A1|A2)/i)) {
+                 subjectsList = ['Mathématiques', 'Français', 'Anglais', 'Histoire-Géographie', 'Philosophie', 'L.V.2 (Allemand / Espagnol)', 'SVT', 'EPS', 'Informatique', 'Conduite'];
+             } else {
+                 subjectsList = ['Mathématiques', 'Français', 'Anglais', 'Histoire-Géographie', 'Philosophie', 'Physique-Chimie', 'SVT', 'EPS', 'Informatique', 'Conduite'];
+             }
+        }
     }
 
     const colors = ['#ef4444', '#f97316', '#db2777', '#f43f5e', '#b91c1c', '#fb923c', '#be123c', '#991b1b'];
@@ -211,8 +214,35 @@ interface ClassesPageProps {
 }
 
 export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allStudents = [], teachers = [], readOnly = false, restrictedClass, currentUser, onNavigate }) => {
+  const isTeacherUser = currentUser?.role === 'teacher' || currentUser?.role === 'professeur' || currentUser?.accessLevel === 3;
+  const isCashier = currentUser?.role === 'cashier' || currentUser?.accessLevel === 4;
+  const canEditSchedule = !readOnly && !isTeacherUser && !isCashier;
+  const canEditSupplies = (!readOnly || isCashier) && !isTeacherUser;
   const displayedClasses = useMemo(() => {
       let classes = mockClasses;
+
+      if (currentUser?.role === 'student') {
+        const studentClassName = restrictedClass || currentUser.assignedClass || (allStudents.find(s => s.studentId === currentUser.matricule || s.name?.toLowerCase() === currentUser.name?.toLowerCase())?.class);
+        if (studentClassName) {
+          const matched = classes.filter(c => isSameClass(studentClassName, c.name) || isSameClass(studentClassName, c.code));
+          if (matched.length > 0) return matched;
+
+          let sec: 'Primaire' | 'Général' | 'Technique' = 'Général';
+          const lower = studentClassName.toLowerCase();
+          if (lower.startsWith('cp') || lower.startsWith('ce') || lower.startsWith('cm')) sec = 'Primaire';
+          else if (lower.includes('g') || lower.includes('ab')) sec = 'Technique';
+
+          return [{
+            id: 7000,
+            name: studentClassName,
+            code: studentClassName,
+            students: 1,
+            time: '07:30 - 13:30',
+            color: 'bg-sky-100 text-sky-600',
+            section: sec
+          }];
+        }
+      }
 
       if (currentUser?.role === 'parent') {
         const children = getParentChildren(currentUser, allStudents);
@@ -323,7 +353,7 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
           classes = classes.filter(c => c.section === 'Primaire');
       }
       return classes;
-  }, [currentUser, teachers]);
+  }, [currentUser, teachers, allStudents, restrictedClass]);
 
   const [selectedClass, setSelectedClass] = useState<any>(() => {
       if (restrictedClass) {
@@ -331,6 +361,19 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
       }
       return null;
   });
+
+  useEffect(() => {
+      if (restrictedClass) {
+          const found = displayedClasses.find(c => c.name === restrictedClass || String(c.id) === String(restrictedClass));
+          if (found) {
+              setSelectedClass(found);
+          } else if (displayedClasses.length > 0) {
+              setSelectedClass(displayedClasses[0]);
+          }
+      } else if (currentUser?.role === 'student' && displayedClasses.length > 0) {
+          setSelectedClass(displayedClasses[0]);
+      }
+  }, [restrictedClass, displayedClasses, currentUser?.role]);
   const [activeTab, setActiveTab] = useState<'students' | 'principal' | 'teachers' | 'schedule' | 'supplies'>('students');
   const [searchTerm, setSearchTerm] = useState('');
   const [showMobileSearch, setShowMobileSearch] = useState(false);
@@ -387,9 +430,13 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
 
       if (mainTeacherOfClass) {
           const matchesId = String(currentUser.id) === String(mainTeacherOfClass.id);
+          const matchesUid = currentUser.uid && mainTeacherOfClass.uid && String(currentUser.uid) === String(mainTeacherOfClass.uid);
+          const matchesAuthUid = currentUser.uid && mainTeacherOfClass.authUid && String(currentUser.uid) === String(mainTeacherOfClass.authUid);
+          const matchesAuthUidRev = currentUser.id && mainTeacherOfClass.authUid && String(currentUser.id) === String(mainTeacherOfClass.authUid);
+          const matchesUidRev = currentUser.id && mainTeacherOfClass.uid && String(currentUser.id) === String(mainTeacherOfClass.uid);
           const matchesName = currentUser.name && mainTeacherOfClass.name && 
               currentUser.name.toLowerCase().trim() === mainTeacherOfClass.name.toLowerCase().trim();
-          return matchesId || matchesName;
+          return matchesId || matchesUid || matchesAuthUid || matchesAuthUidRev || matchesUidRev || matchesName;
       }
 
       return false;
@@ -778,7 +825,7 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                         </div>
 
                         {/* Schedule / Supplies Add Button or Student Count */}
-                        {activeTab === 'schedule' && !readOnly ? (
+                        {activeTab === 'schedule' && canEditSchedule ? (
                             <button 
                                 onClick={() => {
                                     setEditingEventId(null);
@@ -791,7 +838,7 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                                 <Plus size={18} />
                                 <span>Ajouter Cours</span>
                             </button>
-                        ) : activeTab === 'supplies' ? (
+                        ) : activeTab === 'supplies' && canEditSupplies ? (
                             <button 
                                 onClick={handleOpenAddSupply}
                                 className="flex items-center gap-2 bg-sky-600 text-white px-4 py-2.5 rounded-full font-bold hover:bg-sky-700 transition-colors shadow-md shadow-sky-100 text-sm shrink-0"
@@ -869,28 +916,6 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
             {/* Tab Content */}
             <div className="flex-1 pb-12">
                 
-                {/* PROFESSEUR PRINCIPAL BANNER FOR CURRENT USER */}
-                {isCurrentUserPPOfClass && (
-                    <div className="mb-6 bg-gradient-to-r from-sky-500 via-sky-600 to-indigo-600 text-white p-4 md:p-5 rounded-2xl shadow-md border border-sky-400/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2">
-                        <div className="flex items-center gap-3.5">
-                            <div className="p-3 bg-white/20 backdrop-blur-md rounded-xl text-white shrink-0">
-                                <GraduationCap size={24} />
-                            </div>
-                            <div>
-                                <h3 className="font-extrabold text-base md:text-lg tracking-wide">
-                                    Vous êtes le professeur principal de la classe {selectedClass.name}
-                                </h3>
-                                <p className="text-xs md:text-sm text-sky-100 mt-0.5">
-                                    Vous avez la responsabilité pédagogique, la gestion des appréciations des bulletins et le suivi de cette classe.
-                                </p>
-                            </div>
-                        </div>
-                        <span className="px-3.5 py-1.5 bg-white text-sky-700 rounded-full text-xs font-black shadow-sm shrink-0 uppercase tracking-wider">
-                            Professeur Principal
-                        </span>
-                    </div>
-                )}
-
                 {/* STUDENTS TAB */}
                 {activeTab === 'students' && (
                     <div className="overflow-hidden md:overflow-x-auto">
@@ -1161,27 +1186,29 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                 {activeTab === 'supplies' && (
                     <div className="space-y-6">
                         {/* Banner */}
-                        <div className="p-5 sm:p-6 bg-gradient-to-r from-sky-500 via-sky-600 to-indigo-600 rounded-[2rem] text-white shadow-lg flex flex-col md:flex-row justify-between items-start md:items-center gap-4 overflow-hidden">
+                        <div className="p-5 sm:p-6 bg-[#CCE2FE] rounded-[2rem] shadow-lg flex flex-col md:flex-row justify-between items-start md:items-center gap-4 overflow-hidden">
                             <div className="min-w-0 flex-1 w-full">
-                                <span className="inline-block bg-white/20 text-white text-xs font-bold px-3 py-1 rounded-full mb-2 backdrop-blur-md">
+                                <span className="inline-block bg-white/60 text-sky-900 text-xs font-bold px-3 py-1 rounded-full mb-2 backdrop-blur-md">
                                     Classe : {selectedClass.name}
                                 </span>
-                                <h2 className="text-lg sm:text-2xl font-black text-white flex items-center gap-2 leading-tight break-words">
-                                    <ShoppingBag className="w-5 h-5 sm:w-6 sm:h-6 text-sky-200 shrink-0" />
+                                <h2 className="text-lg sm:text-2xl font-black text-sky-950 flex items-center gap-2 leading-tight break-words">
+                                    <ShoppingBag className="w-5 h-5 sm:w-6 sm:h-6 text-sky-700 shrink-0" />
                                     <span className="break-words">Liste des Fournitures Scolaires</span>
                                 </h2>
-                                <p className="text-xs text-sky-100 mt-1.5 max-w-xl leading-relaxed break-words">
+                                <p className="text-xs text-sky-800 mt-1.5 max-w-xl leading-relaxed break-words">
                                     Gérez la liste des manuels et fournitures exigés par matière. Les élèves de cette classe verront cette liste directement sur leur tableau de bord.
                                 </p>
                             </div>
                             
-                            <button
-                                onClick={handleOpenAddSupply}
-                                className="w-full sm:w-auto bg-white text-sky-700 hover:bg-sky-50 font-extrabold px-5 py-3 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 shrink-0 text-sm active:scale-95"
-                            >
-                                <Plus size={18} />
-                                <span>Ajouter un matériel</span>
-                            </button>
+                            {canEditSupplies && (
+                                <button
+                                    onClick={handleOpenAddSupply}
+                                    className="w-full sm:w-auto bg-white text-sky-700 hover:bg-sky-50 font-extrabold px-5 py-3 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 shrink-0 text-sm active:scale-95"
+                                >
+                                    <Plus size={18} />
+                                    <span>Ajouter un matériel</span>
+                                </button>
+                            )}
                         </div>
 
                         {/* Supplies List Grouped */}
@@ -1192,15 +1219,21 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                                 </div>
                                 <h3 className="font-bold text-gray-800 text-lg">Aucune fourniture configurée</h3>
                                 <p className="text-xs text-gray-500 mt-1 max-w-md mx-auto mb-6">
-                                    Cliquez sur "Ajouter un matériel" pour constituer la liste de matériel exigé pour la classe <span className="font-semibold text-gray-700">{selectedClass.name}</span>.
+                                    {canEditSupplies ? (
+                                        <>Cliquez sur "Ajouter un matériel" pour constituer la liste de matériel exigé pour la classe <span className="font-semibold text-gray-700">{selectedClass.name}</span>.</>
+                                    ) : (
+                                        <>Aucune fourniture scolaire n'a encore été enregistrée pour la classe <span className="font-semibold text-gray-700">{selectedClass.name}</span>.</>
+                                    )}
                                 </p>
-                                <button
-                                    onClick={handleOpenAddSupply}
-                                    className="bg-sky-600 text-white font-bold px-6 py-2.5 rounded-full hover:bg-sky-700 transition-colors text-sm inline-flex items-center gap-2"
-                                >
-                                    <Plus size={16} />
-                                    <span>Créer le premier article</span>
-                                </button>
+                                {canEditSupplies && (
+                                    <button
+                                        onClick={handleOpenAddSupply}
+                                        className="bg-sky-600 text-white font-bold px-6 py-2.5 rounded-full hover:bg-sky-700 transition-colors text-sm inline-flex items-center gap-2"
+                                    >
+                                        <Plus size={16} />
+                                        <span>Créer le premier article</span>
+                                    </button>
+                                )}
                             </div>
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1242,22 +1275,24 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ onAnalyzeStudent, allS
                                             )}
                                         </div>
 
-                                        <div className="flex items-center justify-end gap-2 mt-4 pt-3 border-t border-gray-50">
-                                            <button
-                                                onClick={() => handleOpenEditSupply(supply)}
-                                                className="p-2 text-gray-400 hover:text-sky-600 hover:bg-sky-50 rounded-xl transition-colors text-xs font-semibold flex items-center gap-1"
-                                            >
-                                                <Edit3 size={15} />
-                                                <span>Éditer</span>
-                                            </button>
-                                            <button
-                                                onClick={() => handleDeleteSupply(supply.id)}
-                                                className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors text-xs font-semibold flex items-center gap-1"
-                                            >
-                                                <Trash2 size={15} />
-                                                <span>Supprimer</span>
-                                            </button>
-                                        </div>
+                                        {canEditSupplies && (
+                                            <div className="flex items-center justify-end gap-2 mt-4 pt-3 border-t border-gray-50">
+                                                <button
+                                                    onClick={() => handleOpenEditSupply(supply)}
+                                                    className="p-2 text-gray-400 hover:text-sky-600 hover:bg-sky-50 rounded-xl transition-colors text-xs font-semibold flex items-center gap-1"
+                                                >
+                                                    <Edit3 size={15} />
+                                                    <span>Éditer</span>
+                                                </button>
+                                                <button
+                                                    onClick={() => handleDeleteSupply(supply.id)}
+                                                    className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors text-xs font-semibold flex items-center gap-1"
+                                                >
+                                                    <Trash2 size={15} />
+                                                    <span>Supprimer</span>
+                                                </button>
+                                            </div>
+                                        )}
                                     </div>
                                 ))}
                             </div>

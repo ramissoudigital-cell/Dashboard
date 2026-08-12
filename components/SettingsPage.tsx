@@ -46,6 +46,24 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
   }, [currentUser]);
 
   const isDirector = currentUser?.role === 'director' || currentUser?.accessLevel === 5;
+  const isEducator = currentUser?.role === 'educator' || 
+                     currentUser?.role === 'éducateur' || 
+                     (currentUser?.accessLevel === 2 && currentUser?.role !== 'director' && currentUser?.role !== 'admin' && currentUser?.role !== 'teacher');
+  const isStudentOrParent = currentUser?.role === 'student' || 
+                            currentUser?.role === 'élève' || 
+                            currentUser?.role === 'eleve' || 
+                            currentUser?.role === 'parent' || 
+                            currentUser?.accessLevel === 1;
+
+  const userLevel = Number(currentUser?.accessLevel || 0);
+  const isTeacherRole = currentUser?.role === 'teacher' || 
+                        currentUser?.role === 'professeur' || 
+                        currentUser?.role === 'prof' || 
+                        currentUser?.role === 'enseignant' || 
+                        Boolean(currentUser?.isTeacher);
+  const isLevel5 = userLevel === 5 || currentUser?.role === 'admin' || currentUser?.role === 'superadmin' || currentUser?.role === 'fondateur';
+  const isLevel1To4 = userLevel >= 1 && userLevel <= 4;
+  const canLaunchClotureInSettings = isLevel5 && !isLevel1To4 && !isTeacherRole;
 
   // --- ACCREDITATION STATE ---
   const [accreditationCodes, setAccreditationCodes] = useState({
@@ -56,38 +74,138 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
   });
 
   // --- NOTIFICATION STATE ---
-  const [notifications, setNotifications] = useState({
-    emailAlerts: true,
-    pushNotifications: true,
-    weeklyDigest: false,
-    studentReports: true
+  const [notifications, setNotifications] = useState(() => {
+    const saved = localStorage.getItem('school_notification_prefs');
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) {}
+    }
+    return {
+      emailAlerts: true,
+      pushNotifications: true,
+      weeklyDigest: false,
+      studentReports: true
+    };
   });
 
   // --- SECURITY STATE ---
-  const [security, setSecurity] = useState({
-    currentPassword: '',
-    newPassword: '',
-    twoFactor: true
+  const [security, setSecurity] = useState(() => {
+    const saved2FA = localStorage.getItem('school_2fa_enabled');
+    return {
+      currentPassword: '',
+      newPassword: '',
+      twoFactor: saved2FA !== null ? JSON.parse(saved2FA) === true : true
+    };
   });
   const [showPassword, setShowPassword] = useState(false);
 
   // --- HANDLERS ---
 
+  const handleSave = (categoryName: string) => {
+    setToastMessage(`${categoryName} enregistré(e)s avec succès !`);
+    setShowToast(true);
+    setTimeout(() => setShowToast(false), 3000);
+  };
+
   const handleSaveProfile = () => {
     if (currentUser && onUpdateUser) {
-      onUpdateUser({
+      const updatedUser: UserType = {
         ...currentUser,
         name: profile.name,
         email: profile.email,
         phone: profile.phone,
         parentPhone: currentUser.role === 'parent' ? profile.phone : currentUser.parentPhone,
         studentPhone: currentUser.role === 'student' ? profile.phone : currentUser.studentPhone,
-        photo: profile.photo
-      });
+        photo: profile.photo,
+        bio: profile.bio
+      };
+      onUpdateUser(updatedUser);
+
+      // Synchronize in school_db_teachers if user is a teacher
+      try {
+        const teachers = JSON.parse(localStorage.getItem('school_db_teachers') || '[]');
+        if (teachers.length > 0) {
+          let updated = false;
+          const updatedTeachers = teachers.map((t: any) => {
+            if (t.id === currentUser.id || (t.email && t.email === currentUser.email) || (t.name && t.name === currentUser.name)) {
+              updated = true;
+              return {
+                ...t,
+                name: profile.name,
+                email: profile.email,
+                phone: profile.phone,
+                photo: profile.photo,
+                bio: profile.bio
+              };
+            }
+            return t;
+          });
+          if (updated) {
+            localStorage.setItem('school_db_teachers', JSON.stringify(updatedTeachers));
+          }
+        }
+      } catch (e) {
+        console.error('Error updating teachers DB:', e);
+      }
+
+      // Synchronize in school_registered_users
+      try {
+        const regUsers = JSON.parse(localStorage.getItem('school_registered_users') || '[]');
+        if (regUsers.length > 0) {
+          let updated = false;
+          const updatedUsers = regUsers.map((u: any) => {
+            if (u.id === currentUser.id || (u.email && u.email === currentUser.email)) {
+              updated = true;
+              return {
+                ...u,
+                name: profile.name,
+                email: profile.email,
+                phone: profile.phone,
+                photo: profile.photo,
+                bio: profile.bio
+              };
+            }
+            return u;
+          });
+          if (updated) {
+            localStorage.setItem('school_registered_users', JSON.stringify(updatedUsers));
+          }
+        }
+      } catch (e) {
+        console.error('Error updating registered users DB:', e);
+      }
     }
-    setToastMessage("Profil mis à jour avec succès !");
-    setShowToast(true);
-    setTimeout(() => setShowToast(false), 3000);
+    handleSave('Profil');
+  };
+
+  const handleSaveNotifications = () => {
+    localStorage.setItem('school_notification_prefs', JSON.stringify(notifications));
+    handleSave('Préférences de notification');
+  };
+
+  const handleSaveSecurity = () => {
+    localStorage.setItem('school_2fa_enabled', JSON.stringify(security.twoFactor));
+    if (security.newPassword) {
+      if (currentUser && onUpdateUser) {
+        const updated = { ...currentUser, pinCode: security.newPassword };
+        onUpdateUser(updated);
+      }
+      try {
+        const regUsers = JSON.parse(localStorage.getItem('school_registered_users') || '[]');
+        if (regUsers.length > 0) {
+          const updatedUsers = regUsers.map((u: any) => {
+            if (u.id === currentUser?.id || (u.email && u.email === currentUser?.email)) {
+              return { ...u, pinCode: security.newPassword };
+            }
+            return u;
+          });
+          localStorage.setItem('school_registered_users', JSON.stringify(updatedUsers));
+        }
+      } catch (e) {
+        console.error('Error updating password:', e);
+      }
+      setSecurity(prev => ({ ...prev, currentPassword: '', newPassword: '' }));
+    }
+    handleSave('Paramètres de sécurité');
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -270,12 +388,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
 
                 <div className="mt-6 flex justify-end">
                     <button 
-                        onClick={() => {
-                            setToastMessage("Préférences sauvegardées !");
-                            setShowToast(true);
-                            setTimeout(() => setShowToast(false), 3000);
-                        }}
-                        className="px-8 py-3 bg-[#0ea5e9] text-white font-bold rounded-xl shadow-lg shadow-sky-200 hover:bg-sky-600 transition-all"
+                        onClick={handleSaveNotifications}
+                        className="px-8 py-3 bg-[#0ea5e9] text-white font-bold rounded-xl shadow-lg shadow-sky-200 hover:bg-sky-600 transition-all cursor-pointer"
                     >
                         Sauvegarder les préférences
                     </button>
@@ -286,27 +400,27 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
       case 'security':
         return (
             <div className="animate-in fade-in slide-in-from-right-4 duration-300">
-                <h2 className="text-xl font-bold text-gray-800 mb-6">Security</h2>
+                <h2 className="text-xl font-bold text-gray-800 mb-6">Sécurité & Mot de passe</h2>
                 
                 <div className="mb-8">
-                    <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-4">Change Password</h3>
+                    <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-4">Changer le mot de passe</h3>
                     <div className="space-y-4">
                         <div className="relative">
                             <input 
                                 type={showPassword ? "text" : "password"}
-                                placeholder="Current Password"
+                                placeholder="Mot de passe actuel"
                                 value={security.currentPassword}
                                 onChange={(e) => setSecurity({...security, currentPassword: e.target.value})}
-                                className="w-full bg-gray-50 rounded-xl px-4 py-3 text-gray-800 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                                className="w-full bg-gray-50 rounded-xl px-4 py-3 text-gray-800 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/20 border border-gray-200"
                             />
                         </div>
                         <div className="relative">
                             <input 
                                 type={showPassword ? "text" : "password"}
-                                placeholder="New Password"
+                                placeholder="Nouveau mot de passe"
                                 value={security.newPassword}
                                 onChange={(e) => setSecurity({...security, newPassword: e.target.value})}
-                                className="w-full bg-gray-50 rounded-xl px-4 py-3 text-gray-800 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                                className="w-full bg-gray-50 rounded-xl px-4 py-3 text-gray-800 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/20 border border-gray-200"
                             />
                              <button 
                                 onClick={() => setShowPassword(!showPassword)}
@@ -319,10 +433,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
                 </div>
 
                 <div className="mb-8 border-t border-gray-100 pt-8">
-                    <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-4">Two-Factor Authentication</h3>
+                    <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-4">Authentification à deux facteurs</h3>
                     <ToggleItem 
-                        title="Enable 2FA" 
-                        description="Secure your account with an extra layer of protection."
+                        title="Activer la 2FA" 
+                        description="Sécurisez votre compte avec une couche de protection supplémentaire."
                         icon={<Shield size={20} />}
                         active={security.twoFactor}
                         onToggle={() => setSecurity(prev => ({...prev, twoFactor: !prev.twoFactor}))}
@@ -331,10 +445,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
 
                 <div className="mt-8 flex justify-end">
                     <button 
-                        onClick={() => handleSave('Security')}
-                        className="px-8 py-3 bg-[#0ea5e9] text-white font-bold rounded-xl shadow-lg shadow-sky-200 hover:bg-sky-600 transition-all"
+                        onClick={handleSaveSecurity}
+                        className="px-8 py-3 bg-[#0ea5e9] text-white font-bold rounded-xl shadow-lg shadow-sky-200 hover:bg-sky-600 transition-all cursor-pointer"
                     >
-                        Update Security
+                        Enregistrer les paramètres de sécurité
                     </button>
                 </div>
             </div>
@@ -581,24 +695,26 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
                 Sauvegarder les codes
               </button>
             </div>
-            <div className="mt-12 pt-8 border-t border-slate-100">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600">
-                    <GraduationCap size={24} />
+            {canLaunchClotureInSettings && (
+              <div className="mt-12 pt-8 border-t border-slate-100">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600">
+                      <GraduationCap size={24} />
+                    </div>
+                    <div>
+                      <h2 className="text-xl font-bold text-gray-800">Gestion de Fin d'Année</h2>
+                      <p className="text-sm text-gray-500">Clôturer l'année scolaire, calculer les moyennes annuelles et appliquer les décisions (Passage / Redoublement).</p>
+                    </div>
                   </div>
-                  <div>
-                    <h2 className="text-xl font-bold text-gray-800">Gestion de Fin d'Année</h2>
-                    <p className="text-sm text-gray-500">Clôturer l'année scolaire, calculer les moyennes annuelles et appliquer les décisions (Passage / Redoublement).</p>
-                  </div>
-                </div>
-                <button
-                    onClick={() => setIsBilanOpen(true)}
-                    className="flex items-center gap-2 px-6 py-3 bg-indigo-600 text-white rounded-xl font-bold text-sm hover:bg-indigo-700 transition-all shadow-md shadow-indigo-600/20 active:scale-95 w-fit"
-                >
-                    <Sparkles size={18} />
-                    Lancer la Clôture de l'Année
-                </button>
-            </div>
+                  <button
+                      onClick={() => setIsBilanOpen(true)}
+                      className="flex items-center gap-2 px-6 py-3 bg-[#BFDBFE] hover:bg-[#93c5fd] text-blue-950 rounded-xl font-extrabold text-sm transition-all shadow-md shadow-blue-300/30 active:scale-95 w-fit border border-blue-300/60"
+                  >
+                      <Sparkles size={18} className="text-amber-500" />
+                      Lancer la Clôture de l'Année
+                  </button>
+              </div>
+            )}
 
           </div>
         );
@@ -625,7 +741,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
              <div className="bg-white rounded-2xl sm:rounded-3xl p-2 sm:p-4 shadow-sm flex flex-row md:flex-col gap-1.5 sm:gap-2 overflow-x-auto md:overflow-visible no-scrollbar">
                  <SettingsItem 
                     icon={<User size={18} />} 
-                    label="My Profile" 
+                    label="Mon Profil" 
                     active={activeTab === 'profile'} 
                     onClick={() => setActiveTab('profile')}
                 />
@@ -634,6 +750,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
                     label="Notifications" 
                     active={activeTab === 'notifications'}
                     onClick={() => setActiveTab('notifications')}
+                />
+                 <SettingsItem 
+                    icon={<Lock size={18} />} 
+                    label="Sécurité" 
+                    active={activeTab === 'security'}
+                    onClick={() => setActiveTab('security')}
                 />
 
                  {isDirector && (
@@ -681,7 +803,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
       </div>
 
       {/* Confirmation Modal */}
-      {isBilanOpen && (
+      {isBilanOpen && canLaunchClotureInSettings && (
           <BilanFinAnnee students={allStudents || []} onUpdateAllStudents={onUpdateAllStudents || (() => {})} onClose={() => setIsBilanOpen(false)} />
       )}
       {showLogoutConfirm && (

@@ -21,6 +21,7 @@ interface StudentCursusModalProps {
   student: Student | null;
   readOnly?: boolean;
   onUpdateStudent?: (student: Student) => void;
+  currentUser?: any;
 }
 
 const getDefaultCursusForStudent = (student: Student): CursusEntry[] => {
@@ -92,8 +93,11 @@ export const StudentCursusModal: React.FC<StudentCursusModalProps> = ({
   onClose,
   student,
   readOnly = false,
-  onUpdateStudent
+  onUpdateStudent,
+  currentUser
 }) => {
+  const isTeacherUser = currentUser?.role === 'teacher' || currentUser?.role === 'professeur' || currentUser?.accessLevel === 3;
+
   const [cursusList, setCursusList] = useState<CursusEntry[]>([]);
   const [isAddFormOpen, setIsAddFormOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<CursusEntry | null>(null);
@@ -165,7 +169,13 @@ export const StudentCursusModal: React.FC<StudentCursusModalProps> = ({
     };
   }, [isOpen]);
 
-  if (!isOpen || !student) return null;
+  const handleClose = () => {
+    window.dispatchEvent(new CustomEvent('modal-state-change', { detail: { isOpen: false } }));
+    window.dispatchEvent(new CustomEvent('hide-bottom-nav', { detail: { isHidden: false } }));
+    onClose();
+  };
+
+  if (!isOpen || isTeacherUser || !student) return null;
 
   const handleOpenAdd = () => {
     setEditingEntry(null);
@@ -258,7 +268,7 @@ export const StudentCursusModal: React.FC<StudentCursusModalProps> = ({
         <div className="flex justify-between items-center pt-5 sm:pt-7 pb-6 px-6 sm:px-8 shrink-0 relative z-10 print:hidden">
           <div className="flex items-center gap-3.5">
             <button
-              onClick={onClose}
+              onClick={handleClose}
               className="w-10 h-10 rounded-full bg-white/40 hover:bg-white/60 backdrop-blur-md border border-white/50 text-slate-900 flex items-center justify-center transition-all shadow-xs"
               title="Retourner au Dashboard"
             >
@@ -286,7 +296,7 @@ export const StudentCursusModal: React.FC<StudentCursusModalProps> = ({
             </button>
 
             <button
-              onClick={onClose}
+              onClick={handleClose}
               className="w-10 h-10 rounded-full bg-white/40 hover:bg-white/60 backdrop-blur-md border border-white/50 text-slate-900 flex items-center justify-center transition-all shadow-xs cursor-pointer"
               title="Fermer la page"
             >

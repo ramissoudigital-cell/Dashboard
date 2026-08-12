@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Minus, FileText, Printer, ChevronDown, ArrowUpRight, CheckCircle2, Clock, BookOpen, ChevronRight, X, XCircle, Plus, PenLine, Trash2, Save, Megaphone, TrendingUp, UserPlus, AlertOctagon, Settings, Check, ShoppingBag, Bell, Users, Building2, Crown, Award, HeartHandshake, GraduationCap, Camera, Upload, Image } from 'lucide-react';
+import { Search, Minus, FileText, Printer, ChevronDown, ArrowUpRight, CheckCircle2, Clock, BookOpen, ChevronRight, X, XCircle, Plus, PenLine, Trash2, Save, Megaphone, TrendingUp, UserPlus, AlertOctagon, Settings, Check, ShoppingBag, Bell, Users, Building2, Crown, Award, HeartHandshake, GraduationCap, Camera, Upload, Image, Sparkles, MessageSquare } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SpendsChart } from './SpendsChart';
 import { AppreciationCard } from './AppreciationCard';
@@ -15,6 +15,7 @@ import { isTechnicalClass, formatPeriodLabel, getPeriodOptions, calculateAnnualA
 import { getSubjectCoef } from './TransactionList';
 import { COUNTRIES_DATA } from '../data/countries';
 import { mockClasses } from '../data/mockData';
+import { getGradeAppreciations } from '../src/utils/gradeAppreciations';
 
 interface WalletDashboardProps {
   readOnly?: boolean;
@@ -111,6 +112,11 @@ export default function WalletDashboard({
   annualDecision = '',
   onAnnualDecisionChange,
 }: WalletDashboardProps) {
+  const isEducator = currentUser?.role === 'educator' || 
+                     currentUser?.role === 'éducateur' || 
+                     (currentUser?.accessLevel === 2 && currentUser?.role !== 'director' && currentUser?.role !== 'admin' && currentUser?.role !== 'teacher');
+  const canEditGrades = !readOnly && !isEducator;
+
   const [showAbsenceModal, setShowAbsenceModal] = useState(false);
   const [showEditStudentModal, setShowEditStudentModal] = useState(false);
   const [showDeleteStudentConfirm, setShowDeleteStudentConfirm] = useState(false);
@@ -243,7 +249,7 @@ export default function WalletDashboard({
   const [selectedSubject, setSelectedSubject] = useState<any>(null);
   const [currentGrades, setCurrentGrades] = useState<any[]>([]);
   const [showAddGrade, setShowAddGrade] = useState(false);
-  const [newGradeForm, setNewGradeForm] = useState({ title: '', score: '', coef: '1', type: 'devoir', interroMax: '20' });
+  const [newGradeForm, setNewGradeForm] = useState({ title: '', score: '', coef: '1', type: 'devoir', interroMax: '20', appreciation: '' });
   const [showGradeTypeDropdown, setShowGradeTypeDropdown] = useState(false);
   const [editingGradeId, setEditingGradeId] = useState<number | string | null>(null);
   const [editGradeForm, setEditGradeForm] = useState({ title: '', score: '' });
@@ -429,6 +435,7 @@ export default function WalletDashboard({
   };
 
   const handleAddGrade = () => {
+      if (!canEditGrades) return;
       if (!newGradeForm.score) return;
       const scoreNum = parseFloat(newGradeForm.score);
       const isDevoirCoef2 = newGradeForm.type === 'devoir' && newGradeForm.coef === '2';
@@ -453,7 +460,8 @@ export default function WalletDashboard({
           coef: isDevoirCoef2 ? 2 : 1,
           maxScore: isDevoirCoef2 ? 40 : (isInterro10 ? 10 : 20),
           date: 'Aujourd\'hui',
-          classAvg: isDevoirCoef2 ? 24 : (isInterro10 ? 6 : 12)
+          classAvg: isDevoirCoef2 ? 24 : (isInterro10 ? 6 : 12),
+          appreciation: newGradeForm.appreciation?.trim() || undefined
       };
       const updatedGrades = [newGrade, ...currentGrades];
       setCurrentGrades(updatedGrades);
@@ -463,21 +471,24 @@ export default function WalletDashboard({
           setSelectedSubject(updatedSubject);
           updateStudentSubjectGrades(selectedSubject.name, updatedGrades);
       }
-      setNewGradeForm({ title: '', score: '', coef: '1', type: 'devoir', interroMax: '20' });
+      setNewGradeForm({ title: '', score: '', coef: '1', type: 'devoir', interroMax: '20', appreciation: '' });
       setShowAddGrade(false);
       setShowGradeTypeDropdown(false);
       setGradeError(null);
   };
 
   const handleAddMinus = () => {
+      if (!canEditGrades) return;
       setBonusMinusConfig({ isOpen: true, type: 'minus', step: 'target', target: 'moyenne', value: '1' });
   };
 
   const handleAddBonus = () => {
+      if (!canEditGrades) return;
       setBonusMinusConfig({ isOpen: true, type: 'plus', step: 'target', target: 'moyenne', value: '1' });
   };
 
   const confirmBonusMinus = () => {
+      if (!canEditGrades) return;
       const points = parseFloat(bonusMinusConfig.value);
       if (isNaN(points) || points <= 0) return;
       
@@ -511,11 +522,13 @@ export default function WalletDashboard({
   };
 
   const handleEditGrade = (grade: any) => {
+      if (!canEditGrades) return;
       setEditingGradeId(grade.id);
       setEditGradeForm({ title: grade.title, score: (grade.points || grade.score).toString() });
   };
 
   const handleSaveEditGrade = () => {
+      if (!canEditGrades) return;
       if (!editGradeForm.title || !editGradeForm.score) return;
       const scoreNum = parseFloat(editGradeForm.score);
       
@@ -540,10 +553,12 @@ export default function WalletDashboard({
   };
 
   const handleDeleteGrade = (id: number | string) => {
+      if (!canEditGrades) return;
       setGradeToDelete(id);
   };
 
   const confirmDeleteGrade = () => {
+      if (!canEditGrades) return;
       if (gradeToDelete === null) return;
       const updatedGrades = currentGrades.filter(g => g.id !== gradeToDelete);
       setCurrentGrades(updatedGrades);
@@ -804,12 +819,22 @@ export default function WalletDashboard({
       }
   }
 
-  if (student?.class && (student.class.includes('4ème') || student.class.includes('3ème') || student.class?.match(/(2nde|Seconde|2°|1ère|1ere|1er|1°|Première|Premiere|Terminale|Tle|T°)/i))) {
+  if (!isTechnicalClass(student?.class) && student?.class && (student.class.includes('4ème') || student.class.includes('3ème') || student.class?.match(/(2nde|Seconde|2°|1ère|1ere|1er|1°|Première|Premiere|Terminale|Tle|T°)/i))) {
       initialSubjects = initialSubjects.filter(s => s?.name && s.name !== 'Allemand' && s.name !== 'Espagnol' && s.name !== 'L.V.2 (Allemand)' && s.name !== 'L.V.2 (Espagnol)');
       if (student.class.match(/(1ère D|1ere D|1°D|1D|Première D|Premiere D|Tle D|T°D|TD|Terminale D|TerminaleD)/i)) {
           initialSubjects = initialSubjects.filter(s => s?.name && !s.name.includes('L.V.2'));
       } else if (!initialSubjects.find(s => s?.name?.includes('L.V.2'))) {
           initialSubjects.push({ name: 'L.V.2 (Allemand / Espagnol)', value: 10, average: 0, fill: '#f59e0b', grades: [] });
+      }
+  }
+
+  if (isTechnicalClass(student?.class)) {
+      initialSubjects = initialSubjects.filter(s => s?.name && !s.name.toLowerCase().includes('l.v.2') && !s.name.toLowerCase().includes('lv2'));
+      if (!initialSubjects.find(s => s?.name && s.name.toLowerCase().includes('allemand'))) {
+          initialSubjects.push({ name: 'Allemand', value: 10, average: 0, fill: '#f59e0b', grades: [] });
+      }
+      if (!initialSubjects.find(s => s?.name && s.name.toLowerCase().includes('espagnol'))) {
+          initialSubjects.push({ name: 'Espagnol', value: 10, average: 0, fill: '#eab308', grades: [] });
       }
   }
 
@@ -828,7 +853,39 @@ export default function WalletDashboard({
       initialSubjects.push({ name: 'Conduite', value: 10, average: 0, fill: '#059669', grades: [] });
   }
 
-  const filteredSubjects = initialSubjects;
+  let filteredSubjects = initialSubjects.map(s => {
+    const hasGrades = s.grades && Array.isArray(s.grades) && s.grades.length > 0;
+    const computedAvg = hasGrades ? calculateSubjectAverage(s.grades) : 0;
+    return {
+      ...s,
+      average: computedAvg,
+      grades: s.grades || []
+    };
+  });
+
+  if (isTechnicalClass(student?.class)) {
+    const allemand = filteredSubjects.find(s => s.name.toLowerCase().includes("allemand"));
+    const espagnol = filteredSubjects.find(s => s.name.toLowerCase().includes("espagnol"));
+    
+    if (allemand && espagnol) {
+      const hasAllemandGrades = (allemand.grades && allemand.grades.length > 0) || (typeof allemand.average === 'number' && allemand.average > 0);
+      const hasEspagnolGrades = (espagnol.grades && espagnol.grades.length > 0) || (typeof espagnol.average === 'number' && espagnol.average > 0);
+
+      if (hasAllemandGrades && !hasEspagnolGrades) {
+        filteredSubjects = filteredSubjects.map(s => s.name.toLowerCase().includes("espagnol") ? { ...s, inactive: true } : s);
+      } else if (hasEspagnolGrades && !hasAllemandGrades) {
+        filteredSubjects = filteredSubjects.map(s => s.name.toLowerCase().includes("allemand") ? { ...s, inactive: true } : s);
+      } else if (hasAllemandGrades && hasEspagnolGrades) {
+        const countAll = allemand.grades?.length || 0;
+        const countEsp = espagnol.grades?.length || 0;
+        if (countEsp >= countAll) {
+          filteredSubjects = filteredSubjects.map(s => s.name.toLowerCase().includes("allemand") ? { ...s, inactive: true } : s);
+        } else {
+          filteredSubjects = filteredSubjects.map(s => s.name.toLowerCase().includes("espagnol") ? { ...s, inactive: true } : s);
+        }
+      }
+    }
+  }
   
   const subjects = filteredSubjects.map(s => ({
         name: s?.name || '',
@@ -838,7 +895,8 @@ export default function WalletDashboard({
         hex: s?.name?.includes('L.V.2') ? '#10b981' : (s?.fill || '#ccc'),
         active: false,
         grades: s?.grades || [],
-        average: s?.average || 0
+        average: s?.average || 0,
+        inactive: s?.inactive
       }));
 
   const safeChartData = filteredSubjects && filteredSubjects.length > 0 ? filteredSubjects : [{ name: 'Aucune donnée', value: 1, average: 0, fill: '#e5e7eb' }];
@@ -880,6 +938,7 @@ export default function WalletDashboard({
   });
 
   const totalPoints = subjects.reduce((acc, sub) => {
+    if (sub.inactive) return acc;
     if (sub.coef === 0 || sub.name.toLowerCase().includes('informatique')) {
       const g = parseFloat(sub.grade || '0');
       const bonus = g > 10 ? g - 10 : 0;
@@ -889,6 +948,7 @@ export default function WalletDashboard({
   }, 0);
 
   const totalCoef = subjects.reduce((acc, sub) => {
+    if (sub.inactive) return acc;
     if (sub.coef === 0 || sub.name.toLowerCase().includes('informatique')) {
       return acc;
     }
@@ -900,8 +960,14 @@ export default function WalletDashboard({
 
   const teachers = JSON.parse(localStorage.getItem('school_db_teachers') || '[]');
   const isPrincipalForClass = checkIsPrincipalForClass(currentUser, student?.class, teachers);
+  
+  const isTeacherRole = currentUser?.role === 'teacher' || 
+                        currentUser?.role === 'professeur' || 
+                        currentUser?.role === 'prof' || 
+                        currentUser?.role === 'enseignant' || 
+                        Boolean(currentUser?.isTeacher);
 
-  const isAdminOrDirector = currentUser?.role === 'admin' || currentUser?.role === 'director' || currentUser?.accessLevel === 5 || currentUser?.accessLevel === 2;
+  const isAdminOrDirector = (currentUser?.role === 'admin' || currentUser?.role === 'director' || currentUser?.accessLevel === 5) && !isEducator;
   const isStaffWhoCanManageStudents = !readOnly && (
     currentUser?.role === 'admin' || 
     currentUser?.role === 'director' || 
@@ -913,8 +979,8 @@ export default function WalletDashboard({
     currentUser?.accessLevel === 4
   ) && currentUser?.role !== 'teacher' && currentUser?.role !== 'parent' && currentUser?.role !== 'student';
 
-  const canSignTeacherSignature = propCanSign !== undefined ? propCanSign : (isAdminOrDirector || isPrincipalForClass);
-  const canEditAppreciation = isAdminOrDirector || isPrincipalForClass;
+  const canSignTeacherSignature = propCanSign !== undefined ? propCanSign : (isAdminOrDirector || isPrincipalForClass || isTeacherRole);
+  const canEditAppreciation = isAdminOrDirector || isPrincipalForClass || isTeacherRole;
   const canEditDirectorSection = currentUser?.accessLevel === 5 || currentUser?.role === 'director';
 
   const t1Avg = student?.trimesters?.['1er trim']?.average ?? null;
@@ -1142,10 +1208,8 @@ export default function WalletDashboard({
          </div>
 
          {/* Chart */}
-         <div className="relative h-[260px] sm:h-[280px] w-full mb-10 flex w-[calc(100%+3rem)] mt-[2px] -ml-[69px] overflow-hidden">
-            <div className="scale-75 origin-top w-[133%] h-[133%] pointer-events-none">
-                <SpendsChart data={student?.performance || []} overallAverage={average} studentClass={student?.class} />
-            </div>
+         <div className="relative w-full mb-8">
+            <SpendsChart data={student?.performance || []} overallAverage={average} studentClass={student?.class} />
          </div>
 
          {/* Assiduité Widget */}
@@ -1406,9 +1470,10 @@ export default function WalletDashboard({
 
          </div>
 
-         {(selectedTrim === '3ème trim' || selectedTrim === '3ème Trimestre') && (
+         {((isTech && (selectedTrim === '2ème trim' || selectedTrim === '2ème Trimestre' || selectedTrim === '2ème Semestre' || selectedTrim === 'Semestre 2' || selectedTrim === '2e Sem' || selectedTrim === '2ème Sem')) || (!isTech && (selectedTrim === '3ème trim' || selectedTrim === '3ème Trimestre'))) && (
             <div className="mt-8">
                <BilanFinAnneeCard 
+                  isTech={isTech}
                   t1Avg={t1Avg}
                   t2Avg={t2Avg}
                   t3Avg={t3Avg}
@@ -1439,6 +1504,7 @@ export default function WalletDashboard({
                   onStampImageChange={onStampImageChange || (() => {})}
                   canEditAppreciation={canEditAppreciation}
                   canEditDirectorSection={canEditDirectorSection}
+                  currentUser={currentUser}
                />
             </div>
          )}
@@ -1478,7 +1544,7 @@ export default function WalletDashboard({
                 <div className="flex justify-between items-center mb-4 flex-wrap gap-2">
                     <h3 className="font-bold text-gray-800">Notes & Devoirs</h3>
                     <div className="flex items-center gap-2 flex-wrap">
-                        {!readOnly && (
+                        {canEditGrades && (
                             <button 
                                 onClick={() => setShowAddGrade(!showAddGrade)}
                                 className="flex items-center gap-1 text-xs font-semibold text-sky-600 bg-sky-50 border border-sky-200/80 px-3 py-1.5 rounded-xl hover:bg-sky-100 transition-colors"
@@ -1490,7 +1556,7 @@ export default function WalletDashboard({
                 </div>
 
                 {draftSavedNotification && (
-                    <div className="mb-4 px-3.5 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold rounded-xl flex items-center justify-between shadow-sm animate-in fade-in">
+                    <div className="mb-4 px-3.5 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold rounded-xl flex items-center justify-between shadow-sm animate-in fade-in shrink-0">
                         <div className="flex items-center gap-2">
                             <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
                             <span>{draftSavedNotification}</span>
@@ -1501,9 +1567,11 @@ export default function WalletDashboard({
                     </div>
                 )}
 
-                {/* Add Grade Form (Only if not ReadOnly) */}
-                {showAddGrade && !readOnly && (
-                    <div className="mb-6 bg-slate-50 p-4 rounded-2xl border border-slate-200/80 animate-in slide-in-from-top-2 shrink-0">
+                {/* Scrollable Modal Body */}
+                <div className="flex flex-col gap-3 flex-1 overflow-y-auto pr-2 custom-scrollbar pb-16">
+                    {/* Add Grade Form (Only if canEditGrades) */}
+                    {showAddGrade && canEditGrades && (
+                        <div className="mb-4 bg-slate-50 p-4 rounded-2xl border border-slate-200/80 animate-in slide-in-from-top-2 shrink-0">
                         <div className="flex flex-col gap-3">
                             {/* Styled Dropdown for Grade Type */}
                             <div className="relative">
@@ -1676,6 +1744,64 @@ export default function WalletDashboard({
                                 </div>
                             </div>
 
+                            {/* Section Appréciation automatique / sur-mesure selon la note */}
+                            <div className="bg-white p-3 rounded-xl border border-slate-200/80">
+                                <div className="flex items-center justify-between mb-1.5">
+                                    <label className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5 uppercase tracking-wider">
+                                        <Sparkles size={13} className="text-amber-500" />
+                                        Appréciation selon la note
+                                    </label>
+                                    {newGradeForm.score && !isNaN(parseFloat(newGradeForm.score)) && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const scoreNum = parseFloat(newGradeForm.score);
+                                                const isDevoirCoef2 = newGradeForm.type === 'devoir' && newGradeForm.coef === '2';
+                                                const isInterro10 = newGradeForm.type === 'interrogation' && newGradeForm.interroMax === '10';
+                                                const maxLimit = isDevoirCoef2 ? 40 : (isInterro10 ? 10 : 20);
+                                                const appInfo = getGradeAppreciations(scoreNum, maxLimit);
+                                                setNewGradeForm({ ...newGradeForm, appreciation: appInfo.defaultAppreciation });
+                                            }}
+                                            className="text-[10px] font-extrabold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200/80 px-2.5 py-1 rounded-lg transition-all flex items-center gap-1 active:scale-95"
+                                        >
+                                            <Sparkles size={11} className="text-amber-500" />
+                                            Générer auto
+                                        </button>
+                                    )}
+                                </div>
+
+                                <input
+                                    placeholder="Ex: Excellent travail, élève très attentif..."
+                                    className="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-medium bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-colors"
+                                    value={newGradeForm.appreciation || ''}
+                                    onChange={e => setNewGradeForm({ ...newGradeForm, appreciation: e.target.value })}
+                                />
+
+                                {/* Suggestions d'appréciations personnalisées selon la note tapée */}
+                                {newGradeForm.score && !isNaN(parseFloat(newGradeForm.score)) && (
+                                    <div className="flex flex-wrap items-center gap-1.5 pt-2">
+                                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mr-0.5">Suggestions :</span>
+                                        {getGradeAppreciations(
+                                            parseFloat(newGradeForm.score),
+                                            newGradeForm.type === 'devoir' && newGradeForm.coef === '2' ? 40 : (newGradeForm.type === 'interrogation' && newGradeForm.interroMax === '10' ? 10 : 20)
+                                        ).suggestions.map((sug, idx) => (
+                                            <button
+                                                key={idx}
+                                                type="button"
+                                                onClick={() => setNewGradeForm({ ...newGradeForm, appreciation: sug })}
+                                                className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border transition-all ${
+                                                    newGradeForm.appreciation === sug
+                                                        ? 'bg-sky-600 text-white border-sky-600 shadow-sm scale-105'
+                                                        : 'bg-slate-50 hover:bg-sky-50 hover:border-sky-200 text-slate-700 border-slate-200'
+                                                }`}
+                                            >
+                                                {sug}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+
                             {gradeError && (
                                 <p className="text-xs text-red-500 font-semibold">{gradeError}</p>
                             )}
@@ -1691,8 +1817,7 @@ export default function WalletDashboard({
                     </div>
                 )}
 
-                <div className="flex flex-col gap-3 flex-1 overflow-y-auto pr-2 custom-scrollbar pb-12">
-                    {currentGrades.length === 0 ? (
+                {currentGrades.length === 0 ? (
                         <div className="text-center py-8 text-gray-500 text-sm">
                             Aucune note enregistrée.
                         </div>
@@ -1718,7 +1843,13 @@ export default function WalletDashboard({
                                 <>
                                     <div className="flex flex-col">
                                         <span className="font-bold text-gray-800">{grade.title}</span>
-                                        <span className="text-xs text-gray-400">{grade.date}</span>
+                                        {grade.appreciation && (
+                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 mt-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200/70 w-fit">
+                                                <MessageSquare size={10} className="text-amber-600 shrink-0" />
+                                                {grade.appreciation}
+                                            </span>
+                                        )}
+                                        <span className="text-xs text-gray-400 mt-0.5">{grade.date}</span>
                                     </div>
                                     <div className="flex items-center gap-4">
                                         {grade.type === 'plus' || grade.isBonus || (grade.title && (grade.title.includes('Participation (+') || grade.title.includes('Bonus/Malus (+')) ) ? (
@@ -1732,7 +1863,7 @@ export default function WalletDashboard({
                                         ) : (
                                             <span className="text-lg font-bold text-sky-600">{grade.score}/{(grade as any).maxScore || (grade.coef === 2 ? 40 : 20)}</span>
                                         )}
-                                        {!readOnly && (
+                                        {canEditGrades && (
                                             <div className="flex items-center gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                                 <button onClick={() => handleEditGrade(grade)} className="p-1.5 text-gray-400 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors">
                                                     <PenLine size={16} />
@@ -1749,7 +1880,7 @@ export default function WalletDashboard({
                     ))
                 )}
                 </div>
-                {!readOnly && (
+                {canEditGrades && (
                     <div className="flex items-center justify-between pt-4 border-t border-gray-100 mt-2 shrink-0">
                         <button 
                             onClick={handleAddMinus}
@@ -2584,7 +2715,8 @@ export default function WalletDashboard({
                     const parts = t.split(',').map(p => p.trim());
                     return parts.some(p => p && (p === s || p.includes(s) || s.includes(p)));
                   };
-                  const isRestricted = isTeacher && currentUser?.subject && !isSubjectMatch(currentUser.subject, subject.name);
+                  const isInactive = Boolean(subject.inactive);
+                  const isRestricted = isInactive || (isTeacher && currentUser?.subject && !isSubjectMatch(currentUser.subject, subject.name));
                   
                   return (
                     <div 
@@ -2595,15 +2727,17 @@ export default function WalletDashboard({
                           setShowMobileSubjects(false);
                         }
                       }}
-                      className={`flex items-center justify-between ${isRestricted ? 'opacity-50 grayscale' : 'cursor-pointer hover:opacity-80 transition-opacity'}`}
+                      className={`flex items-center justify-between ${isRestricted ? 'opacity-50 grayscale cursor-not-allowed' : 'cursor-pointer hover:opacity-80 transition-opacity'}`}
                     >
                       <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0 pr-6">
-                        <div className={`w-[52px] h-[52px] ${subject.color || 'bg-blue-500'} rounded-[18px] flex items-center justify-center shrink-0 shadow-sm text-white`}>
+                        <div className={`w-[52px] h-[52px] ${isInactive ? 'bg-gray-400' : (subject.color || 'bg-blue-500')} rounded-[18px] flex items-center justify-center shrink-0 shadow-sm text-white`}>
                           <BookOpen className="w-[26px] h-[26px]" strokeWidth={2.5} />
                         </div>
                         <div className="flex flex-col gap-0.5 min-w-0">
-                          <span className="font-bold text-[#2A346E] text-[15px] sm:text-[16px] tracking-tight truncate">{subject.name}</span>
-                          {subject.coef === 0 ? (
+                          <span className={`font-bold text-[15px] sm:text-[16px] tracking-tight truncate ${isInactive ? 'line-through text-slate-500' : 'text-[#2A346E]'}`}>{subject.name}</span>
+                          {isInactive ? (
+                            <span className="text-[11px] font-bold text-red-500 bg-red-50 px-2 py-0.5 rounded-full w-max">Non suivie (LV2)</span>
+                          ) : subject.coef === 0 ? (
                             <span className="text-[13px] text-[#2A346E] opacity-60 font-medium truncate">Bonus</span>
                           ) : (
                             <span className="text-[13px] text-[#2A346E] opacity-60 font-medium truncate">Coef. {subject.coef}</span>
@@ -2611,8 +2745,8 @@ export default function WalletDashboard({
                         </div>
                       </div>
                       <div className="flex items-baseline gap-1 shrink-0 ml-auto pl-4">
-                        <span className="font-black text-[20px] sm:text-[22px] text-[#2A346E] tracking-tight">{subject.grade}</span>
-                        <span className="text-[12px] sm:text-[13px] text-[#2A346E] opacity-60 font-medium">/ 20</span>
+                        <span className={`font-black text-[20px] sm:text-[22px] tracking-tight ${isInactive ? 'text-slate-400' : 'text-[#2A346E]'}`}>{isInactive ? '-' : subject.grade}</span>
+                        {!isInactive && <span className="text-[12px] sm:text-[13px] text-[#2A346E] opacity-60 font-medium">/ 20</span>}
                         <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 ml-1 text-slate-300" />
                       </div>
                     </div>

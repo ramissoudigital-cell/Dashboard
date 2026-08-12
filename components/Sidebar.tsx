@@ -16,19 +16,15 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ activePage, onNavigate, userRole, userLevel, userSection, currentUser }) => {
-    const [isHidden, setIsHidden] = useState(false);
+  const [isHidden, setIsHidden] = useState(false);
 
   useEffect(() => {
-    const handleHideNav = (e: CustomEvent) => {
-      setIsHidden(e.detail.isHidden);
+    const handleModalState = (e: any) => {
+      setIsHidden(e.detail?.isOpen ?? false);
     };
-
-    window.addEventListener('hide-bottom-nav', handleHideNav as EventListener);
-    return () => {
-      window.removeEventListener('hide-bottom-nav', handleHideNav as EventListener);
-    };
+    window.addEventListener('modal-state-change', handleModalState);
+    return () => window.removeEventListener('modal-state-change', handleModalState);
   }, []);
-
 
   const isPrimaryUser = userSection === 'Primaire';
 
@@ -39,7 +35,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activePage, onNavigate, userRo
       ...(userLevel && userLevel >= 2 && userRole !== 'teacher' ? [{ id: 'communication', label: 'Diffusion', icon: <Megaphone size={20} /> }] : []),
       ...(userLevel && userLevel >= 2 && userRole !== 'teacher' ? [{ id: 'registration', label: 'Registre', icon: <UserPlus size={20} /> }] : []),
       ...(userLevel && userLevel >= 4 ? [{ id: 'insights', label: 'Croissance', icon: <BarChart3 size={20} /> }] : []),
-      ...(userLevel && userLevel >= 2 ? [{ id: 'students', label: 'Présences', icon: <ClipboardCheck size={20} /> }] : []),
+      ...(userLevel && userLevel >= 2 && userRole !== 'cashier' ? [{ id: 'students', label: 'Présences', icon: <ClipboardCheck size={20} /> }] : []),
       ...(userLevel && userLevel >= 1 ? [{ id: 'teachers', label: 'Professeurs', icon: <GraduationCap size={20} /> }] : []),
       ...(!isPrimaryUser && userLevel && userLevel >= 1 && userRole !== 'student' && userRole !== 'parent' ? [{ id: 'conseil', label: "Conseil d'ens. (CE)", icon: <Users size={20} /> }] : []),
       ...(!isPrimaryUser && userLevel && userLevel >= 1 && userRole !== 'student' && userRole !== 'parent' ? [{ id: 'responsables_up', label: "Responsables UP", icon: <Building2 size={20} /> }] : []),
@@ -54,20 +50,20 @@ export const Sidebar: React.FC<SidebarProps> = ({ activePage, onNavigate, userRo
   ];
 
   return (
-    <AnimatePresence>
+    <AnimatePresence initial={false}>
       {!isHidden && (
-        <motion.div
-          initial={{ width: 0, opacity: 0, x: -50 }}
-          animate={{ width: 270, opacity: 1, x: 0, transition: { type: "spring", stiffness: 300, damping: 30, duration: 0.4 } }}
-          exit={{ width: 0, opacity: 0, x: -50, transition: { type: "spring", stiffness: 300, damping: 30, duration: 0.3 } }}
-          className="hidden md:flex print:hidden relative h-full shrink-0"
+        <motion.aside 
+          initial={{ width: 0, opacity: 0 }}
+          animate={{ width: 270, opacity: 1 }}
+          exit={{ width: 0, opacity: 0 }}
+          transition={{ duration: 0.3 }}
+          className="hidden md:flex print:hidden relative h-full shrink-0 overflow-hidden"
         >
-    <>
-      {/* Sidebar Container - HIDDEN on mobile (hidden md:flex) */}
-      <div className="relative w-[270px] bg-[#BFDBFE] text-slate-900 h-full overflow-hidden overflow-x-hidden shrink-0 select-none">
-        <div className="w-[270px] h-full py-8 pl-6 pr-0 flex flex-col shrink-0 overflow-x-hidden">
-        
-        {/* Decorative Background Blobs */}
+          {/* Sidebar Container - HIDDEN on mobile (hidden md:flex) */}
+          <div className="relative w-[270px] bg-[#BFDBFE] text-slate-900 h-full overflow-hidden overflow-x-hidden shrink-0 select-none">
+            <div className="w-[270px] h-full py-8 pl-6 pr-0 flex flex-col shrink-0 overflow-x-hidden">
+            
+            {/* Decorative Background Blobs */}
         <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
             {/* Top blob */}
             <div className="absolute -top-16 -left-16 w-56 h-56 bg-white/20 rounded-[4rem] rotate-12"></div>
@@ -117,8 +113,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activePage, onNavigate, userRo
         </nav>
         </div>
       </div>
-    </>
-        </motion.div>
+        </motion.aside>
       )}
     </AnimatePresence>
   );

@@ -2,17 +2,136 @@
  * Utility functions for teacher permissions and role checking
  */
 
+export function matchesClass(c1?: any, c2?: any): boolean {
+  if (!c1 || !c2) return false;
+  const s1 = String(c1).trim();
+  const s2 = String(c2).trim();
+  if (!s1 || !s2) return false;
+
+  if (s1.toLowerCase() === s2.toLowerCase()) return true;
+
+  const normalize = (str: string) => 
+    str
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[\s\-_.]+/g, '');
+
+  const norm1 = normalize(s1);
+  const norm2 = normalize(s2);
+  if (norm1 === norm2) return true;
+
+  const short1 = norm1.replace(/eme/g, '').replace(/ere/g, '').replace(/er/g, '');
+  const short2 = norm2.replace(/eme/g, '').replace(/ere/g, '').replace(/er/g, '');
+  if (short1 === short2) return true;
+
+  if (short1.length >= 2 && short2.length >= 2) {
+    if (short1.includes(short2) || short2.includes(short1)) return true;
+  }
+
+  return false;
+}
+
+export function getTeacherPPClasses(t: any): string[] {
+  if (!t) return [];
+  const classes: string[] = [];
+
+  const add = (val: any) => {
+    if (!val) return;
+    if (Array.isArray(val)) {
+      val.forEach(item => add(item));
+    } else if (typeof val === 'string') {
+      val.split(',').forEach(item => {
+        const trimmed = item.trim();
+        if (trimmed) classes.push(trimmed);
+      });
+    }
+  };
+
+  add(t.principalClasses);
+  add(t.principalClass);
+  add(t.mainClass);
+  add(t.ppClass);
+  add(t.ppClasses);
+
+  const isPP = Boolean(t.isPrincipal) || String(t.isPrincipal) === 'true' || t.isProfesseurPrincipal === true || Boolean(t.isPP);
+
+  if (isPP || classes.length === 0) {
+    add(t.assignedClass);
+    add(t.assignedClasses);
+    add(t.classes);
+    add(t.class);
+    add(t.room);
+  }
+
+  return classes;
+}
+
+export function matchesTeacherUser(currentUser: any, teacher: any): boolean {
+  if (!currentUser || !teacher) return false;
+
+  const cId = String(currentUser.id || '').replace(/^teacher-/, '');
+  const tId = String(teacher.id || '').replace(/^teacher-/, '');
+  if (cId && tId && cId === tId) return true;
+
+  const cUid = String(currentUser.uid || currentUser.authUid || '').replace(/^teacher-/, '');
+  const tUid = String(teacher.uid || teacher.authUid || '').replace(/^teacher-/, '');
+  if (cUid && tUid && cUid === tUid) return true;
+
+  if (cId && tUid && cId === tUid) return true;
+  if (cUid && tId && cUid === tId) return true;
+
+  if (currentUser.matricule && teacher.matricule && 
+      String(currentUser.matricule).trim().toLowerCase() === String(teacher.matricule).trim().toLowerCase()) {
+    return true;
+  }
+
+  if (currentUser.email && teacher.email && 
+      String(currentUser.email).trim().toLowerCase() === String(teacher.email).trim().toLowerCase()) {
+    return true;
+  }
+
+  if (currentUser.name && teacher.name) {
+    const cName = String(currentUser.name).trim().toLowerCase();
+    const tName = String(teacher.name).trim().toLowerCase();
+    if (cName === tName) return true;
+    if (cName.length > 3 && tName.length > 3 && (cName.includes(tName) || tName.includes(cName))) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 export function checkIsPrincipalForClass(currentUser: any, targetClassName?: string, teachersList?: any[]): boolean {
   if (!currentUser || !targetClassName) return false;
 
-  const normalize = (str?: string) => (str || '').trim().toLowerCase().replace(/[\s\-_]+/g, '');
-  const normTarget = normalize(targetClassName);
-  if (!normTarget) return false;
+  const role = String(currentUser.role || '').toLowerCase();
+  if (role === 'admin' || role === 'director' || currentUser.accessLevel === 5 || currentUser.accessLevel === 4) {
+    return true;
+  }
 
-  const isTeacherRole = currentUser.role === 'teacher' || currentUser.role === 'professeur' || currentUser.accessLevel === 3;
+  const isTeacherRole = 
+    role === 'teacher' || 
+    role === 'professeur' || 
+    role === 'enseignant' || 
+    role === 'prof' || 
+    role.includes('teacher') || 
+    role.includes('prof') || 
+    role.includes('enseign') || 
+    String(currentUser.accessLevel) === '3' || 
+    Boolean(currentUser.isTeacher) || 
+    Boolean(currentUser.isPrincipal) || 
+    (currentUser.principalClasses && (Array.isArray(currentUser.principalClasses) ? currentUser.principalClasses.length > 0 : String(currentUser.principalClasses).trim() !== ''));
+
   if (!isTeacherRole) return false;
 
-  const teachers = teachersList && teachersList.length > 0 
+  const userPPClasses = getTeacherPPClasses(currentUser);
+  if (userPPClasses.some(c => matchesClass(c, targetClassName))) {
+    return true;
+  }
+
+  const teachers: any[] = teachersList && teachersList.length > 0 
     ? teachersList 
     : (() => {
         try {
@@ -22,73 +141,54 @@ export function checkIsPrincipalForClass(currentUser: any, targetClassName?: str
         }
       })();
 
-  const teacherProfile = teachers.find((t: any) => 
-    (t.id && currentUser.id && String(t.id) === String(currentUser.id)) ||
-    (t.matricule && currentUser.matricule && String(t.matricule).toLowerCase() === String(currentUser.matricule).toLowerCase()) ||
-    (t.email && currentUser.email && String(t.email).toLowerCase() === String(currentUser.email).toLowerCase()) ||
-    (t.name && currentUser.name && String(t.name).toLowerCase() === String(currentUser.name).toLowerCase())
-  );
-
-  const checkObjForTarget = (t: any): boolean => {
-    if (!t) return false;
-
-    // Check if marked as PP
-    const isPPFlag = Boolean(t.isPrincipal) || String(t.isPrincipal) === 'true' || t.isProfesseurPrincipal === true || Boolean(t.isPP);
-
-    // Extract explicit principal classes ONLY
-    const explicitPPClasses: string[] = [];
-    const extractClasses = (val: any) => {
-      if (!val) return;
-      if (Array.isArray(val)) {
-        val.forEach(item => extractClasses(item));
-      } else if (typeof val === 'string') {
-        val.split(',').forEach(item => {
-          const trimmed = item.trim();
-          if (trimmed) explicitPPClasses.push(trimmed);
-        });
-      }
-    };
-
-    extractClasses(t.principalClasses);
-    extractClasses(t.principalClass);
-    extractClasses(t.mainClass);
-
-    if (explicitPPClasses.length > 0) {
-      // Teacher has explicit principal classes listed. ONLY match against these!
-      return explicitPPClasses.map(c => normalize(c)).includes(normTarget);
+  const matchedTeacher = teachers.find((t: any) => matchesTeacherUser(currentUser, t));
+  if (matchedTeacher) {
+    const teacherPPClasses = getTeacherPPClasses(matchedTeacher);
+    if (teacherPPClasses.some(c => matchesClass(c, targetClassName))) {
+      return true;
     }
+  }
 
-    // If no explicit principalClasses array, check if teacher is marked as isPrincipal
-    if (!isPPFlag) {
-      return false; // Not a principal teacher at all
-    }
+  const mainTeacherForClass = teachers.find((t: any) => {
+    const ppCls = getTeacherPPClasses(t);
+    return ppCls.some(c => matchesClass(c, targetClassName));
+  });
 
-    // If teacher is isPrincipal=true but no explicit principalClasses list exists:
-    // Only check assignedClass / class (single class)
-    const singleClassCandidates: string[] = [];
-    if (t.assignedClass) singleClassCandidates.push(String(t.assignedClass));
-    if (t.class) singleClassCandidates.push(String(t.class));
-    
-    // If assignedClasses exists and has exactly 1 element
-    if (Array.isArray(t.assignedClasses) && t.assignedClasses.length === 1) {
-      singleClassCandidates.push(String(t.assignedClasses[0]));
-    }
-
-    if (singleClassCandidates.length > 0) {
-      return singleClassCandidates.map(c => normalize(c)).includes(normTarget);
-    }
-
-    return false;
-  };
-
-  // Check matched teacherProfile from DB/teachers list first
-  if (teacherProfile && checkObjForTarget(teacherProfile)) {
+  if (mainTeacherForClass && matchesTeacherUser(currentUser, mainTeacherForClass)) {
     return true;
   }
 
-  // Check currentUser object
-  if (checkObjForTarget(currentUser)) {
-    return true;
+  const explicitPPForClass = teachers.some((t: any) => {
+    const isPP = Boolean(t.isPrincipal) || String(t.isPrincipal) === 'true' || t.isProfesseurPrincipal === true;
+    if (!isPP) return false;
+    const ppCls = getTeacherPPClasses(t);
+    return ppCls.some(c => matchesClass(c, targetClassName));
+  });
+
+  if (!explicitPPForClass) {
+    const userAssignedClasses = [
+      ...(Array.isArray(currentUser.assignedClasses) ? currentUser.assignedClasses : typeof currentUser.assignedClasses === 'string' ? currentUser.assignedClasses.split(',') : []),
+      currentUser.assignedClass,
+      currentUser.class,
+      currentUser.room
+    ].filter(Boolean);
+
+    if (userAssignedClasses.some(c => matchesClass(c, targetClassName))) {
+      return true;
+    }
+
+    if (matchedTeacher) {
+      const teacherAssignedClasses = [
+        ...(Array.isArray(matchedTeacher.assignedClasses) ? matchedTeacher.assignedClasses : typeof matchedTeacher.assignedClasses === 'string' ? matchedTeacher.assignedClasses.split(',') : []),
+        matchedTeacher.assignedClass,
+        matchedTeacher.class,
+        matchedTeacher.room
+      ].filter(Boolean);
+
+      if (teacherAssignedClasses.some(c => matchesClass(c, targetClassName))) {
+        return true;
+      }
+    }
   }
 
   return false;
@@ -96,37 +196,20 @@ export function checkIsPrincipalForClass(currentUser: any, targetClassName?: str
 
 export function getClassPrincipalTeacherSignature(targetClassName?: string): { signature?: string; teacherName?: string } {
   if (!targetClassName) return {};
-  const normalize = (str?: string) => (str || '').trim().toLowerCase().replace(/[\s\-_]+/g, '');
-  const normTarget = normalize(targetClassName);
-  if (!normTarget) return {};
 
   try {
-    // 1. Check school_db_class_pp_signatures
     const storedMap = JSON.parse(localStorage.getItem('school_db_class_pp_signatures') || '{}');
-    if (storedMap[normTarget]) {
-      return storedMap[normTarget];
+    for (const key of Object.keys(storedMap)) {
+      if (matchesClass(key, targetClassName)) {
+        return storedMap[key];
+      }
     }
 
-    // 2. Check teachers list in localStorage
     const teachers: any[] = JSON.parse(localStorage.getItem('school_db_teachers') || '[]');
     const teacherPP = teachers.find(t => {
       if (!t) return false;
-      const isPP = Boolean(t.isPrincipal) || String(t.isPrincipal) === 'true' || t.isProfesseurPrincipal === true;
-      if (!isPP) return false;
-      const classesList: string[] = [];
-      const add = (v: any) => {
-        if (!v) return;
-        if (Array.isArray(v)) v.forEach(i => add(i));
-        else if (typeof v === 'string') v.split(',').forEach(i => { if (i.trim()) classesList.push(i.trim()); });
-      };
-      add(t.principalClasses);
-      add(t.principalClass);
-      add(t.mainClass);
-      if (classesList.length === 0) {
-        add(t.assignedClass);
-        add(t.class);
-      }
-      return classesList.map(c => normalize(c)).includes(normTarget);
+      const ppClasses = getTeacherPPClasses(t);
+      return ppClasses.some(c => matchesClass(c, targetClassName));
     });
 
     if (teacherPP && (teacherPP.teacherSignature || teacherPP.signature || teacherPP.signatureUrl)) {
@@ -134,9 +217,8 @@ export function getClassPrincipalTeacherSignature(targetClassName?: string): { s
       return { signature: sig, teacherName: teacherPP.name };
     }
 
-    // 3. Fallback: Check if any student in this class has a teacherSignature
     const students: any[] = JSON.parse(localStorage.getItem('school_db_students') || '[]');
-    const studentWithSig = students.find(s => s.class && normalize(s.class) === normTarget && s.teacherSignature);
+    const studentWithSig = students.find(s => s.class && matchesClass(s.class, targetClassName) && s.teacherSignature);
     if (studentWithSig) {
       return { signature: studentWithSig.teacherSignature, teacherName: studentWithSig.mainTeacherName };
     }
@@ -149,21 +231,16 @@ export function getClassPrincipalTeacherSignature(targetClassName?: string): { s
 
 export function saveClassPrincipalTeacherSignature(targetClassName: string, signatureUrl: string, teacherName: string): void {
   if (!targetClassName) return;
-  const normalize = (str?: string) => (str || '').trim().toLowerCase().replace(/[\s\-_]+/g, '');
-  const normTarget = normalize(targetClassName);
-  if (!normTarget) return;
 
   try {
-    // 1. Save in school_db_class_pp_signatures
     const storedMap = JSON.parse(localStorage.getItem('school_db_class_pp_signatures') || '{}');
-    storedMap[normTarget] = { signature: signatureUrl, teacherName };
+    storedMap[targetClassName] = { signature: signatureUrl, teacherName };
     localStorage.setItem('school_db_class_pp_signatures', JSON.stringify(storedMap));
 
-    // 2. Update all students in school_db_students for this class
     const students: any[] = JSON.parse(localStorage.getItem('school_db_students') || '[]');
     let updatedAny = false;
     const newStudents = students.map((s: any) => {
-      if (s.class && normalize(s.class) === normTarget) {
+      if (s.class && matchesClass(s.class, targetClassName)) {
         updatedAny = true;
         return {
           ...s,
@@ -177,7 +254,6 @@ export function saveClassPrincipalTeacherSignature(targetClassName: string, sign
       localStorage.setItem('school_db_students', JSON.stringify(newStudents));
     }
 
-    // 3. Update matching teacher profile in school_db_teachers if found
     const teachers: any[] = JSON.parse(localStorage.getItem('school_db_teachers') || '[]');
     let teacherUpdated = false;
     const newTeachers = teachers.map((t: any) => {
@@ -203,21 +279,20 @@ export function saveClassPrincipalTeacherSignature(targetClassName: string, sign
 
 export function deleteClassPrincipalTeacherSignature(targetClassName: string): void {
   if (!targetClassName) return;
-  const normalize = (str?: string) => (str || '').trim().toLowerCase().replace(/[\s\-_]+/g, '');
-  const normTarget = normalize(targetClassName);
-  if (!normTarget) return;
 
   try {
-    // 1. Remove from school_db_class_pp_signatures
     const storedMap = JSON.parse(localStorage.getItem('school_db_class_pp_signatures') || '{}');
-    delete storedMap[normTarget];
+    for (const key of Object.keys(storedMap)) {
+      if (matchesClass(key, targetClassName)) {
+        delete storedMap[key];
+      }
+    }
     localStorage.setItem('school_db_class_pp_signatures', JSON.stringify(storedMap));
 
-    // 2. Clear from all students in school_db_students for this class
     const students: any[] = JSON.parse(localStorage.getItem('school_db_students') || '[]');
     let updatedAny = false;
     const newStudents = students.map((s: any) => {
-      if (s.class && normalize(s.class) === normTarget) {
+      if (s.class && matchesClass(s.class, targetClassName)) {
         updatedAny = true;
         const copy = { ...s };
         delete copy.teacherSignature;
@@ -235,4 +310,5 @@ export function deleteClassPrincipalTeacherSignature(targetClassName: string): v
     console.error('Error deleting class signature:', e);
   }
 }
+
 
