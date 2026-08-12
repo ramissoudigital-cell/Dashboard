@@ -12,7 +12,7 @@ let firestoreDb;
 try {
   const dbId = firebaseConfig.firestoreDatabaseId || undefined;
   firestoreDb = initializeFirestore(app, {
-    experimentalAutoDetectLongPolling: true,
+    experimentalForceLongPolling: true,
   }, dbId);
 } catch (e) {
   firestoreDb = firebaseConfig.firestoreDatabaseId

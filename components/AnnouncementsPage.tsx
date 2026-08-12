@@ -31,7 +31,8 @@ import {
   Briefcase,
   Check,
   Building2,
-  CalendarRange
+  CalendarRange,
+  Printer
 } from 'lucide-react';
 import { User } from '../types';
 import { CustomSelect } from './CustomSelect';
@@ -705,6 +706,184 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
   };
 
   // Duty Schedule Handlers
+  const handlePrintDutySchedule = () => {
+    const streamTitle = dutyStream === 'general' 
+      ? "Enseignement Général (Collège & Lycée)" 
+      : "Enseignement Technique & Professionnel";
+    const periodTitle = dutyStream === 'general'
+      ? (dutyPeriod === 'T1' ? '1er Trimestre (T1)' : dutyPeriod === 'T2' ? '2ème Trimestre (T2)' : '3ème Trimestre (T3)')
+      : (dutyPeriod === 'S1' ? '1er Semestre (S1)' : '2ème Semestre (S2)');
+    
+    const title = "PLANIFICATION DES DEVOIRS ET ÉVALUATIONS";
+    const subtitle = `${streamTitle} • ${periodTitle}`;
+
+    const DAYS_ORDER: ('Lundi' | 'Mardi' | 'Mercredi' | 'Jeudi' | 'Vendredi' | 'Samedi')[] = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+
+    let tableRowsHtml = '';
+
+    DAYS_ORDER.forEach((day) => {
+      const dayDuties = filteredDutyItems.filter(d => d.dayOfWeek === day);
+      if (dayDuties.length === 0) return;
+
+      dayDuties.forEach((duty, idx) => {
+        tableRowsHtml += `
+          <tr style="border-bottom: 1px solid #e2e8f0;">
+            ${idx === 0 ? `<td rowspan="${dayDuties.length}" style="padding: 10px; font-weight: 900; color: #0f172a; background-color: #f1f5f9; vertical-align: top; border-right: 1px solid #cbd5e1; text-align: center; font-size: 11px; text-transform: uppercase;">${day}</td>` : ''}
+            <td style="padding: 10px; font-weight: 800; font-size: 11px; color: #0f172a; border-right: 1px solid #e2e8f0;">${duty.className}</td>
+            <td style="padding: 10px; border-right: 1px solid #e2e8f0;">
+              <span style="font-weight: 800; font-size: 12px; color: #0f172a; display: block;">${duty.subject}</span>
+              <span style="font-weight: 700; font-size: 11px; color: #0369a1; display: block; margin-top: 2px;">📋 ${duty.title}</span>
+              ${duty.notes ? `<span style="font-size: 10px; color: #64748b; font-style: italic; display: block; margin-top: 2px;">${duty.notes}</span>` : ''}
+            </td>
+            <td style="padding: 10px; border-right: 1px solid #e2e8f0; font-size: 11px; color: #334155;">
+              ${duty.time ? `<div style="font-weight: 700; color: #1e293b;">⏰ ${duty.time}</div>` : ''}
+              ${duty.location ? `<div style="color: #475569; margin-top: 2px;">📍 ${duty.location}</div>` : ''}
+            </td>
+            <td style="padding: 10px; border-right: 1px solid #e2e8f0; text-align: center; font-weight: 900; font-size: 11px; color: #78350f; background-color: #fffbeb;">
+              ${duty.coefficient ? `Coeff. ${duty.coefficient}` : '-'}
+            </td>
+            <td style="padding: 10px; font-size: 11px; font-weight: 700; color: #1e293b;">
+              ${duty.teacher ? `Prof. ${duty.teacher}` : '-'}
+            </td>
+          </tr>
+        `;
+      });
+    });
+
+    if (!tableRowsHtml) {
+      tableRowsHtml = `
+        <tr>
+          <td colspan="6" style="padding: 30px; text-align: center; color: #94a3b8; font-weight: 700; font-size: 13px;">
+            Aucun devoir planifié pour les critères sélectionnés.
+          </td>
+        </tr>
+      `;
+    }
+
+    const directorStudiesName = currentUser?.name || 'OUATTARA SEIDOU';
+
+    try {
+      const printWin = window.open('', '_blank');
+      if (printWin) {
+        printWin.document.write(`
+          <!DOCTYPE html>
+          <html lang="fr">
+            <head>
+              <meta charset="utf-8">
+              <title>${title} - ${subtitle}</title>
+              <script src="https://cdn.tailwindcss.com"></script>
+              <style>
+                * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+                @media print {
+                  @page { size: A4 portrait; margin: 8mm 8mm; }
+                  .no-print { display: none !important; }
+                  body { background-color: #ffffff !important; color: #0f172a !important; padding: 4px !important; margin: 0 !important; font-family: system-ui, -apple-system, sans-serif !important; }
+                }
+                body { background-color: #ffffff; color: #0f172a; font-family: system-ui, -apple-system, sans-serif; padding: 20px; }
+                table { width: 100%; border-collapse: collapse; }
+                th { background-color: #0f172a; color: #ffffff; text-transform: uppercase; font-size: 10px; font-weight: 900; letter-spacing: 0.05em; padding: 10px 12px; }
+              </style>
+            </head>
+            <body>
+              <div class="no-print" style="margin-bottom: 20px; padding: 14px 20px; background-color: #048567; color: white; display: flex; justify-content: space-between; align-items: center; border-radius: 14px; font-family: sans-serif;">
+                <div>
+                  <strong style="font-size: 15px; display: block;">🖨️ Impression : ${title}</strong>
+                  <p style="font-size: 12px; margin: 2px 0 0 0; opacity: 0.9;">${subtitle} (${filteredDutyItems.length} évaluation${filteredDutyItems.length > 1 ? 's' : ''})</p>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                  <button onclick="window.print()" class="btn-print" style="padding: 9px 18px; background-color: #ffffff; color: #048567; font-weight: 800; border: none; border-radius: 8px; cursor: pointer; font-size: 13px;">
+                    🖨️ Imprimer ce document
+                  </button>
+                  <button onclick="window.close()" style="padding: 9px 14px; background-color: rgba(255,255,255,0.25); color: white; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; font-size: 13px;">
+                    Fermer
+                  </button>
+                </div>
+              </div>
+
+              <!-- OFFICIAL HEADER -->
+              <div class="mb-6 pb-4 border-b-2 border-slate-900 flex justify-between items-center">
+                <div class="flex items-center gap-3">
+                  <div class="w-12 h-12 flex items-center justify-center shrink-0">
+                    <img src="icone.png" alt="Logo" class="w-12 h-12 object-contain" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=150';" />
+                  </div>
+                  <div>
+                    <h1 class="text-base font-black uppercase tracking-tight text-slate-900">RÉPUBLIQUE DE CÔTE D'IVOIRE</h1>
+                    <p class="text-xs font-bold text-slate-700 uppercase">DASHBOARD DE L'ENSEIGNEMENT SECONDAIRE & TECHNIQUE</p>
+                  </div>
+                </div>
+                <div class="text-right text-[11px] text-slate-700 space-y-0.5">
+                  <p class="font-black uppercase text-slate-900 text-xs">ÉTABLISSEMENT DASHBOARD</p>
+                  <p>Yopougon Niangon Sud Carrefour Centre Social</p>
+                  <p>Tél : 27 23 45 61 11 / 05 05 96 70 80</p>
+                  <p>Email : zangabeh@gmail.com</p>
+                </div>
+              </div>
+
+              <!-- MAIN TITLE -->
+              <div class="mb-6 text-center bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                <h2 class="text-base font-black uppercase text-slate-900 tracking-wide">${title}</h2>
+                <p class="text-xs font-black text-emerald-800 uppercase mt-1 tracking-wider">${subtitle}</p>
+                <p class="text-[11px] font-bold text-slate-500 mt-0.5">
+                  Document officiel publié le ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })} • Total : ${filteredDutyItems.length} devoir(s) programmé(s)
+                </p>
+              </div>
+
+              <!-- DUTY TABLE -->
+              <div class="overflow-hidden rounded-xl border border-slate-300 mb-6">
+                <table>
+                  <thead>
+                    <tr>
+                      <th style="width: 12%;">Jour</th>
+                      <th style="width: 18%;">Classe(s)</th>
+                      <th style="width: 32%;">Matière & Évaluation</th>
+                      <th style="width: 18%;">Horaire & Salle</th>
+                      <th style="width: 8%;">Coeff</th>
+                      <th style="width: 12%;">Enseignant</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${tableRowsHtml}
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- FOOTER STAMP -->
+              <div class="mt-8 pt-4 border-t border-slate-300 flex justify-between items-center text-xs">
+                <p class="italic text-slate-500 max-w-xs">
+                  Document officiel certifié conforme par la Direction des Études du Dashboard.
+                </p>
+                <div class="text-center">
+                  <span class="block text-[8px] font-black uppercase tracking-widest text-emerald-800 mb-0.5">Notre Devise</span>
+                  <span class="block text-xs font-black italic text-slate-900">" Discipline • Travail • Succès "</span>
+                </div>
+                <div class="text-right">
+                  <p class="font-bold text-slate-800">Le Directeur des Études</p>
+                  <p class="font-black text-slate-900 uppercase mt-1">${directorStudiesName.toUpperCase()}</p>
+                </div>
+              </div>
+
+              <script>
+                setTimeout(function() {
+                  window.print();
+                }, 600);
+              </script>
+            </body>
+          </html>
+        `);
+        printWin.document.close();
+        return;
+      }
+    } catch (e) {
+      console.warn("window.open print failed, falling back to window.print()", e);
+    }
+
+    try {
+      window.print();
+    } catch (err) {
+      console.error("Print error", err);
+    }
+  };
+
   const handleOpenAddDuty = () => {
     setEditingDutyItem(null);
     setDutyFormData({
@@ -904,12 +1083,23 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
           </p>
         </div>
 
-        {canManage && (
-          <div className="flex items-center gap-3 shrink-0">
-            {activeTab === 'duty_schedule' ? (
+        <div className="flex items-center gap-3 shrink-0">
+          {activeTab === 'duty_schedule' && (
+            <button
+              onClick={handlePrintDutySchedule}
+              className="flex items-center gap-2.5 bg-white/20 hover:bg-white/30 text-white border border-white/40 px-6 py-2.5 rounded-2xl font-bold shadow-sm backdrop-blur-md transition-all transform active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
+              title="Imprimer la planification des devoirs"
+            >
+              <Printer size={18} />
+              <span>Imprimer le Planning</span>
+            </button>
+          )}
+
+          {canManage && (
+            activeTab === 'duty_schedule' ? (
               <button
                 onClick={handleOpenAddDuty}
-                className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-2xl font-bold shadow-lg hover:shadow-xl transition-all transform active:scale-95 whitespace-nowrap shrink-0"
+                className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-2xl font-bold shadow-lg hover:shadow-xl transition-all transform active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Plus size={20} className="shrink-0" />
                 <span className="whitespace-nowrap">Programmer un Devoir</span>
@@ -917,14 +1107,14 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
             ) : (
               <button
                 onClick={handleOpenAdd}
-                className="flex items-center gap-2 bg-white text-sky-700 hover:bg-sky-50 px-5 py-2.5 rounded-2xl font-bold shadow-lg hover:shadow-xl transition-all transform active:scale-95 whitespace-nowrap shrink-0"
+                className="flex items-center gap-2 bg-white text-sky-700 hover:bg-sky-50 px-5 py-2.5 rounded-2xl font-bold shadow-lg hover:shadow-xl transition-all transform active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Plus size={20} className="shrink-0" />
                 <span className="whitespace-nowrap">Publier une Annonce</span>
               </button>
-            )}
-          </div>
-        )}
+            )
+          )}
+        </div>
       </div>
 
       {/* Mobile Header */}
@@ -937,17 +1127,29 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
           <p className="text-white/80 text-xs">Événements & Jours de devoirs</p>
         </div>
 
-        {canManage && (
-          <button
-            onClick={activeTab === 'duty_schedule' ? handleOpenAddDuty : handleOpenAdd}
-            className={`p-2.5 rounded-full shadow-lg active:scale-95 transition-all ${
-              activeTab === 'duty_schedule' ? 'bg-emerald-600 text-white' : 'bg-white text-sky-600'
-            }`}
-            title="Ajouter"
-          >
-            <Plus size={20} />
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {activeTab === 'duty_schedule' && (
+            <button
+              onClick={handlePrintDutySchedule}
+              className="p-2.5 rounded-full bg-white/20 hover:bg-white/30 text-white border border-white/30 shadow-md active:scale-95 transition-all cursor-pointer"
+              title="Imprimer la planification des devoirs"
+            >
+              <Printer size={18} />
+            </button>
+          )}
+
+          {canManage && (
+            <button
+              onClick={activeTab === 'duty_schedule' ? handleOpenAddDuty : handleOpenAdd}
+              className={`p-2.5 rounded-full shadow-lg active:scale-95 transition-all cursor-pointer ${
+                activeTab === 'duty_schedule' ? 'bg-emerald-600 text-white' : 'bg-white text-sky-600'
+              }`}
+              title="Ajouter"
+            >
+              <Plus size={20} />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* TOP LEVEL TAB SELECTOR (In Blue Header App Bar) */}
@@ -1244,7 +1446,7 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
                   <span>Jours de Devoirs & Évaluations Officiels</span>
                 </div>
                 <h2 className="text-2xl md:text-3xl font-black tracking-tight text-white">
-                  Organisation des Devoirs par Filière & Période
+                  Planification des Devoirs par Filière & Période
                 </h2>
                 <p className="text-white/95 text-xs md:text-sm mt-2 max-w-3xl leading-relaxed">
                   Les classes de l'<strong>Enseignement Général</strong> sont organisées en <strong>3 Trimestres (T1, T2, T3)</strong>. 
@@ -1252,15 +1454,26 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
                 </p>
               </div>
 
-              {canManage && (
+              <div className="flex flex-wrap items-center gap-3 relative z-10 shrink-0">
                 <button
-                  onClick={handleOpenAddDuty}
-                  className="relative z-10 shrink-0 flex items-center gap-2 bg-white text-[#048567] hover:bg-emerald-50 px-5 py-3 rounded-2xl font-extrabold text-xs md:text-sm shadow-md transition-all active:scale-95 cursor-pointer"
+                  onClick={handlePrintDutySchedule}
+                  className="flex items-center gap-2.5 bg-white/20 hover:bg-white/30 text-white border border-white/30 px-6 py-3 rounded-2xl font-extrabold text-xs md:text-sm shadow-sm backdrop-blur-md transition-all active:scale-95 cursor-pointer"
+                  title="Imprimer la planification des devoirs"
                 >
-                  <Plus size={18} strokeWidth={2.5} />
-                  <span>Ajouter un Devoir</span>
+                  <Printer size={18} strokeWidth={2.5} />
+                  <span>Imprimer</span>
                 </button>
-              )}
+
+                {canManage && (
+                  <button
+                    onClick={handleOpenAddDuty}
+                    className="flex items-center gap-2 bg-white text-[#048567] hover:bg-emerald-50 px-5 py-3 rounded-2xl font-extrabold text-xs md:text-sm shadow-md transition-all active:scale-95 cursor-pointer"
+                  >
+                    <Plus size={18} strokeWidth={2.5} />
+                    <span>Ajouter un Devoir</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* STREAM SWITCHER: GENERAL (3 Trimestres) vs TECHNIQUE (2 Semestres) */}
@@ -1417,6 +1630,15 @@ export const AnnouncementsPage: React.FC<AnnouncementsPageProps> = ({ currentUse
                     <span>Liste</span>
                   </button>
                 </div>
+
+                <button
+                  onClick={handlePrintDutySchedule}
+                  className="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 shadow-xs shrink-0 active:scale-95 cursor-pointer"
+                  title="Imprimer la liste des devoirs"
+                >
+                  <Printer size={15} className="text-emerald-700" />
+                  <span>Imprimer</span>
+                </button>
               </div>
 
             </div>

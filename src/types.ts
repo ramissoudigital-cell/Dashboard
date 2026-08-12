@@ -170,6 +170,7 @@ export interface User {
   childrenCount?: number;
   children?: ParentChild[];
   directorType?: 'Directeur des Études' | 'Directeur Exécutif' | string;
+  bio?: string;
 }
 
 export interface MediaDocument {

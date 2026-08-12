@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Save, User, Bell, Lock, Camera, CheckCircle, Shield, Smartphone, Mail, Eye, EyeOff, LogOut, Info, Sparkles, GraduationCap, ShieldCheck, Heart, HelpCircle, Globe, Code, CheckCircle2, Zap, Loader2, Trash2 } from 'lucide-react';
+import { Save, User, Bell, Lock, Camera, CheckCircle, Shield, Smartphone, Mail, Eye, EyeOff, LogOut, Info, Sparkles, GraduationCap, ShieldCheck, Heart, HelpCircle, Globe, Code, CheckCircle2, Zap, Loader2, Trash2, ArrowLeft } from 'lucide-react';
 import { User as UserType } from '../types';
 import { compressImage, getDefaultAvatar, getRoleLabel } from '../src/utils/userUtils';
 import { BilanFinAnnee } from "./BilanFinAnnee";
@@ -11,9 +11,10 @@ interface SettingsPageProps {
     allStudents?: any[];
     onUpdateAllStudents?: (students: any[]) => void;
     onUpdateUser?: (updated: UserType) => void;
+    onNavigate?: (page: string) => void;
 }
 
-export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUser, onUpdateUser, allStudents, onUpdateAllStudents }) => {
+export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUser, onUpdateUser, allStudents, onUpdateAllStudents, onNavigate }) => {
   const [activeTab, setActiveTab] = useState('profile');
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
@@ -28,7 +29,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
     name: currentUser?.name || 'Utilisateur',
     email: currentUser?.email || '',
     phone: currentUser?.phone || currentUser?.parentPhone || currentUser?.studentPhone || '',
-    bio: currentUser?.subject ? `Enseignant de ${currentUser.subject}` : (currentUser?.assignedClass ? `Classe : ${currentUser.assignedClass}` : 'Membre du Dashboard'),
+    bio: currentUser?.bio !== undefined ? currentUser.bio : (currentUser?.subject ? `Enseignant de ${currentUser.subject}` : (currentUser?.assignedClass ? `Classe : ${currentUser.assignedClass}` : 'Membre du Dashboard')),
     photo: currentUser?.photo || getDefaultAvatar(currentUser?.name || 'Utilisateur')
   });
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -39,7 +40,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
         name: currentUser.name || 'Utilisateur',
         email: currentUser.email || '',
         phone: currentUser.phone || currentUser.parentPhone || currentUser.studentPhone || '',
-        bio: currentUser.subject ? `Enseignant de ${currentUser.subject}` : (currentUser.assignedClass ? `Classe : ${currentUser.assignedClass}` : 'Membre du Dashboard'),
+        bio: currentUser.bio !== undefined ? currentUser.bio : (currentUser.subject ? `Enseignant de ${currentUser.subject}` : (currentUser.assignedClass ? `Classe : ${currentUser.assignedClass}` : 'Membre du Dashboard')),
         photo: currentUser.photo || getDefaultAvatar(currentUser.name || 'Utilisateur')
       });
     }
@@ -725,7 +726,23 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onLogout, currentUse
 
   return (
     <div className="flex flex-col h-full w-full p-4 sm:p-8 relative overflow-y-auto pb-32 md:pb-8">
-      <h1 className="text-2xl font-bold text-gray-800 mb-6 sm:mb-8">Settings</h1>
+      <div className="flex items-center gap-3 mb-6 sm:mb-8">
+        <button 
+          onClick={() => {
+            if (window.history.length > 1) {
+              window.history.back();
+            } else if (onNavigate) {
+              onNavigate('dashboard');
+            }
+          }}
+          className="w-10 h-10 rounded-xl bg-gray-100 hover:bg-sky-100 text-gray-700 hover:text-sky-700 border border-gray-200 flex items-center justify-center active:scale-95 transition-all shadow-sm shrink-0"
+          title="Retour au Tableau de Bord"
+          aria-label="Retour"
+        >
+          <ArrowLeft size={20} />
+        </button>
+        <h1 className="text-2xl font-bold text-gray-800">Paramètres</h1>
+      </div>
 
       {/* Toast Notification */}
       {showToast && (

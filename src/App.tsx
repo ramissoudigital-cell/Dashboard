@@ -51,32 +51,67 @@ const App: React.FC = () => {
   const [pageHistory, setPageHistory] = useState<string[]>(['dashboard']);
   const [selectedStudentToAnalyze, setSelectedStudentToAnalyze] = useState<Student | null>(null);
 
-  const changePage = (page: string) => {
-    setPageHistory(prev => {
-      if (prev[prev.length - 1] === page) return prev;
-      return [...prev, page];
-    });
+  const activePageRef = React.useRef(activePage);
+  useEffect(() => {
+    activePageRef.current = activePage;
+  }, [activePage]);
+
+  // Synchronize initial window history state on mount
+  useEffect(() => {
+    if (!window.history.state || !window.history.state.page) {
+      window.history.replaceState({ page: 'dashboard' }, '', '#dashboard');
+    }
+  }, []);
+
+  const changePage = (page: string, replace: boolean = false) => {
+    if (page === activePage) return;
+
+    if (replace) {
+      window.history.replaceState({ page }, '', `#${page}`);
+    } else {
+      window.history.pushState({ page }, '', `#${page}`);
+    }
+
+    setPageHistory(prev => [...prev, page]);
     setActivePage(page);
   };
 
+  // Listen for browser and webview history navigation (Android hardware back gesture/button, browser back)
   useEffect(() => {
-    const backButtonListener = CapacitorApp.addListener('backButton', () => {
+    const handlePopState = (event: PopStateEvent) => {
+      const targetPage = event.state && event.state.page ? event.state.page : 'dashboard';
+      setActivePage(targetPage);
       setPageHistory(prev => {
-        if (prev.length > 1) {
-          const newHistory = [...prev];
-          newHistory.pop(); // Remove current page
-          const previousPage = newHistory[newHistory.length - 1];
-          setActivePage(previousPage);
-          return newHistory;
-        } else {
-          CapacitorApp.minimizeApp(); // Minimize if at the root page
-          return prev;
+        const newHist = [...prev];
+        if (newHist.length > 1) {
+          newHist.pop();
         }
+        return newHist.length ? newHist : [targetPage];
       });
-    });
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Listen to Capacitor native hardware back button for Android devices
+  useEffect(() => {
+    let listenerHandler: any = null;
+
+    CapacitorApp.addListener('backButton', () => {
+      if (activePageRef.current !== 'dashboard') {
+        window.history.back();
+      } else {
+        CapacitorApp.minimizeApp();
+      }
+    }).then(handler => {
+      listenerHandler = handler;
+    }).catch(() => {});
 
     return () => {
-      backButtonListener.then(listener => listener.remove()).catch(() => {});
+      if (listenerHandler && typeof listenerHandler.remove === 'function') {
+        listenerHandler.remove();
+      }
     };
   }, []);
 
@@ -582,6 +617,45 @@ const App: React.FC = () => {
       setCurrentUser(updatedUser);
       localStorage.setItem('school_user_session', JSON.stringify(updatedUser));
       localStorage.setItem('school_user', JSON.stringify(updatedUser));
+
+      if (updatedUser.id || updatedUser.email) {
+        saveRealtimeDocument('users', String(updatedUser.id || updatedUser.email), updatedUser).catch(console.error);
+      }
+
+      // Synchronize teacher profile if user is a teacher
+      if (updatedUser.role === 'teacher' || updatedUser.subject) {
+        setTeachers(prev => prev.map(t => {
+          if (String(t.id) === String(updatedUser.id) || (t.email && t.email === updatedUser.email) || (t.name && t.name === updatedUser.name)) {
+            const updated = {
+              ...t,
+              name: updatedUser.name,
+              email: updatedUser.email || t.email,
+              phone: updatedUser.phone || t.phone,
+              photo: updatedUser.photo || t.photo
+            };
+            saveRealtimeDocument('teachers', String(t.id), updated).catch(console.error);
+            return updated;
+          }
+          return t;
+        }));
+      }
+
+      // Synchronize student profile if user is a student
+      if (updatedUser.role === 'student' || updatedUser.matricule) {
+        setStudents(prev => prev.map(s => {
+          if (s.studentId === updatedUser.matricule || (s.name && s.name.toLowerCase() === updatedUser.name.toLowerCase())) {
+            const updated = {
+              ...s,
+              name: updatedUser.name,
+              photoUrl: updatedUser.photo || s.photoUrl,
+              studentPhone: updatedUser.phone || s.studentPhone
+            };
+            saveRealtimeDocument('students', String(s.id), updated).catch(console.error);
+            return updated;
+          }
+          return s;
+        }));
+      }
   };
 
   const handleLogout = async () => {
@@ -779,7 +853,7 @@ const App: React.FC = () => {
                   {activePage === 'fiche_identification' && <FicheIdentificationPage allStudents={students} teachers={teachers} currentUser={currentUser} onUpdateStudent={handleUpdateStudent} />}
                   {activePage === 'schedule' && <SchedulePage allStudents={students} readOnly={isReadOnly} restrictedClass={restrictedClass} currentUser={currentUser} onNavigate={handleNavigate} teachers={teachers} />}
                   {activePage === 'announcements' && <AnnouncementsPage currentUser={currentUser} onNavigate={handleNavigate} />}
-                  {activePage === 'settings' && <SettingsPage onLogout={handleLogout} currentUser={currentUser} onUpdateUser={handleUpdateUser} />}
+                  {activePage === 'settings' && <SettingsPage onLogout={handleLogout} currentUser={currentUser} onUpdateUser={handleUpdateUser} onNavigate={handleNavigate} />}
                   {activePage === 'registration' && <RegistrationPage onAddStudent={handleAddStudent} onAddTeacher={handleAddTeacher} currentUserLevel={currentUser.accessLevel} onNavigate={handleNavigate} currentUser={currentUser} />}
                   {activePage === 'insights' && <InsightsPage currentUser={currentUser} allStudents={students} />}
                   {activePage === 'communication' && <CommunicationPage students={students} currentUser={currentUser} />}
